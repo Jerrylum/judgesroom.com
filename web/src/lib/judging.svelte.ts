@@ -1,6 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
+import { SvelteSet } from 'svelte/reactivity';
 import { type TeamInfoAndData } from './team.svelte';
-import { type Judge, type JudgingMethod } from '@judgesroom.com/protocol/src/judging';
+import { type Judge, type JudgeGroup, type JudgingMethod } from '@judgesroom.com/protocol/src/judging';
+import type { SubmissionCache } from '@judgesroom.com/protocol/src/rubric';
 
 export class EditingJudgeGroup {
 	public readonly id: string;
@@ -32,8 +34,24 @@ export function isJudgeSetupReady(
 	teams: { id: string; absent: boolean }[]
 ): boolean {
 	if (judgingMethod === 'walk_in') return judgeGroups.length > 0;
-	const assignedIds = new Set(judgeGroups.flatMap((group) => group.assignedTeams.map((team) => team.id)));
+	const assignedIds = new SvelteSet(judgeGroups.flatMap((group) => group.assignedTeams.map((team) => team.id)));
 	return teams.filter((team) => !team.absent).every((team) => assignedIds.has(team.id));
+}
+
+export function getJudgeGroupTeamIds(
+	judgingMethod: JudgingMethod,
+	group: Readonly<JudgeGroup>,
+	submissionCaches: readonly SubmissionCache[]
+): string[] {
+	if (judgingMethod === 'assigned') return [...group.assignedTeams];
+
+	return [
+		...new SvelteSet(
+			submissionCaches
+				.filter((cache) => cache.judgeGroupId === group.id && (cache.enrId !== null || cache.tiId !== null))
+				.map((cache) => cache.teamId)
+		)
+	];
 }
 
 export function createJudge(id: string, name: string, groupId: string): Judge {

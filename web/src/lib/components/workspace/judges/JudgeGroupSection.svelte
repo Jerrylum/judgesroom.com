@@ -5,6 +5,7 @@
 	import TeamRow from './TeamRow.svelte';
 	import { JudgeNameSchema } from '@judgesroom.com/protocol/src/judging';
 	import { errorToString, generateUUID } from '#lib/utils.svelte.ts';
+	import { getJudgeGroupTeamIds } from '#lib/judging.svelte.ts';
 
 	interface Props {
 		groupId: string;
@@ -20,7 +21,8 @@
 	let newJudgeName = $state('');
 	let adding = $state(false);
 
-	const isAssignedJudging = $derived(app.getEssentialData()?.judgingMethod === 'assigned');
+	const judgingMethod = $derived(app.getEssentialData()?.judgingMethod);
+	const isAssignedJudging = $derived(judgingMethod === 'assigned');
 	const group = $derived(app.getAllJudgeGroups().find((g) => g.id === groupId));
 	const groupName = $derived(group?.name ?? '');
 	const judges = $derived(app.getExistingJudgesGroupedByGroup()[groupId] ?? []);
@@ -29,12 +31,12 @@
 	const canReassign = $derived(isAssignedJudging && app.getAllJudgeGroups().length > 1);
 
 	const teams = $derived.by(() => {
-		if (!group) return [];
-		return group.assignedTeams
+		if (!group || !judgingMethod) return [];
+		return getJudgeGroupTeamIds(judgingMethod, group, submissionCaches)
 			.map((teamId) => {
 				const team = teamsById[teamId];
 				if (!team) return null;
-				const caches = submissionCaches.filter((cache) => cache.teamId === teamId);
+				const caches = submissionCaches.filter((cache) => cache.teamId === teamId && (isAssignedJudging || cache.judgeGroupId === groupId));
 				return {
 					teamId,
 					teamNumber: team.number,
@@ -64,10 +66,7 @@
 
 	const sectionVisible = $derived(
 		Boolean(group) &&
-			(!normalizedQuery ||
-				visibleJudges.length > 0 ||
-				(isAssignedJudging && visibleTeams.length > 0) ||
-				groupName.toLowerCase().includes(normalizedQuery))
+			(!normalizedQuery || visibleJudges.length > 0 || visibleTeams.length > 0 || groupName.toLowerCase().includes(normalizedQuery))
 	);
 
 	async function addJudge() {
@@ -147,7 +146,7 @@
 			</form>
 		</div>
 
-		{#if isAssignedJudging}
+		{#if isAssignedJudging || teams.length > 0}
 			<div class="space-y-3">
 				<h4 class="text-sm font-medium text-gray-900">{m.teams_section()}</h4>
 				{#if visibleTeams.length === 0}

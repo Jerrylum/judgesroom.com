@@ -6,12 +6,56 @@ import {
 	createJudgeFromString,
 	parseJudgeNamesFromInput,
 	randomlyAssignTeamsToGroups,
-	getJudgesInGroup
+	getJudgesInGroup,
+	getJudgeGroupTeamIds
 } from './judging.svelte';
 import { type TeamInfoAndData } from './team.svelte';
-import { JudgeSchema, type Judge } from '@judgesroom.com/protocol/src/judging';
+import { JudgeSchema, type Judge, type JudgeGroup } from '@judgesroom.com/protocol/src/judging';
 import { type Grade } from '@judgesroom.com/protocol/src/award';
 import { type NotebookDevelopmentStatus } from '@judgesroom.com/protocol/src/team';
+import type { SubmissionCache } from '@judgesroom.com/protocol/src/rubric';
+
+describe('getJudgeGroupTeamIds', () => {
+	const makeCache = (overrides: Partial<SubmissionCache>): SubmissionCache => ({
+		judgeGroupId: uuidv4(),
+		teamId: uuidv4(),
+		judgeId: uuidv4(),
+		enrId: null,
+		tiId: null,
+		tnId: null,
+		score: null,
+		...overrides
+	});
+
+	it('preserves assigned team ordering in assigned mode', () => {
+		const group: JudgeGroup = {
+			id: uuidv4(),
+			name: 'Group A',
+			assignedTeams: [uuidv4(), uuidv4()]
+		};
+
+		expect(getJudgeGroupTeamIds('assigned', group, [makeCache({ judgeGroupId: group.id, teamId: uuidv4(), enrId: uuidv4() })])).toEqual(
+			group.assignedTeams
+		);
+	});
+
+	it('includes distinct walk-in teams with notebook or interview rubrics attributed to the group', () => {
+		const group: JudgeGroup = { id: uuidv4(), name: 'Group A', assignedTeams: [] };
+		const otherGroupId = uuidv4();
+		const notebookTeamId = uuidv4();
+		const interviewTeamId = uuidv4();
+
+		expect(
+			getJudgeGroupTeamIds('walk_in', group, [
+				makeCache({ judgeGroupId: group.id, teamId: notebookTeamId, enrId: uuidv4() }),
+				makeCache({ judgeGroupId: group.id, teamId: interviewTeamId, tiId: uuidv4() }),
+				makeCache({ judgeGroupId: group.id, teamId: notebookTeamId, tiId: uuidv4() }),
+				makeCache({ judgeGroupId: group.id, teamId: uuidv4(), tnId: uuidv4() }),
+				makeCache({ judgeGroupId: otherGroupId, teamId: uuidv4(), enrId: uuidv4() })
+			])
+		).toEqual([notebookTeamId, interviewTeamId]);
+	});
+});
 
 describe('Judge Class', () => {
 	let judge: Judge;
