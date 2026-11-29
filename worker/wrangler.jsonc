@@ -82,7 +82,8 @@
 					"/ws",
 					"/join",
 					"/rooms",
-					"/media/*"
+					"/media/*",
+					"/api/*"
 				],
 				"binding": "ASSETS"
 			},
@@ -136,7 +137,8 @@
 					"/ws",
 					"/join",
 					"/rooms",
-					"/media/*"
+					"/media/*",
+					"/api/*"
 				],
 				"binding": "ASSETS"
 			},

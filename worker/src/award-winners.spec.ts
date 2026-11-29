@@ -1,11 +1,13 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import type { AnyRouter, Session } from '@jerrylum/wrpc/server';
+import { AwardWinnersResponseSchema } from '@judgesroom.com/protocol/src/room-api';
 import { apiKeys, awardNoWinners, finalAwardNominations, metadata } from './db/schema';
 import { createTestServerContext, sampleTeamInfoAndData, seedTestDatabase } from './test-utils';
 import type { ServerContext } from './server-router';
 import { serverRouter } from './server-router';
 import { hashApiKeyIdHex } from './api-token';
-import { AWARD_WINNERS_READ_SCOPE, handleAwardWinnersRequest, readAwardWinners } from './award-winners';
+import { roomApi } from './api/app';
+import { AWARD_WINNERS_READ_SCOPE, readAwardWinners } from './award-winners';
 import { decodeApiToken, encodeApiToken } from './api-token';
 import { parseRoomId } from './room-id';
 
@@ -49,7 +51,7 @@ describe('award winners API', () => {
 		]);
 		await context.db.insert(awardNoWinners).values({ awardName: 'Excellence Award' });
 
-		const body = await readAwardWinners(context.db, 'ab'.repeat(16));
+		const body = AwardWinnersResponseSchema.parse(await readAwardWinners(context.db, 'ab'.repeat(16)));
 		expect(body).toMatchObject({
 			eventName: 'Test Event',
 			division: 1,
@@ -124,6 +126,8 @@ describe('award winners API', () => {
 				expect(id.name).toBeUndefined();
 				opened.push(id.hex);
 				return {
+					getEventForApi: async () => new Response('Unauthorized', { status: 401 }),
+					getTeamsForApi: async () => new Response('Unauthorized', { status: 401 }),
 					getAwardWinnersForApi: async (keyIdHex: string) => {
 						if (id.hex !== roomA || keyIdHex !== decodeApiToken(tokenA)?.keyIdHex) {
 							return new Response('Unauthorized', { status: 401 });
@@ -134,11 +138,12 @@ describe('award winners API', () => {
 			}
 		};
 
-		const ok = await handleAwardWinnersRequest(
+		const ok = await roomApi.request(
 			new Request('https://judgesroom.com/api/v1/award-winners', {
 				headers: { Authorization: `Bearer ${tokenA}` }
 			}),
-			namespace
+			undefined,
+			{ WEBSOCKET_HIBERNATION_SERVER: namespace }
 		);
 		expect(ok.status).toBe(200);
 		expect(await ok.json()).toMatchObject({ eventName: 'Room A' });
@@ -146,11 +151,12 @@ describe('award winners API', () => {
 
 		const tokenForB = encodeApiToken(keyA, roomB);
 		opened.length = 0;
-		const wrongRoom = await handleAwardWinnersRequest(
+		const wrongRoom = await roomApi.request(
 			new Request('https://judgesroom.com/api/v1/award-winners', {
 				headers: { Authorization: `Bearer ${tokenForB}` }
 			}),
-			namespace
+			undefined,
+			{ WEBSOCKET_HIBERNATION_SERVER: namespace }
 		);
 		expect(wrongRoom.status).toBe(401);
 		expect(opened).toEqual([roomB]);
@@ -158,11 +164,12 @@ describe('award winners API', () => {
 		const editedHex = `${roomA.slice(0, -1)}0`;
 		const edited = encodeApiToken(keyA, editedHex);
 		opened.length = 0;
-		const rejected = await handleAwardWinnersRequest(
+		const rejected = await roomApi.request(
 			new Request('https://judgesroom.com/api/v1/award-winners', {
 				headers: { Authorization: `Bearer ${edited}` }
 			}),
-			namespace
+			undefined,
+			{ WEBSOCKET_HIBERNATION_SERVER: namespace }
 		);
 		expect(rejected.status).toBe(401);
 		expect(opened).toEqual([]);

@@ -1,41 +1,12 @@
 import { asc } from 'drizzle-orm';
-import type { Grade, Program } from '@judgesroom.com/protocol/src/award';
-import type { JudgingStep } from '@judgesroom.com/protocol/src/judging';
 import { EVENT_READ_SCOPE, TEAMS_READ_SCOPE } from '@judgesroom.com/protocol/src/api-scope';
+import type { EventResponse, TeamsResponse } from '@judgesroom.com/protocol/src/room-api';
 import { findApiKeyByKeyId, markApiKeyUsed } from './api-keys-store';
 import { metadata, teams } from './db/schema';
 import type { DatabaseOrTransaction } from './server-router';
 
-export type EventBody = {
-	eventName: string;
-	program: Program;
-	division: number | null;
-	eventGradeLevel: 'ES Only' | 'MS Only' | 'HS Only' | 'Blended' | 'College Only';
-	judgingMethod: 'assigned' | 'walk_in';
-	judgingStep: JudgingStep;
-	robotEventsSku: string | null;
-	robotEventsEventId: number | null;
-};
-
-export type TeamBody = {
-	number: string;
-	name: string;
-	shortName: string;
-	school: string;
-	city: string;
-	state: string;
-	country: string;
-	grade: Grade;
-	group: string;
-	absent: boolean;
-};
-
-export type TeamsBody = {
-	teams: TeamBody[];
-};
-
 /** Look up the key, require event:read, and return the public event identity. */
-export async function readEvent(db: DatabaseOrTransaction, keyIdHex: string): Promise<EventBody | null> {
+export async function readEvent(db: DatabaseOrTransaction, keyIdHex: string): Promise<EventResponse | null> {
 	const key = await findApiKeyByKeyId(db, keyIdHex);
 	if (!key || !key.scopes.includes(EVENT_READ_SCOPE)) {
 		return null;
@@ -63,7 +34,7 @@ export async function readEvent(db: DatabaseOrTransaction, keyIdHex: string): Pr
 }
 
 /** Look up the key, require teams:read, and return the public team directory. */
-export async function readTeams(db: DatabaseOrTransaction, keyIdHex: string): Promise<TeamsBody | null> {
+export async function readTeams(db: DatabaseOrTransaction, keyIdHex: string): Promise<TeamsResponse | null> {
 	const key = await findApiKeyByKeyId(db, keyIdHex);
 	if (!key || !key.scopes.includes(TEAMS_READ_SCOPE)) {
 		return null;

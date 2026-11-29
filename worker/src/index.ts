@@ -27,8 +27,8 @@ import { EMPTY_ROOM_TTL_MS, retentionDecision } from './retention';
 import { handleCreateRoom } from './create-room';
 import { createJudgesRoomRecord } from './routes/handshake';
 import { consumeReadBudget, consumeWriteBudget } from './rate-limit';
-import { handleAwardWinnersRequest, readAwardWinners } from './award-winners';
-import { handleRoomApiRequest } from './room-api';
+import { roomApi } from './api/app';
+import { readAwardWinners } from './award-winners';
 import { readEvent, readTeams } from './room-reads';
 
 export { CachedMedia } from './media/cached-media';
@@ -485,16 +485,8 @@ export default {
 			return handleCreateRoom(request, env.TURNSTILE_SECRET_KEY, env.WEBSOCKET_HIBERNATION_SERVER);
 		}
 
-		if (url.pathname === '/api/v1/award-winners') {
-			return handleAwardWinnersRequest(request, env.WEBSOCKET_HIBERNATION_SERVER);
-		}
-
-		if (url.pathname === '/api/v1/event') {
-			return handleRoomApiRequest(request, env.WEBSOCKET_HIBERNATION_SERVER, (stub, keyIdHex) => stub.getEventForApi(keyIdHex));
-		}
-
-		if (url.pathname === '/api/v1/teams') {
-			return handleRoomApiRequest(request, env.WEBSOCKET_HIBERNATION_SERVER, (stub, keyIdHex) => stub.getTeamsForApi(keyIdHex));
+		if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+			return roomApi.fetch(request, env, ctx);
 		}
 
 		if (url.pathname.startsWith('/media/')) {

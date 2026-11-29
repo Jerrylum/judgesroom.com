@@ -1,34 +1,12 @@
 import { asc } from 'drizzle-orm';
-import type { AwardType, Grade } from '@judgesroom.com/protocol/src/award';
-import type { JudgingStep } from '@judgesroom.com/protocol/src/judging';
+import type { AwardType } from '@judgesroom.com/protocol/src/award';
 import { AWARD_WINNERS_READ_SCOPE } from '@judgesroom.com/protocol/src/api-scope';
+import type { AwardWinnersResponse } from '@judgesroom.com/protocol/src/room-api';
 import { findApiKeyByKeyId, markApiKeyUsed } from './api-keys-store';
 import { awardNoWinners, awards, finalAwardNominations, metadata, teams } from './db/schema';
 import type { DatabaseOrTransaction } from './server-router';
-import { handleRoomApiRequest, type RoomApiNamespace } from './room-api';
 
 export { AWARD_WINNERS_READ_SCOPE };
-
-export type AwardWinnerTeam = {
-	number: string;
-	name: string;
-	school: string;
-	city: string;
-	grade: Grade;
-};
-
-export type AwardWinnersAward = {
-	name: string;
-	type: AwardType;
-	winners: AwardWinnerTeam[];
-};
-
-export type AwardWinnersBody = {
-	eventName: string;
-	division: number | null;
-	judgingStep: JudgingStep;
-	awards: AwardWinnersAward[];
-};
 
 type AwardRow = {
 	name: string;
@@ -104,7 +82,7 @@ export function selectAwardWinnerTeamIds(
 }
 
 /** Look up the key, require award_winners:read, and return the current winners. */
-export async function readAwardWinners(db: DatabaseOrTransaction, keyIdHex: string): Promise<AwardWinnersBody | null> {
+export async function readAwardWinners(db: DatabaseOrTransaction, keyIdHex: string): Promise<AwardWinnersResponse | null> {
 	const key = await findApiKeyByKeyId(db, keyIdHex);
 	if (!key || !key.scopes.includes(AWARD_WINNERS_READ_SCOPE)) {
 		return null;
@@ -172,20 +150,4 @@ export async function readAwardWinners(db: DatabaseOrTransaction, keyIdHex: stri
 			})
 		}))
 	};
-}
-
-export type AwardWinnersObjectId = {
-	readonly name?: string;
-};
-
-export type AwardWinnersNamespace = RoomApiNamespace<{
-	getAwardWinnersForApi(keyIdHex: string): Promise<Response>;
-}>;
-
-/**
- * GET /api/v1/award-winners. A bad token or an object id `idFromString` rejects
- * returns 401 without calling `get`.
- */
-export function handleAwardWinnersRequest(request: Request, namespace: AwardWinnersNamespace): Promise<Response> {
-	return handleRoomApiRequest(request, namespace, (stub, keyIdHex) => stub.getAwardWinnersForApi(keyIdHex));
 }

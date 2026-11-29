@@ -1,0 +1,67 @@
+# Judges' Room API (v1)
+
+Build displays, reports, and event tools using live data from one Judges' Room.
+
+- Human-readable interactive reference: `GET /api/docs`
+- OpenAPI document for code generators and AI agents: `GET /api/v1/openapi.json`
+- Hosted base URL: `https://judgesroom.com`
+
+Both documentation endpoints are public. Room data requires a room API key.
+
+## Get an API key
+
+1. Join the room as its Judge Advisor.
+2. Open the user menu and select **API Keys**.
+3. Create a key, give it a descriptive name, and select only the scopes the tool needs.
+4. Copy the key immediately. It is shown only once.
+
+The key is not a room join link and does not contain the room id. Treat it like a password: do not place it in a URL, source control, screenshots, or browser-side code available to untrusted users. Revoke it from the room when the integration is no longer needed.
+
+## Make a request
+
+Send the key as a bearer token:
+
+```http
+Authorization: Bearer jr_...
+```
+
+For example:
+
+```sh
+curl https://judgesroom.com/api/v1/event \
+  --header "Authorization: Bearer $JUDGESROOM_API_KEY"
+```
+
+The JSON response contains the event identity and current judging step. The key itself identifies the room; no room id or query parameter is needed.
+
+## Endpoints and scopes
+
+- `GET /api/v1/event` requires `event:read`. It returns event identity, judging configuration, RobotEvents references, and `judgingStep`.
+- `GET /api/v1/teams` requires `teams:read`. It returns the public team directory in team-number order. It omits internal ids and notebook information.
+- `GET /api/v1/award-winners` requires `award_winners:read`. It returns the current award winners in room display order.
+
+A key may have more than one scope.
+
+## Award publication
+
+Event and team reads work throughout judging. Award results are deliberately publication-controlled:
+
+- Before publication, `judgingStep` is `beginning` or `award_deliberations` and `awards` is `[]`.
+- After the Judge Advisor publishes results, `judgingStep` is `winners_released` and `awards` contains the current winners.
+- If the Judge Advisor unpublishes results, `judgingStep` returns to `award_deliberations` and `awards` becomes `[]` again.
+
+An empty `awards` array is a successful response, not an authentication error.
+
+## Errors and limits
+
+- `401 Unauthorized`: the key is missing, invalid, revoked, or missing the required scope; or the room no longer exists. The response intentionally does not reveal which condition failed.
+- `405 Method Not Allowed`: these v1 endpoints only accept `GET`.
+- `429 Too Many Requests`: the room exceeded 500 API reads in the current 60-second window.
+
+Use a modest polling interval for live displays and back off after `429`. Do not retry `401` automatically; check the key, its scopes, and whether it was revoked.
+
+## Using the API with an AI agent
+
+Give the agent the URL `https://judgesroom.com/api/v1/openapi.json` and provide the API key through its secret-management feature. Ask it to send the key as bearer authentication. Do not paste a production key into a prompt or commit it to generated code.
+
+The OpenAPI document is the source of truth for endpoint paths, schemas, examples, authentication, and operation ids.

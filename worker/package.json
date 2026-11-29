@@ -33,10 +33,13 @@
 		"wrangler": "4.166.0"
 	},
 	"dependencies": {
+		"@hono/zod-openapi": "^1.6.3",
+		"@jerrylum/wrpc": "^1.3.0",
 		"@judgesroom.com/protocol": "workspace:*",
 		"@judgesroom.com/web": "workspace:*",
-		"@jerrylum/wrpc": "^1.3.0",
+		"@scalar/hono-api-reference": "^0.12.26",
 		"drizzle-orm": "^0.45.2",
+		"hono": "^4.13.23",
 		"zod": "^4.0.15"
 	}
 }

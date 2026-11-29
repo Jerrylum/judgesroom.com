@@ -1,4 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { EventResponseSchema, TeamsResponseSchema } from '@judgesroom.com/protocol/src/room-api';
 import { apiKeys, metadata } from './db/schema';
 import { createTestServerContext, sampleTeamInfoAndData, seedTestDatabase } from './test-utils';
 import type { ServerContext } from './server-router';
@@ -31,7 +32,7 @@ describe('event and teams API', () => {
 	it('returns the public event and the team directory for a key that has both scopes', async () => {
 		await insertKey('ab'.repeat(16), ['event:read', 'teams:read']);
 
-		expect(await readEvent(context.db, 'ab'.repeat(16))).toEqual({
+		expect(EventResponseSchema.parse(await readEvent(context.db, 'ab'.repeat(16)))).toEqual({
 			eventName: 'Test Event',
 			program: 'VIQRC',
 			division: 2,
@@ -42,7 +43,7 @@ describe('event and teams API', () => {
 			robotEventsEventId: 1000
 		});
 
-		const teams = await readTeams(context.db, 'ab'.repeat(16));
+		const teams = TeamsResponseSchema.parse(await readTeams(context.db, 'ab'.repeat(16)));
 		expect(teams?.teams.map((team) => team.number)).toEqual(sampleTeamInfoAndData.map((team) => team.number).sort());
 		expect(teams?.teams.find((team) => team.number === '123A')).toMatchObject({
 			name: 'Robotics Team Alpha',
