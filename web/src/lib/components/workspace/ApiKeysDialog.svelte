@@ -134,7 +134,7 @@
 		</header>
 
 		<div class="flex justify-stretch sm:justify-end">
-			<button type="button" class="primary w-full sm:w-auto" onclick={() => void handleOpenCreate()}>
+			<button type="button" class="primary tiny w-full sm:w-auto" onclick={() => void handleOpenCreate()}>
 				{m.create_new_api_key()}
 			</button>
 		</div>
