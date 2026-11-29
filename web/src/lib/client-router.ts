@@ -106,6 +106,15 @@ export const clientRouter = buildClientRouter({
 		app.handleEssentialDataUpdate({ ...essData, judgingStep: 'award_deliberations' });
 	},
 
+	onJudgingStepUpdate: (judgingStep) => {
+		const essData = app.getEssentialData();
+		if (!essData) {
+			throw new Error('CRITICAL: Essential data not found');
+		}
+
+		app.handleEssentialDataUpdate({ ...essData, judgingStep });
+	},
+
 	onTeamPhotoUpdate: (input) => {
 		console.log(`📷 Team photo updated:`, input);
 		if (input.action === 'added') {

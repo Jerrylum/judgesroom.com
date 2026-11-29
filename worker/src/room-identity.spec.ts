@@ -191,5 +191,6 @@ describe('room identity — GET /join and /media roomId', () => {
 		expect(parseRoomId('550e8400-e29b-41d4-a716-446655440000')).toBe('550e8400-e29b-41d4-a716-446655440000');
 		expect(parseRoomId('Ab3-_xY9QRstuvW012')).toBe('Ab3-_xY9QRstuvW012');
 		expect(parseRoomId('abcdefghijkl')).toBeNull();
+		expect(parseRoomId('ab'.repeat(32))).toBeNull();
 	});
 });

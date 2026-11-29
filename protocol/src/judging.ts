@@ -9,7 +9,7 @@ export const TOO_MANY_JUDGES = 'TOO_MANY_JUDGES';
 export const JudgingMethodSchema = z.enum(['walk_in', 'assigned']);
 export type JudgingMethod = z.infer<typeof JudgingMethodSchema>;
 
-export const JudgingStepSchema = z.enum(['beginning', 'award_deliberations']);
+export const JudgingStepSchema = z.enum(['beginning', 'award_deliberations', 'winners_released']);
 export type JudgingStep = z.infer<typeof JudgingStepSchema>;
 
 export const JudgeNameSchema = z

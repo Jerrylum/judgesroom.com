@@ -30,6 +30,7 @@ import {
 import { assertAuthorship } from '../access/tokens';
 import { WRPCError, type RouterBroadcastProxy, type WRPCRootObject } from '@jerrylum/wrpc/server';
 import { AwardNameSchema, isExcellenceAward } from '@judgesroom.com/protocol/src/award';
+import { type JudgingStep } from '@judgesroom.com/protocol/src/judging';
 import { RankSchema } from '@judgesroom.com/protocol/src/rubric';
 import { broadcastJudgeGroupTopic, subscribeJudgeGroupTopic, unsubscribeTopic } from './subscriptions';
 import { transaction } from '../utils';
@@ -139,6 +140,12 @@ async function replaceFinalAwardNominations(tx: DatabaseOrTransaction, awardName
 			judgeGroupId: nominations[i].judgeGroupId
 		});
 	}
+}
+
+async function setJudgingStep(ctx: ServerContext, broadcast: RouterBroadcastProxy<ClientRouter>, step: JudgingStep): Promise<void> {
+	await ctx.limits.consumeWriteBudget(1);
+	await ctx.db.update(metadata).set({ judgingStep: step });
+	broadcast.onJudgingStepUpdate.notify(step);
 }
 
 export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Record<string, never>>) {
@@ -456,11 +463,25 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 
 		startAwardDeliberation: w.procedure.mutation(async ({ ctx, session }) => {
 			await ctx.limits.consumeWriteBudget(1);
-			// Update the judging step to 'award_deliberations' in the event metadata
 			await ctx.db.update(metadata).set({ judgingStep: 'award_deliberations' });
 
-			// Do not wait for the broadcast to complete
 			session.broadcast<ClientRouter>().onAwardDeliberationStarted.notify();
+		}),
+
+		releaseWinners: w.procedure.mutation(async ({ ctx, session }) => {
+			const [event] = await ctx.db.select({ judgingStep: metadata.judgingStep }).from(metadata).limit(1);
+			if (event?.judgingStep !== 'award_deliberations') {
+				throw new WRPCError('Award deliberation has not started');
+			}
+			await setJudgingStep(ctx, session.broadcast<ClientRouter>(), 'winners_released');
+		}),
+
+		recallWinners: w.procedure.mutation(async ({ ctx, session }) => {
+			const [event] = await ctx.db.select({ judgingStep: metadata.judgingStep }).from(metadata).limit(1);
+			if (event?.judgingStep !== 'winners_released') {
+				throw new WRPCError('Winners are not released');
+			}
+			await setJudgingStep(ctx, session.broadcast<ClientRouter>(), 'award_deliberations');
 		})
 	};
 }

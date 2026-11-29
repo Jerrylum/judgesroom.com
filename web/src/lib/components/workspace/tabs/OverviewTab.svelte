@@ -31,7 +31,7 @@
 	const isJudgeAdvisor = $derived(currentUser?.role === 'judge_advisor');
 	const essentialData = $derived(app.getEssentialData());
 	const judgingStep = $derived(essentialData?.judgingStep || 'beginning');
-	const isAwardDeliberationStarted = $derived(judgingStep === 'award_deliberations');
+	const isAwardDeliberationStarted = $derived(judgingStep === 'award_deliberations' || judgingStep === 'winners_released');
 
 	function addTeamInterviewTab() {
 		tabs.addOrReuseTab(new TeamInterviewRubricTab({ teamId: '' }));

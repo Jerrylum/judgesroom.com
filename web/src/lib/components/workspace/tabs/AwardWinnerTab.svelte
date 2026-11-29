@@ -31,6 +31,8 @@
 	const allSortedTeams = $derived(sortByTeamNumber(Object.values(allTeams)));
 	const essentialData = $derived(app.getEssentialData());
 	const hasRobotEventsId = $derived(!!essentialData?.robotEventsEventId && !!essentialData?.divisionId);
+	const isJudgeAdvisor = $derived(app.getCurrentUser()?.role === 'judge_advisor');
+	const winnersReleased = $derived(essentialData?.judgingStep === 'winners_released');
 	let isFillingPerformanceAwards = $state(false);
 
 	const allAwards = $derived(app.getAllAwards());
@@ -203,16 +205,53 @@
 			props: { generateReportText }
 		});
 	}
+
+	async function releaseWinners() {
+		try {
+			await app.wrpcClient.judging.releaseWinners.mutation();
+			app.addSuccessNotice(m.winners_released());
+		} catch (error) {
+			console.error('Failed to release winners:', error);
+			app.addErrorNotice(m.failed_to_release_winners({ error: errorToString(error) }));
+		}
+	}
+
+	async function recallWinners() {
+		try {
+			await app.wrpcClient.judging.recallWinners.mutation();
+			app.addSuccessNotice(m.winners_recalled());
+		} catch (error) {
+			console.error('Failed to recall winners:', error);
+			app.addErrorNotice(m.failed_to_recall_winners({ error: errorToString(error) }));
+		}
+	}
+
+	async function toggleWinnerRelease() {
+		if (winnersReleased) {
+			await recallWinners();
+			return;
+		}
+		await releaseWinners();
+	}
 </script>
 
 <div class="h-full overflow-auto p-2 md:p-6">
 	<div class="mx-auto max-w-5xl space-y-2 md:space-y-6">
 		<!-- Header -->
 		<div class="rounded-lg bg-white p-6 shadow-sm">
-			<h2 class="text-xl font-semibold text-gray-900">{m.award_winner_tab_title()}</h2>
-			<p class="mt-2 text-sm text-gray-600">
-				{m.award_winner_tab_description()}
-			</p>
+			<div class="flex flex-wrap items-start justify-between gap-3">
+				<div>
+					<h2 class="text-xl font-semibold text-gray-900">{m.award_winner_tab_title()}</h2>
+					<p class="mt-2 text-sm text-gray-600">
+						{m.award_winner_tab_description()}
+					</p>
+				</div>
+				{#if isJudgeAdvisor}
+					<button type="button" onclick={toggleWinnerRelease} class={winnersReleased ? 'danger tiny shrink-0' : 'primary tiny shrink-0'}>
+						{winnersReleased ? m.recall_winners() : m.release_winners()}
+					</button>
+				{/if}
+			</div>
 		</div>
 
 		<!-- Performance Awards -->

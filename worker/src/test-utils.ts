@@ -161,7 +161,8 @@ export function createTestServerContext(): ServerContext & { cleanup: () => void
 	const network = new JudgesRoomNetwork({
 		inner,
 		db,
-		getWebSockets: () => []
+		getWebSockets: () => [],
+		durableObjectIdHex: 'ab'.repeat(32)
 	});
 
 	return {

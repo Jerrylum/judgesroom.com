@@ -134,7 +134,7 @@
 
 {#if open}
 	<div
-		class="fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-black/50 md:p-4"
+		class="fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-black/50 md:p-16"
 		role="dialog"
 		aria-modal="true"
 		aria-labelledby="dialog-title"

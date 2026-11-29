@@ -3,7 +3,7 @@ import { initWRPC } from '@jerrylum/wrpc/client';
 import { ClientAuthenticationSchema } from '@judgesroom.com/protocol/src/access';
 import { DeviceInfoSchema } from '@judgesroom.com/protocol/src/client';
 import { TeamDataSchema } from '@judgesroom.com/protocol/src/team';
-import { JudgeSchema, ReassignTeamsUpdateSchema } from '@judgesroom.com/protocol/src/judging';
+import { JudgeSchema, JudgingStepSchema, ReassignTeamsUpdateSchema } from '@judgesroom.com/protocol/src/judging';
 import { AwardNominationSchema, AwardRankingsPartialUpdateSchema, SubmissionCacheSchema } from '@judgesroom.com/protocol/src/rubric';
 import { AwardNameSchema } from '@judgesroom.com/protocol/src/award';
 import { TeamPhotoUpdateSchema } from '@judgesroom.com/protocol/src/media';
@@ -32,6 +32,7 @@ export type ClientRouterHandlers = {
 	}) => void | Promise<void>;
 	onAwardNoWinnerUpdate: (input: { awardName: z.infer<typeof AwardNameSchema>; noWinner: boolean }) => void | Promise<void>;
 	onAwardDeliberationStarted: () => void | Promise<void>;
+	onJudgingStepUpdate: (input: z.infer<typeof JudgingStepSchema>) => void | Promise<void>;
 	onTeamPhotoUpdate: (input: z.infer<typeof TeamPhotoUpdateSchema>) => void | Promise<void>;
 	onRobotEventsCache: (input: z.infer<typeof RobotEventsCacheUpdateSchema>) => void | Promise<void>;
 };
@@ -79,6 +80,9 @@ export function buildClientRouter(handlers: ClientRouterHandlers) {
 		}),
 		onAwardDeliberationStarted: w.procedure.notify(async () => {
 			await handlers.onAwardDeliberationStarted();
+		}),
+		onJudgingStepUpdate: w.procedure.input(JudgingStepSchema).notify(async ({ input }) => {
+			await handlers.onJudgingStepUpdate(input);
 		}),
 		onTeamPhotoUpdate: w.procedure.input(TeamPhotoUpdateSchema).notify(async ({ input }) => {
 			await handlers.onTeamPhotoUpdate(input);

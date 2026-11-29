@@ -46,6 +46,8 @@ export type JudgesRoomNetworkOptions = {
 	inner: Network;
 	db: DrizzleSqliteDODatabase;
 	getWebSockets: () => readonly HibernatableWebSocket[];
+	/** `ctx.id.toString()`. Not the room id. */
+	durableObjectIdHex: string;
 };
 
 /** True when both attachments are the same AC-on judge. JA is not grouped. */
@@ -71,7 +73,11 @@ export function countAccessLinkConnections(entries: readonly ClientAuthenticatio
  * Room-scoped network: wraps the WRPC connection manager with DO websocket + DB access.
  */
 export class JudgesRoomNetwork implements Network {
-	constructor(private readonly opts: JudgesRoomNetworkOptions) {}
+	readonly durableObjectIdHex: string;
+
+	constructor(private readonly opts: JudgesRoomNetworkOptions) {
+		this.durableObjectIdHex = opts.durableObjectIdHex;
+	}
 
 	sendToClient(...args: Parameters<Network['sendToClient']>): ReturnType<Network['sendToClient']> {
 		return this.opts.inner.sendToClient(...args);

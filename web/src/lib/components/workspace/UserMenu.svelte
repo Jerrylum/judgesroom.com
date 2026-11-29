@@ -7,6 +7,7 @@
 	import ShareIcon from '#lib/icon/ShareIcon.svelte';
 	import TrashBinIcon from '#lib/icon/TrashBinIcon.svelte';
 	import UserIcon from '#lib/icon/UserIcon.svelte';
+	import ApiKeysDialog from './ApiKeysDialog.svelte';
 	import DestroyDialog from './DestroyDialog.svelte';
 	import ShareDialog from './ShareDialog.svelte';
 	import DevicesDialog from './DevicesDialog.svelte';
@@ -88,6 +89,25 @@
 
 		// Import the DestroyDialog dynamically
 		await dialogs.showCustom(DestroyDialog, {
+			props: {},
+			maxWidth: 'max-w-2xl'
+		});
+	}
+
+	async function handleApiKeys() {
+		closeMenu();
+
+		if (!isJudgeAdvisor) {
+			await dialogs.showAlert({
+				title: m.permission_denied(),
+				message: m.this_action_is_available_for_judge_advisors_only(),
+				confirmText: 'OK',
+				confirmButtonClass: 'primary'
+			});
+			return;
+		}
+
+		await dialogs.showCustom(ApiKeysDialog, {
 			props: {},
 			maxWidth: 'max-w-2xl'
 		});
@@ -228,6 +248,27 @@
 					<TrashBinIcon />
 				</span>
 				<span>{m.destroy_judging_data()}</span>
+			</button>
+
+			<!-- API Keys -->
+			<button
+				onclick={handleApiKeys}
+				disabled={!isJudgeAdvisor}
+				class={['menu-item', { 'text-gray-400': !isJudgeAdvisor }]}
+				role="menuitem"
+				title={isJudgeAdvisor ? '' : 'Available for Judge Advisors only'}
+			>
+				<span class="mr-3">
+					<svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							stroke-width="2"
+							d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"
+						/>
+					</svg>
+				</span>
+				<span>{m.api_keys()}</span>
 			</button>
 
 			<!-- Change Event Setup -->

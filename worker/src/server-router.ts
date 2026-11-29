@@ -11,6 +11,7 @@ import { buildDeviceRoute } from './routes/device';
 import { buildMediaRoute } from './routes/media';
 import { buildAccessRoute } from './routes/access';
 import { buildRobotEventsRoute } from './routes/robotevents';
+import { buildApiKeysRoute } from './routes/api-keys';
 import type { PhotosBucket } from './media/types';
 
 export interface ServerLimits {
@@ -47,7 +48,8 @@ const serverRouter = w.router({
 	device: buildDeviceRoute(w),
 	media: buildMediaRoute(w),
 	access: buildAccessRoute(w),
-	robotevents: buildRobotEventsRoute(w)
+	robotevents: buildRobotEventsRoute(w),
+	apiKeys: buildApiKeysRoute(w)
 });
 
 export { serverRouter };

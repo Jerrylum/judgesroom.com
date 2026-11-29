@@ -285,7 +285,8 @@ describe('JudgesRoomNetwork.kickDevice', () => {
 		const network = new JudgesRoomNetwork({
 			inner: fakeInner(kicked),
 			db,
-			getWebSockets: () => []
+			getWebSockets: () => [],
+			durableObjectIdHex: 'ab'.repeat(32)
 		});
 
 		await network.kickDevice('device-1', { clientId: 'self', reason: LeftJudgesRoomCloseReason });

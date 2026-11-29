@@ -27,6 +27,9 @@ import { EMPTY_ROOM_TTL_MS, retentionDecision } from './retention';
 import { handleCreateRoom } from './create-room';
 import { createJudgesRoomRecord } from './routes/handshake';
 import { consumeReadBudget, consumeWriteBudget } from './rate-limit';
+import { handleAwardWinnersRequest, readAwardWinners } from './award-winners';
+import { handleRoomApiRequest } from './room-api';
+import { readEvent, readTeams } from './room-reads';
 
 export { CachedMedia } from './media/cached-media';
 
@@ -104,7 +107,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		this.network = new JudgesRoomNetwork({
 			inner: this.wsHandler.connectionManager,
 			db: this.db,
-			getWebSockets: () => this.ctx.getWebSockets()
+			getWebSockets: () => this.ctx.getWebSockets(),
+			durableObjectIdHex: this.ctx.id.toString()
 		});
 
 		// isRunning() is false until wrpc loads. An existing room must load before its handler runs.
@@ -157,6 +161,39 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			// HTTP media routes are not wrpc calls. They do not draw on these budgets.
 			limits: { consumeWriteBudget: async () => {}, consumeReadBudget: async () => {} }
 		};
+	}
+
+	/** Room API. The gateway already resolved this object with idFromString. */
+	private async readForApi(keyIdHex: string, read: (keyIdHex: string) => Promise<unknown | null>): Promise<Response> {
+		if (!this.isRoomInitialized) {
+			return new Response('Unauthorized', { status: 401 });
+		}
+
+		const stored = (await this.ctx.storage.get('wrpc-data')) as { roomId?: string | null } | undefined;
+		const budgetKey = stored?.roomId || this.ctx.id.toString();
+		try {
+			await consumeReadBudget(this.env.DB_READ_LIMITER, budgetKey, 1);
+		} catch {
+			return new Response('Too Many Requests', { status: 429 });
+		}
+
+		const body = await read(keyIdHex);
+		if (!body) {
+			return new Response('Unauthorized', { status: 401 });
+		}
+		return Response.json(body);
+	}
+
+	async getAwardWinnersForApi(keyIdHex: string): Promise<Response> {
+		return this.readForApi(keyIdHex, (id) => readAwardWinners(this.db, id));
+	}
+
+	async getEventForApi(keyIdHex: string): Promise<Response> {
+		return this.readForApi(keyIdHex, (id) => readEvent(this.db, id));
+	}
+
+	async getTeamsForApi(keyIdHex: string): Promise<Response> {
+		return this.readForApi(keyIdHex, (id) => readTeams(this.db, id));
 	}
 
 	private async serverContextForWebSocket(ws: WebSocket): Promise<ServerContext> {
@@ -446,6 +483,18 @@ export default {
 
 		if (url.pathname === '/rooms') {
 			return handleCreateRoom(request, env.TURNSTILE_SECRET_KEY, env.WEBSOCKET_HIBERNATION_SERVER);
+		}
+
+		if (url.pathname === '/api/v1/award-winners') {
+			return handleAwardWinnersRequest(request, env.WEBSOCKET_HIBERNATION_SERVER);
+		}
+
+		if (url.pathname === '/api/v1/event') {
+			return handleRoomApiRequest(request, env.WEBSOCKET_HIBERNATION_SERVER, (stub, keyIdHex) => stub.getEventForApi(keyIdHex));
+		}
+
+		if (url.pathname === '/api/v1/teams') {
+			return handleRoomApiRequest(request, env.WEBSOCKET_HIBERNATION_SERVER, (stub, keyIdHex) => stub.getTeamsForApi(keyIdHex));
 		}
 
 		if (url.pathname.startsWith('/media/')) {

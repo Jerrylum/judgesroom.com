@@ -26,7 +26,7 @@ export const metadata = sqliteTable('Metadata', {
 	program: text('program', { enum: ['V5RC', 'VIQRC', 'VURC'] }).notNull(),
 	eventGradeLevel: text('eventGradeLevel', { enum: ['ES Only', 'MS Only', 'HS Only', 'Blended', 'College Only'] }).notNull(),
 	judgingMethod: text('judgingMethod', { enum: ['assigned', 'walk_in'] }).notNull(),
-	judgingStep: text('judgingStep', { enum: ['beginning', 'award_deliberations'] }).notNull(),
+	judgingStep: text('judgingStep', { enum: ['beginning', 'award_deliberations', 'winners_released'] }).notNull(),
 	accessControlEnabled: integer('accessControlEnabled', { mode: 'boolean' }).notNull().default(false),
 	/** Slider increment for notebook rubrics. Existing rooms stay on 0.1. */
 	notebookRubricScoreStep: real('notebookRubricScoreStep').notNull().default(0.1),
@@ -281,6 +281,18 @@ export const robotEventsCache = sqliteTable('RobotEventsCache', {
 	payload: text('payload', { mode: 'json' }).$type<unknown[] | null>(),
 	fetchedAt: integer('fetchedAt'),
 	fetchingStarted: integer('fetchingStarted').notNull().default(0)
+});
+
+/**
+ * Bearer API keys. `id` is SHA-256 of the key id. The key id itself is not stored.
+ * The list shows the first 8 hex characters of this hash. A tool hashes the key id from its token to get the same characters.
+ */
+export const apiKeys = sqliteTable('ApiKeys', {
+	id: text('id').primaryKey(),
+	name: text('name').notNull(),
+	scopes: text('scopes', { mode: 'json' }).$type<string[]>().notNull(),
+	createdAt: integer('createdAt', { mode: 'timestamp' }).notNull(),
+	lastUsedAt: integer('lastUsedAt', { mode: 'timestamp' })
 });
 
 export const pendingPhotoUploads = sqliteTable('PendingPhotoUploads', {
