@@ -111,7 +111,7 @@
 
 		<div class="space-y-3">
 			<h4 class="text-sm font-medium text-gray-900">{m.judges_section()}</h4>
-			<div class="space-y-2">
+			<div class="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
 				{#each visibleJudges as judge (judge.id)}
 					<JudgeRow
 						rowKey={judge.id}
@@ -126,7 +126,7 @@
 				{/each}
 			</div>
 			<form
-				class="flex flex-wrap items-center gap-2"
+				class="flex flex-wrap items-center gap-2 mt-2"
 				onsubmit={(event) => {
 					event.preventDefault();
 					void addJudge();

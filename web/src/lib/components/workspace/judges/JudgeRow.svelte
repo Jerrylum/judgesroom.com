@@ -145,17 +145,15 @@
 </script>
 
 <div
-	class="group rounded-lg border bg-white transition-colors"
-	class:border-gray-200={!selected}
-	class:border-slate-400={selected}
-	class:bg-slate-50={selected}
-	class:ring-1={selected}
-	class:ring-slate-300={selected}
+	class={[
+		'group relative rounded-lg border bg-white transition-colors',
+		selected ? 'border-slate-400 bg-slate-50 ring-1 ring-slate-300' : 'border-gray-200'
+	]}
 >
 	<div
 		role="button"
 		tabindex="0"
-		class="flex cursor-pointer items-center gap-1 px-2 py-2.5 sm:gap-2 sm:px-3"
+		class="cursor-pointer px-3 py-2.5 pr-8"
 		onpointerdown={handleRowClick}
 		onkeydown={(event) => {
 			if (event.key === 'Enter' || event.key === ' ') {
@@ -164,101 +162,79 @@
 			}
 		}}
 	>
-		<div class="min-w-0 flex-1">
-			<div class="flex flex-wrap items-center gap-2">
-				<div class="truncate text-sm font-medium text-gray-900">{name}</div>
-				{#if accessControlEnabled}
-					{#if online > 0}
-						<span class="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
-							<span class="h-1.5 w-1.5 rounded-full bg-green-500"></span>
-							{m.online_device_count({ count: online })}
-						</span>
-					{:else}
-						<span class="text-xs text-gray-400">{m.no_devices_online()}</span>
-					{/if}
-				{/if}
+		<div class="truncate text-sm font-medium text-gray-900">{name}</div>
+		{#if accessControlEnabled}
+			<div class="mt-1 flex items-center gap-1.5">
+				<span class={['h-1.5 w-1.5 shrink-0 rounded-full', online > 0 ? 'bg-green-500' : 'bg-gray-300']}></span>
+				<span class={['truncate text-xs', online > 0 ? 'font-medium text-green-700' : 'text-gray-400']}>
+					{online > 0 ? m.online_device_count({ count: online }) : m.no_devices_online()}
+				</span>
 			</div>
-		</div>
-		<div
-			role="none"
-			class="pointer-events-none hidden shrink-0 items-center gap-1 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 sm:flex"
-			class:pointer-events-auto={selected}
-			class:opacity-100={selected}
-			onpointerdown={(event) => event.stopPropagation()}
-		>
-			<button type="button" onclick={() => void renameJudge()} class="lightweight tiny">
-				{m.rename_judge()}
-			</button>
-			{#if accessControlEnabled && authToken}
-				<button type="button" onclick={() => void openAccessLinkDialog(app.getJudgesRoomUrl(authToken))} class="lightweight tiny">
-					{m.access_link()}
+		{/if}
+	</div>
+	<div class="absolute top-1 right-1" role="none" onpointerdown={(event) => event.stopPropagation()}>
+		<RowOverflowMenu align="right">
+			{#snippet children({ close })}
+				<button
+					type="button"
+					role="menuitem"
+					class="block text-gray-800"
+					onclick={() => {
+						close();
+						void renameJudge();
+					}}
+				>
+					{m.rename_judge()}
 				</button>
-			{/if}
-		</div>
-		<div role="none" onpointerdown={(event) => event.stopPropagation()}>
-			<RowOverflowMenu align="right">
-				{#snippet children({ close })}
+				{#if accessControlEnabled && authToken}
 					<button
 						type="button"
 						role="menuitem"
-						class="hidden text-gray-800 max-sm:block"
+						class="block text-gray-800"
 						onclick={() => {
 							close();
-							void renameJudge();
+							void openAccessLinkDialog(app.getJudgesRoomUrl(authToken));
 						}}
 					>
-						{m.rename_judge()}
+						{m.access_link()}
 					</button>
-					{#if accessControlEnabled && authToken}
-						<button
-							type="button"
-							role="menuitem"
-							class="hidden text-gray-800 max-sm:block"
-							onclick={() => {
-								close();
-								void openAccessLinkDialog(app.getJudgesRoomUrl(authToken));
-							}}
-						>
-							{m.access_link()}
-						</button>
-						{#if clipboardAvailable}
-							<button
-								type="button"
-								role="menuitem"
-								class="block text-gray-800"
-								onclick={() => {
-									close();
-									void copyAccessLink();
-								}}
-							>
-								{m.copy_access_link()}
-							</button>
-						{/if}
+					{#if clipboardAvailable}
 						<button
 							type="button"
 							role="menuitem"
 							class="block text-gray-800"
 							onclick={() => {
 								close();
-								void rotateLink();
+								void copyAccessLink();
 							}}
 						>
-							{m.rotate_access_link()}
+							{m.copy_access_link()}
 						</button>
 					{/if}
 					<button
 						type="button"
 						role="menuitem"
-						class="block text-red-600"
+						class="block text-gray-800"
 						onclick={() => {
 							close();
-							void removeJudge();
+							void rotateLink();
 						}}
 					>
-						{m.remove_judge()}
+						{m.rotate_access_link()}
 					</button>
-				{/snippet}
-			</RowOverflowMenu>
-		</div>
+				{/if}
+				<button
+					type="button"
+					role="menuitem"
+					class="block text-red-600"
+					onclick={() => {
+						close();
+						void removeJudge();
+					}}
+				>
+					{m.remove_judge()}
+				</button>
+			{/snippet}
+		</RowOverflowMenu>
 	</div>
 </div>
