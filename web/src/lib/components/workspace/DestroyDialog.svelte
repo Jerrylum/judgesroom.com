@@ -16,7 +16,8 @@
 		try {
 			isDestroying = true;
 
-			await app.destroyJudgesRoomData(); // It will throw error
+			await app.destroyJudgesRoomData();
+			dialogs.closeDialog(true);
 		} catch (error) {
 			app.addErrorNotice(m.failed_to_destroy_judges_room_data({ error: errorToString(error) }));
 			dialogs.closeDialog(true);

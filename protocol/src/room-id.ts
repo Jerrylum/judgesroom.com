@@ -17,6 +17,12 @@ export const LeftJudgesRoomCloseReason = "Left the Judges' Room";
 export const RoomNotFoundCloseReason = "Judges' Room not found";
 
 /**
+ * Recorded when the server closes this socket because the room was destroyed.
+ * The destroy call rejects with wrpc's generic close error; this value identifies that close.
+ */
+export const RoomDestroyedCloseReason = "Judges' Room destroyed";
+
+/**
  * Close reason for the socket that failed to connect to the WebSocket server.
  */
 export const WebSocketConnectionFailedCloseReason = 'WebSocket connection failed';

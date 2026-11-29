@@ -36,6 +36,7 @@ import {
 } from '@judgesroom.com/protocol/src/access';
 import {
 	LeftJudgesRoomCloseReason,
+	RoomDestroyedCloseReason,
 	RoomIdSchema,
 	RoomNotFoundCloseReason,
 	TurnstileVerificationFailedCloseReason,
@@ -459,7 +460,18 @@ export class App {
 	 * Destroy all Judges' Room data (for admin)
 	 */
 	async destroyJudgesRoomData(): Promise<void> {
-		await this.wrpcClient.handshake.destroyJudgesRoom.mutation();
+		// The server closes this socket as part of destroying the room, so the call
+		// rejects after the data is already gone. That close is success.
+		this.connectionCloseReason = null;
+		try {
+			await this.wrpcClient.handshake.destroyJudgesRoom.mutation();
+		} catch (error) {
+			if (this.connectionCloseReason === RoomDestroyedCloseReason && errorToString(error) === 'WebSocket connection closed') {
+				this.connectionCloseReason = null;
+				return;
+			}
+			throw error;
+		}
 	}
 
 	getConnectionState(): ConnectionState {
@@ -949,6 +961,8 @@ export class App {
 					}
 				} else if (code === ConnectionCloseCode.ROOM_DESTROYED) {
 					// Server closed us due to Judge Advisor destroying the room.
+					// Record it before the in-flight destroy call observes the rejection.
+					this.connectionCloseReason = RoomDestroyedCloseReason;
 					this.addErrorNotice(m.the_judges_room_has_been_destroyed());
 					AppUI.appPhase = 'leaving'; // leaveJudgesRoom will be executed there.
 				} else {
@@ -1050,6 +1064,9 @@ export function translateConnectionCloseReason(reason: string | null): string | 
 
 	// Intentional leave, part of the leaveJudgesRoom process.
 	if (reason === LeftJudgesRoomCloseReason) return null;
+
+	// The destroy dialog already treats this close as success.
+	if (reason === RoomDestroyedCloseReason) return null;
 
 	if (reason === ConnectAuthCloseReason.ACCESS_LINK_REQUIRED) return m.access_link_required();
 	if (reason === ConnectAuthCloseReason.INVALID_ACCESS_LINK) return m.invalid_or_expired_access_link();
