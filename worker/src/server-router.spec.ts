@@ -135,6 +135,71 @@ describe('ServerRouter', () => {
 			expect(updated.teamInfos).toHaveLength(4);
 			expect(updated.judgeGroups).toHaveLength(1);
 		});
+
+		it('moves submission caches when a team changes judge group', async () => {
+			const { judgeGroups, judgeGroupsAssignedTeams, judgeGroupsSubmissionsCache, judges, engineeringNotebookRubrics } = await import(
+				'./db/schema'
+			);
+			const groupA = 'group-1';
+			const groupB = 'group-2';
+			const judgeId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+			const movedTeamId = sampleTeamInfoAndData[0].id;
+			const stayingTeamId = sampleTeamInfoAndData[1].id;
+			const movedEnrId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+			const stayingEnrId = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+
+			await context.db.insert(judgeGroups).values({ id: groupB, name: 'Group 2' });
+			await context.db.insert(judges).values({
+				id: judgeId,
+				name: 'Judge',
+				groupId: groupA,
+				authToken: 'test-token-essential-cache'
+			});
+			await context.db.insert(judgeGroupsAssignedTeams).values({ order: 0, judgeGroupId: groupA, teamId: movedTeamId });
+			await context.db.insert(engineeringNotebookRubrics).values([
+				{ id: movedEnrId, teamId: movedTeamId, judgeId, rubric: {}, notes: '', timestamp: Date.now() },
+				{ id: stayingEnrId, teamId: stayingTeamId, judgeId, rubric: {}, notes: '', timestamp: Date.now() }
+			]);
+			await context.db.insert(judgeGroupsSubmissionsCache).values([
+				{
+					judgeGroupId: groupA,
+					teamId: movedTeamId,
+					judgeId,
+					timestamp: Date.now(),
+					enrId: movedEnrId,
+					tiId: null,
+					tnId: null,
+					score: 10
+				},
+				{
+					judgeGroupId: groupA,
+					teamId: stayingTeamId,
+					judgeId,
+					timestamp: Date.now(),
+					enrId: stayingEnrId,
+					tiId: null,
+					tnId: null,
+					score: 8
+				}
+			]);
+
+			const current = await getEssentialData(context.db);
+			await serverRouter.essential.updateEssentialData._def._resolver!({
+				input: {
+					...current,
+					judgeGroups: [
+						{ id: groupA, name: 'Group 1', assignedTeams: [] },
+						{ id: groupB, name: 'Group 2', assignedTeams: [movedTeamId] }
+					]
+				},
+				session,
+				ctx: context
+			});
+
+			const caches = await context.db.select().from(judgeGroupsSubmissionsCache);
+			expect(caches.find((cache) => cache.teamId === movedTeamId)?.judgeGroupId).toBe(groupB);
+			expect(caches.find((cache) => cache.teamId === stayingTeamId)?.judgeGroupId).toBe(groupA);
+		});
 	});
 
 	describe('team router', () => {

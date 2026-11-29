@@ -4,7 +4,7 @@ import { resolveJudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-gui
 import { awards, judgeGroups, judgeGroupsAssignedTeams, judgeGroupsSubmissionsCache, metadata, teams } from '../db/schema';
 import type { DatabaseOrTransaction, ServerContext, Transaction } from '../server-router';
 import type { Award, AwardType } from '@judgesroom.com/protocol/src/award';
-import { desc, eq, getTableColumns, ne, sql, SQL } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, ne, sql, SQL } from 'drizzle-orm';
 import type { TeamInfo } from '@judgesroom.com/protocol/src/team';
 import type { JudgeGroup } from '@judgesroom.com/protocol/src/judging';
 import { ReassignTeamInputSchema } from '@judgesroom.com/protocol/src/judging';
@@ -184,7 +184,7 @@ export function broadcastReassignUpdate(db: DatabaseOrTransaction, session: Reas
 	}
 }
 
-export async function updateEssentialData(db: DatabaseOrTransaction, essentialData: EssentialData): Promise<void> {
+export async function updateEssentialData(db: DatabaseOrTransaction, essentialData: EssentialData): Promise<SubmissionCache[]> {
 	const buildConflictUpdateColumns = <T extends SQLiteTable, Q extends keyof T['_']['columns']>(table: T, columns: Q[]) => {
 		const cls = getTableColumns(table);
 		return columns.reduce(
@@ -243,16 +243,8 @@ export async function updateEssentialData(db: DatabaseOrTransaction, essentialDa
 		}
 	}
 
-	async function updateInsertAndDeleteJudgeGroups(tx: DatabaseOrTransaction, values: JudgeGroup[]) {
-		// Use for loop instead of bulk insert/delete to avoid SQLite error
-		// See: https://github.com/drizzle-team/drizzle-orm/issues/2479
-		const allJudgeGroups = await tx.select().from(judgeGroups);
-		for (const v of allJudgeGroups) {
-			if (!values.some((v2) => v2.id === v.id)) {
-				await tx.delete(judgeGroups).where(eq(judgeGroups.id, v.id));
-			}
-		}
-
+	async function updateInsertAndDeleteJudgeGroups(tx: DatabaseOrTransaction, values: JudgeGroup[]): Promise<SubmissionCache[]> {
+		// Upsert destinations before moving caches. Deleting a group cascades its cache rows.
 		for (const v of values) {
 			await tx
 				.insert(judgeGroups)
@@ -263,29 +255,53 @@ export async function updateEssentialData(db: DatabaseOrTransaction, essentialDa
 				});
 		}
 
+		const assignedGroupByTeam = new Map<string, string>();
+		for (const group of values) {
+			for (const teamId of group.assignedTeams) {
+				assignedGroupByTeam.set(teamId, group.id);
+			}
+		}
+
+		const movedCaches: SubmissionCache[] = [];
+		for (const [teamId, judgeGroupId] of assignedGroupByTeam) {
+			const rows = (await tx
+				.update(judgeGroupsSubmissionsCache)
+				.set({ judgeGroupId })
+				.where(and(eq(judgeGroupsSubmissionsCache.teamId, teamId), ne(judgeGroupsSubmissionsCache.judgeGroupId, judgeGroupId)))
+				.returning()) satisfies SubmissionCache[];
+			movedCaches.push(...rows);
+		}
+
+		// Use for loop instead of bulk insert/delete to avoid SQLite error
+		// See: https://github.com/drizzle-team/drizzle-orm/issues/2479
+		const allJudgeGroups = await tx.select().from(judgeGroups);
+		for (const v of allJudgeGroups) {
+			if (!values.some((v2) => v2.id === v.id)) {
+				await tx.delete(judgeGroups).where(eq(judgeGroups.id, v.id));
+			}
+		}
+
 		const assignedTeams = values.flatMap((v) => v.assignedTeams.map((t) => ({ judgeGroupId: v.id, teamId: t })));
 
 		await tx.delete(judgeGroupsAssignedTeams);
 
-		// for (const v of assignedTeams) {
-		// 	await tx.insert(judgeGroupsAssignedTeams).values(v);
-		// }
 		for (let i = 0; i < assignedTeams.length; i++) {
 			await tx.insert(judgeGroupsAssignedTeams).values({ ...assignedTeams[i], order: i });
 		}
-	}
 
-	// DISCUSS: Should we update cache?
+		return movedCaches;
+	}
 
 	return transaction(db, async (tx) => {
 		const [previous] = await tx.delete(metadata).returning({ notebookSubmissionMethod: metadata.notebookSubmissionMethod });
 		await tx.insert(metadata).values({ ...essentialData, updatedAt: new Date() });
 		await updateInsertAndDeleteAwards(tx, essentialData.awards);
 		await updateInsertAndDeleteTeams(tx, essentialData.teamInfos);
-		await updateInsertAndDeleteJudgeGroups(tx, essentialData.judgeGroups);
+		const movedCaches = await updateInsertAndDeleteJudgeGroups(tx, essentialData.judgeGroups);
 		if (previous) {
 			await reconcileNotebookStatusesForMethodChange(tx, previous.notebookSubmissionMethod, essentialData.notebookSubmissionMethod);
 		}
+		return movedCaches;
 	});
 }
 
@@ -349,7 +365,10 @@ export function buildEssentialRoute(w: WRPCRootObject<object, ServerContext, Rec
 				broadcastDeviceListUpdate(ctx, session);
 			}
 
-			await updateEssentialData(ctx.db, input);
+			const movedCaches = await updateEssentialData(ctx.db, input);
+			if (movedCaches.length > 0) {
+				void broadcastTopic(ctx.db, 'submissions', session, async (client) => client.onSubmissionCacheUpdate.notify(movedCaches));
+			}
 
 			// Do not wait for the broadcast to complete
 			transaction(ctx.db, async (tx) => {
