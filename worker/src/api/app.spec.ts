@@ -137,9 +137,7 @@ describe('room API app', () => {
 			};
 		};
 		expect(spec.info.description).toBe(ROOM_API_DESCRIPTION);
-		expect(spec.paths).toHaveProperty('/api/v1/event');
-		expect(spec.paths).toHaveProperty('/api/v1/teams');
-		expect(spec.paths).toHaveProperty('/api/v1/award-winners');
+		expect(Object.keys(spec.paths)).toEqual(['/api/v1/event', '/api/v1/teams', '/api/v1/judges', '/api/v1/award-winners']);
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('get');
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('post');
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('put');

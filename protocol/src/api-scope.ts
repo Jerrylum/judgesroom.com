@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Scopes a room API key can carry. Add a value here when a new call is enforced. */
-export const ApiScopeSchema = z.enum(['event:read', 'teams:read', 'award_winners:read', 'judges:read', 'judges:write']);
+export const ApiScopeSchema = z.enum(['event:read', 'teams:read', 'judges:read', 'judges:write', 'award_winners:read']);
 
 export type ApiScope = z.infer<typeof ApiScopeSchema>;
 

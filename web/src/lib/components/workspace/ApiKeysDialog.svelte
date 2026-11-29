@@ -28,9 +28,9 @@
 	const scopeLabels: Record<ApiScope, () => string> = {
 		'event:read': () => m.event_read_scope(),
 		'teams:read': () => m.teams_read_scope(),
-		'award_winners:read': () => m.award_winners_read_scope(),
 		'judges:read': () => m.judges_read_scope(),
-		'judges:write': () => m.judges_write_scope()
+		'judges:write': () => m.judges_write_scope(),
+		'award_winners:read': () => m.award_winners_read_scope()
 	};
 
 	function scopeLabel(scope: string): string {

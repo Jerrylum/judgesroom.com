@@ -329,14 +329,15 @@ mount(eventRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getEve
 roomApi.all(eventRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
 mount(teamsRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getTeams', keyIdHex }));
 roomApi.all(teamsRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
-mount(awardWinnersRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getAwardWinners', keyIdHex }));
-roomApi.all(awardWinnersRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
 
 mount(judgesRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getJudges', keyIdHex }), JUDGE_CORS_METHODS);
 mountJson(updateJudgeRoute, (stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'updateJudge', keyIdHex, body }));
 mountJson(removeJudgeRoute, (stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'removeJudge', keyIdHex, body }));
 mountJson(replaceJudgesRoute, (stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'replaceJudges', keyIdHex, body }));
 roomApi.all('/api/v1/judges', (c) => rejectRoomApiMethod(c.req.raw, JUDGE_CORS_METHODS));
+
+mount(awardWinnersRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getAwardWinners', keyIdHex }));
+roomApi.all(awardWinnersRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
 
 roomApi.doc('/api/v1/openapi.json', {
 	openapi: '3.0.0',
@@ -353,8 +354,8 @@ roomApi.doc('/api/v1/openapi.json', {
 	tags: [
 		{ name: 'Event', description: 'Event identity and judging state.' },
 		{ name: 'Teams', description: 'Public team directory.' },
-		{ name: 'Award winners', description: 'Award results controlled by the Judge Advisor publication state.' },
-		{ name: 'Judges', description: 'Judge roster. Reading and managing judges are separate scopes.' }
+		{ name: 'Judges', description: 'Judge roster. Reading and managing judges are separate scopes.' },
+		{ name: 'Award winners', description: 'Award results controlled by the Judge Advisor publication state.' }
 	]
 });
 

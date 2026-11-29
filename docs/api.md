@@ -38,11 +38,11 @@ The JSON response contains the event identity and current judging step. The key 
 
 - `GET /api/v1/event` requires `event:read`. It returns event identity, judging configuration, RobotEvents references, and `judgingStep`.
 - `GET /api/v1/teams` requires `teams:read`. It returns the public team directory in team-number order. It omits internal ids and notebook information.
-- `GET /api/v1/award-winners` requires `award_winners:read`. It returns the current award winners in room display order.
 - `GET /api/v1/judges` requires `judges:read`. It returns the judge roster. Access tokens are omitted.
 - `POST /api/v1/judges` requires `judges:write`. The body is one judge. A new id creates a judge. An existing id updates the name and judge group and keeps that judge's access token.
 - `DELETE /api/v1/judges` requires `judges:write`. The body is `{ "judgeId": "..." }`. The judge is removed, their devices are disconnected, and rubrics they scored are deleted.
 - `PUT /api/v1/judges` requires `judges:write`. The body is the complete roster. Judges missing from the list are removed and disconnected.
+- `GET /api/v1/award-winners` requires `award_winners:read`. It returns the current award winners in room display order.
 
 A key may have more than one scope. `judges:write` does not include `judges:read`. A judge group must already exist in the room.
 
