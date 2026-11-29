@@ -8,6 +8,22 @@
 	import { canUseClipboard, errorToString } from '#lib/utils.svelte.ts';
 	import { API_SCOPES, type ApiScope } from '@judgesroom.com/protocol/src/api-scope';
 
+	const scopeLabels: Record<ApiScope, () => string> = {
+		'event:read': () => m.event_read_scope(),
+		'teams:read': () => m.teams_read_scope(),
+		'award_winners:read': () => m.award_winners_read_scope(),
+		'judges:read': () => m.judges_read_scope(),
+		'judges:write': () => m.judges_write_scope()
+	};
+
+	const scopeHelpText: Record<ApiScope, () => string> = {
+		'event:read': () => m.event_read_scope_help(),
+		'teams:read': () => m.teams_read_scope_help(),
+		'award_winners:read': () => m.award_winners_read_scope_help(),
+		'judges:read': () => m.judges_read_scope_help(),
+		'judges:write': () => m.judges_write_scope_help()
+	};
+
 	const defaultScopes: ApiScope[] = ['event:read', 'award_winners:read'];
 
 	let name = $state('');
@@ -27,23 +43,11 @@
 	}
 
 	function scopeLabel(scope: ApiScope): string {
-		if (scope === 'event:read') {
-			return m.event_read_scope();
-		}
-		if (scope === 'teams:read') {
-			return m.teams_read_scope();
-		}
-		return m.award_winners_read_scope();
+		return scopeLabels[scope]();
 	}
 
 	function scopeHelp(scope: ApiScope): string {
-		if (scope === 'event:read') {
-			return m.event_read_scope_help();
-		}
-		if (scope === 'teams:read') {
-			return m.teams_read_scope_help();
-		}
-		return m.award_winners_read_scope_help();
+		return scopeHelpText[scope]();
 	}
 
 	async function handleCreate() {

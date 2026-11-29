@@ -1,11 +1,31 @@
 import { eq, and } from 'drizzle-orm';
 import { subscriptions } from '../db/schema';
 import type { DatabaseOrTransaction } from '../server-router';
-import type { RouterProxy } from '@jerrylum/wrpc/server';
+import type { Network, RouterProxy } from '@jerrylum/wrpc/server';
 import type { ClientRouter } from '../client-router';
 import { transaction } from '../utils';
 
 export type ClientSource = { getClient: (clientId: string) => RouterProxy<ClientRouter> };
+
+/** Adapt a room network into a ClientSource so callers without a wrpc session can notify topic subscribers. */
+export function notificationClientSource(network: Pick<Network, 'sendNotification'>): ClientSource {
+	return {
+		getClient(clientId) {
+			return new Proxy({} as RouterProxy<ClientRouter>, {
+				get(_target, prop) {
+					if (typeof prop !== 'string') {
+						return undefined;
+					}
+					return {
+						notify(input: unknown) {
+							network.sendNotification(clientId, { kind: 'notification', path: prop, input });
+						}
+					};
+				}
+			});
+		}
+	};
+}
 
 export async function subscribeTopic(db: DatabaseOrTransaction, clientId: string, topic: string) {
 	await db.insert(subscriptions).values({ id: clientId, topic }).onConflictDoNothing();

@@ -1,15 +1,15 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import type { AnyRouter, Session } from '@jerrylum/wrpc/server';
 import { AwardWinnersResponseSchema } from '@judgesroom.com/protocol/src/room-api';
-import { apiKeys, awardNoWinners, finalAwardNominations, metadata } from './db/schema';
-import { createTestServerContext, sampleTeamInfoAndData, seedTestDatabase } from './test-utils';
-import type { ServerContext } from './server-router';
-import { serverRouter } from './server-router';
-import { hashApiKeyIdHex } from './api-token';
-import { roomApi } from './api/app';
+import { apiKeys, awardNoWinners, finalAwardNominations, metadata } from '../db/schema';
+import { createTestServerContext, sampleTeamInfoAndData, seedTestDatabase } from '../test-utils';
+import type { ServerContext } from '../server-router';
+import { serverRouter } from '../server-router';
+import { hashApiKeyIdHex } from '../api-token';
+import { roomApi } from './app';
 import { AWARD_WINNERS_READ_SCOPE, readAwardWinners } from './award-winners';
-import { decodeApiToken, encodeApiToken } from './api-token';
-import { parseRoomId } from './room-id';
+import { decodeApiToken, encodeApiToken } from '../api-token';
+import { parseRoomId } from '../room-id';
 
 const teamA = sampleTeamInfoAndData[0]!;
 const teamB = sampleTeamInfoAndData[1]!;
@@ -126,10 +126,8 @@ describe('award winners API', () => {
 				expect(id.name).toBeUndefined();
 				opened.push(id.hex);
 				return {
-					getEventForApi: async () => new Response('Unauthorized', { status: 401 }),
-					getTeamsForApi: async () => new Response('Unauthorized', { status: 401 }),
-					getAwardWinnersForApi: async (keyIdHex: string) => {
-						if (id.hex !== roomA || keyIdHex !== decodeApiToken(tokenA)?.keyIdHex) {
+					handleApiRequest: async (call: { operation: string; keyIdHex: string }) => {
+						if (call.operation !== 'getAwardWinners' || id.hex !== roomA || call.keyIdHex !== decodeApiToken(tokenA)?.keyIdHex) {
 							return new Response('Unauthorized', { status: 401 });
 						}
 						return Response.json({ eventName: 'Room A', awards: [] });

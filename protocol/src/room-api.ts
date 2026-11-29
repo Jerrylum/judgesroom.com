@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AwardNameSchema, AwardTypeSchema, GradeSchema, ProgramSchema } from './award';
 import { DivisionIdSchema, EventGradeLevelSchema, EventNameSchema, RobotEventsEventIdSchema, RobotEventsSkuSchema } from './event';
-import { JudgingMethodSchema, JudgingStepSchema } from './judging';
+import { JudgeSchema, JudgingMethodSchema, JudgingStepSchema, RemoveJudgeInputSchema } from './judging';
 import { TeamInfoSchema } from './team';
 
 /** Public event identity returned by GET /api/v1/event. */
@@ -95,3 +95,48 @@ export const AwardWinnersResponseSchema = z
 		description: 'Current award winners for a key with award_winners:read. awards is empty unless judgingStep is winners_released.'
 	});
 export type AwardWinnersResponse = z.infer<typeof AwardWinnersResponseSchema>;
+
+/** One judge in `/api/v1/judges`. The access token is never included. */
+export const ApiJudgeSchema = z
+	.object({
+		id: JudgeSchema.shape.id.meta({ description: 'Stable id of the judge.' }),
+		name: JudgeSchema.shape.name.meta({ description: 'Name shown in the room. It cannot have leading or trailing spaces.' }),
+		groupId: JudgeSchema.shape.groupId.meta({ description: 'Id of an existing judge group. The group is not created by this call.' })
+	})
+	.meta({
+		id: 'Judge',
+		description: 'A judge in this room. Access tokens are never returned.'
+	});
+export type ApiJudge = z.infer<typeof ApiJudgeSchema>;
+
+export const JudgesResponseSchema = z
+	.object({
+		judges: z.array(ApiJudgeSchema).meta({ description: 'Judges currently in the room.' })
+	})
+	.meta({
+		id: 'Judges',
+		description: 'Judge roster for a key with judges:read.'
+	});
+export type JudgesResponse = z.infer<typeof JudgesResponseSchema>;
+
+export const RemoveJudgeRequestSchema = RemoveJudgeInputSchema.extend({
+	judgeId: RemoveJudgeInputSchema.shape.judgeId.meta({ description: 'Id of the judge to remove.' })
+}).meta({
+	id: 'RemoveJudge',
+	description: 'Identifies the judge to remove. Rubrics scored by that judge are deleted with the judge.'
+});
+
+export const JudgeListSchema = z.array(ApiJudgeSchema).meta({
+	id: 'JudgeList',
+	description: 'Complete judge roster. Judges omitted from this list are removed.'
+});
+
+export const JudgeApiErrorSchema = z
+	.object({
+		error: z.enum(['invalid_request', 'unknown_judge_group', 'too_many_judges']).meta({
+			description:
+				'invalid_request: the JSON body does not match the schema. unknown_judge_group: groupId is not a judge group in this room. too_many_judges: the room is limited to 100 judges.'
+		})
+	})
+	.meta({ id: 'JudgeApiError', description: 'Why a judge write was rejected.' });
+export type JudgeApiError = z.infer<typeof JudgeApiErrorSchema>;

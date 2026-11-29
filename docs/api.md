@@ -39,8 +39,12 @@ The JSON response contains the event identity and current judging step. The key 
 - `GET /api/v1/event` requires `event:read`. It returns event identity, judging configuration, RobotEvents references, and `judgingStep`.
 - `GET /api/v1/teams` requires `teams:read`. It returns the public team directory in team-number order. It omits internal ids and notebook information.
 - `GET /api/v1/award-winners` requires `award_winners:read`. It returns the current award winners in room display order.
+- `GET /api/v1/judges` requires `judges:read`. It returns the judge roster. Access tokens are omitted.
+- `POST /api/v1/judges` requires `judges:write`. The body is one judge. A new id creates a judge. An existing id updates the name and judge group and keeps that judge's access token.
+- `DELETE /api/v1/judges` requires `judges:write`. The body is `{ "judgeId": "..." }`. The judge is removed, their devices are disconnected, and rubrics they scored are deleted.
+- `PUT /api/v1/judges` requires `judges:write`. The body is the complete roster. Judges missing from the list are removed and disconnected.
 
-A key may have more than one scope.
+A key may have more than one scope. `judges:write` does not include `judges:read`. A judge group must already exist in the room.
 
 ## Award publication
 
@@ -55,8 +59,9 @@ An empty `awards` array is a successful response, not an authentication error.
 ## Errors and limits
 
 - `401 Unauthorized`: the key is missing, invalid, revoked, or missing the required scope; or the room no longer exists. The response intentionally does not reveal which condition failed.
-- `405 Method Not Allowed`: these v1 endpoints only accept `GET`.
-- `429 Too Many Requests`: the room exceeded 500 API reads in the current 60-second window.
+- `400 Bad Request`: a judge write was rejected. The JSON `error` is `invalid_request`, `unknown_judge_group`, or `too_many_judges`. A room holds at most 100 judges.
+- `405 Method Not Allowed`: the method is not one of the methods documented for that path.
+- `429 Too Many Requests`: the room exceeded 500 API reads or 500 API writes in the current 60-second window.
 
 Use a modest polling interval for live displays and back off after `429`. Do not retry `401` automatically; check the key, its scopes, and whether it was revoked.
 

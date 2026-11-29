@@ -34,6 +34,11 @@ export const JudgeSchema = z.object({
 
 export type Judge = z.infer<typeof JudgeSchema>;
 
+export const RemoveJudgeInputSchema = z.object({
+	judgeId: z.uuidv4()
+});
+export type RemoveJudgeInput = z.infer<typeof RemoveJudgeInputSchema>;
+
 export const JudgeGroupSchema = z.object({
 	id: z.uuidv4(),
 	name: JudgeGroupNameSchema,

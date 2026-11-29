@@ -2,9 +2,9 @@ import { asc } from 'drizzle-orm';
 import type { AwardType } from '@judgesroom.com/protocol/src/award';
 import { AWARD_WINNERS_READ_SCOPE } from '@judgesroom.com/protocol/src/api-scope';
 import type { AwardWinnersResponse } from '@judgesroom.com/protocol/src/room-api';
-import { findApiKeyByKeyId, markApiKeyUsed } from './api-keys-store';
-import { awardNoWinners, awards, finalAwardNominations, metadata, teams } from './db/schema';
-import type { DatabaseOrTransaction } from './server-router';
+import { findApiKeyByKeyId, markApiKeyUsed } from '../api-keys-store';
+import { awardNoWinners, awards, finalAwardNominations, metadata, teams } from '../db/schema';
+import type { DatabaseOrTransaction } from '../server-router';
 
 export { AWARD_WINNERS_READ_SCOPE };
 

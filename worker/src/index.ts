@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { z } from 'zod';
 import { createWebSocketHandler } from '@jerrylum/wrpc/server';
 import { ConnectionCloseCode } from '@jerrylum/wrpc/client';
-import { ServerRouter, serverRouter, type ServerContext } from './server-router';
+import { ServerRouter, serverRouter, type ServerContext, type ServerLimits } from './server-router';
 import { drizzle, DrizzleSqliteDODatabase } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../drizzle/migrations';
@@ -28,8 +28,7 @@ import { handleCreateRoom } from './create-room';
 import { createJudgesRoomRecord } from './routes/handshake';
 import { consumeReadBudget, consumeWriteBudget } from './rate-limit';
 import { roomApi } from './api/app';
-import { readAwardWinners } from './award-winners';
-import { readEvent, readTeams } from './room-reads';
+import { dispatchRoomApi, type RoomApiCall } from './api/dispatch';
 
 export { CachedMedia } from './media/cached-media';
 
@@ -152,48 +151,26 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		});
 	}
 
-	private httpServerContext(): ServerContext {
+	private async roomBudgetKey(): Promise<string> {
+		const stored = (await this.ctx.storage.get('wrpc-data')) as { roomId?: string | null } | undefined;
+		return stored?.roomId || this.ctx.id.toString();
+	}
+
+	private serverLimits(budgetKey: string): ServerLimits {
+		return {
+			consumeReadBudget: (weight) => consumeReadBudget(this.env.DB_READ_LIMITER, budgetKey, weight),
+			consumeWriteBudget: (weight) => consumeWriteBudget(this.env.DB_WRITE_LIMITER, budgetKey, weight)
+		};
+	}
+
+	private async httpServerContext(): Promise<ServerContext> {
 		return {
 			db: this.db,
 			network: this.network,
 			photos: this.photos,
 			auth: Authentication.unauthenticated(),
-			// HTTP media routes are not wrpc calls. They do not draw on these budgets.
-			limits: { consumeWriteBudget: async () => {}, consumeReadBudget: async () => {} }
+			limits: this.serverLimits(await this.roomBudgetKey())
 		};
-	}
-
-	/** Room API. The gateway already resolved this object with idFromString. */
-	private async readForApi(keyIdHex: string, read: (keyIdHex: string) => Promise<unknown | null>): Promise<Response> {
-		if (!this.isRoomInitialized) {
-			return new Response('Unauthorized', { status: 401 });
-		}
-
-		const stored = (await this.ctx.storage.get('wrpc-data')) as { roomId?: string | null } | undefined;
-		const budgetKey = stored?.roomId || this.ctx.id.toString();
-		try {
-			await consumeReadBudget(this.env.DB_READ_LIMITER, budgetKey, 1);
-		} catch {
-			return new Response('Too Many Requests', { status: 429 });
-		}
-
-		const body = await read(keyIdHex);
-		if (!body) {
-			return new Response('Unauthorized', { status: 401 });
-		}
-		return Response.json(body);
-	}
-
-	async getAwardWinnersForApi(keyIdHex: string): Promise<Response> {
-		return this.readForApi(keyIdHex, (id) => readAwardWinners(this.db, id));
-	}
-
-	async getEventForApi(keyIdHex: string): Promise<Response> {
-		return this.readForApi(keyIdHex, (id) => readEvent(this.db, id));
-	}
-
-	async getTeamsForApi(keyIdHex: string): Promise<Response> {
-		return this.readForApi(keyIdHex, (id) => readTeams(this.db, id));
 	}
 
 	private async serverContextForWebSocket(ws: WebSocket): Promise<ServerContext> {
@@ -236,13 +213,22 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		return metadataRows[0];
 	}
 
+	/** Room API. The gateway already resolved this object with idFromString. */
+	async handleApiRequest(call: RoomApiCall): Promise<Response> {
+		if (!this.isRoomInitialized) {
+			return new Response('Unauthorized', { status: 401 });
+		}
+
+		return dispatchRoomApi(await this.httpServerContext(), call);
+	}
+
 	async handleMediaRequest(request: Request): Promise<Response> {
 		if (!this.network.isRunning()) {
 			return new Response('Not found', { status: 404 });
 		}
 
 		const url = new URL(request.url);
-		const ctx = this.httpServerContext();
+		const ctx = await this.httpServerContext();
 
 		try {
 			if (url.pathname === '/media/upload' && request.method === 'PUT') {
@@ -421,7 +407,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 
 		// Broadcast device list update to all devices
 		// Do not wait for the broadcast to complete
-		broadcastDeviceListUpdate(this.httpServerContext(), this.wsHandler);
+		broadcastDeviceListUpdate(await this.httpServerContext(), this.wsHandler);
 	}
 
 	async webSocketError(ws: WebSocket, error: Error): Promise<void> {

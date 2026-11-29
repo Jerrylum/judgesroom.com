@@ -20,20 +20,22 @@
 	import CloseIcon from '#lib/icon/CloseIcon.svelte';
 	import Dialog from '#lib/components/dialog/Dialog.svelte';
 	import { errorToString } from '#lib/utils.svelte.ts';
-	import { API_SCOPES } from '@judgesroom.com/protocol/src/api-scope';
+	import { API_SCOPES, type ApiScope } from '@judgesroom.com/protocol/src/api-scope';
 	import { apiKeyLabel } from '@judgesroom.com/protocol/src/api-key';
 	import { onMount } from 'svelte';
 	import CreateApiKeyDialog from './CreateApiKeyDialog.svelte';
 
+	const scopeLabels: Record<ApiScope, () => string> = {
+		'event:read': () => m.event_read_scope(),
+		'teams:read': () => m.teams_read_scope(),
+		'award_winners:read': () => m.award_winners_read_scope(),
+		'judges:read': () => m.judges_read_scope(),
+		'judges:write': () => m.judges_write_scope()
+	};
+
 	function scopeLabel(scope: string): string {
-		if (scope === 'event:read') {
-			return m.event_read_scope();
-		}
-		if (scope === 'teams:read') {
-			return m.teams_read_scope();
-		}
-		if (scope === 'award_winners:read') {
-			return m.award_winners_read_scope();
+		if (scope in scopeLabels) {
+			return scopeLabels[scope as ApiScope]();
 		}
 		return scope;
 	}

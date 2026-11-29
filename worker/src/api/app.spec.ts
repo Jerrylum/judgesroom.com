@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { encodeApiToken } from '../api-token';
-import type { RoomApiNamespace } from '../room-api';
-import { roomApi, type RoomApiStub } from './app';
+import type { RoomApiNamespace } from './room-api';
+import { roomApi } from './app';
+import type { RoomApiCall, RoomApiStub } from './dispatch';
 import { ROOM_API_DESCRIPTION } from './description';
 
 const roomId = '11'.repeat(32);
@@ -18,17 +19,28 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 		},
 		get() {
 			const stub: RoomApiStub = {
-				getEventForApi: async () => {
-					calls.push('event');
-					return Response.json({ eventName: 'Room' });
-				},
-				getTeamsForApi: async () => {
-					calls.push('teams');
-					return Response.json({ teams: [] });
-				},
-				getAwardWinnersForApi: async () => {
-					calls.push('award-winners');
-					return Response.json({ awards: [] });
+				handleApiRequest: async (call: RoomApiCall) => {
+					calls.push(call.operation);
+					switch (call.operation) {
+						case 'getEvent':
+							return Response.json({ eventName: 'Room' });
+						case 'getTeams':
+							return Response.json({ teams: [] });
+						case 'getAwardWinners':
+							return Response.json({ awards: [] });
+						case 'getJudges':
+							return Response.json({ judges: [] });
+						case 'updateJudge':
+							return Response.json({
+								id: '11111111-1111-4111-8111-111111111111',
+								name: 'Alex Chen',
+								groupId: '22222222-2222-4222-8222-222222222222'
+							});
+						case 'removeJudge':
+							return new Response(null, { status: 204 });
+						case 'replaceJudges':
+							return Response.json({ judges: [] });
+					}
 				}
 			};
 			return stub;
@@ -50,7 +62,7 @@ describe('room API app', () => {
 			);
 			expect(response.status).toBe(200);
 		}
-		expect(rooms.calls).toEqual(['event', 'teams', 'award-winners']);
+		expect(rooms.calls).toEqual(['getEvent', 'getTeams', 'getAwardWinners']);
 
 		rooms.calls.length = 0;
 		const rejected = await roomApi.request(new Request('https://judgesroom.com/api/v1/event', { method: 'POST' }), undefined, env);
@@ -59,12 +71,66 @@ describe('room API app', () => {
 		expect(rooms.calls).toEqual([]);
 	});
 
+	it('routes judge reads and writes and refuses a method the path does not use', async () => {
+		const rooms = namespace();
+		const token = encodeApiToken(new Uint8Array(16).fill(1), roomId);
+		const env = { WEBSOCKET_HIBERNATION_SERVER: rooms };
+		const judge = {
+			id: '11111111-1111-4111-8111-111111111111',
+			name: 'Alex Chen',
+			groupId: '22222222-2222-4222-8222-222222222222'
+		};
+
+		const list = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judges', { headers: { Authorization: `Bearer ${token}` } }),
+			undefined,
+			env
+		);
+		const created = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judges', {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify(judge)
+			}),
+			undefined,
+			env
+		);
+		const removed = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judges', {
+				method: 'DELETE',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ judgeId: judge.id })
+			}),
+			undefined,
+			env
+		);
+		const replaced = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judges', {
+				method: 'PUT',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify([judge])
+			}),
+			undefined,
+			env
+		);
+		expect(list.status).toBe(200);
+		expect(created.status).toBe(200);
+		expect(removed.status).toBe(204);
+		expect(replaced.status).toBe(200);
+		expect(rooms.calls).toEqual(['getJudges', 'updateJudge', 'removeJudge', 'replaceJudges']);
+
+		rooms.calls.length = 0;
+		const rejected = await roomApi.request(new Request('https://judgesroom.com/api/v1/judges', { method: 'PATCH' }), undefined, env);
+		expect(rejected.status).toBe(405);
+		expect(rooms.calls).toEqual([]);
+	});
+
 	it('publishes the OpenAPI document and the docs page without a key', async () => {
 		const specResponse = await roomApi.request('https://judgesroom.com/api/v1/openapi.json');
 		expect(specResponse.status).toBe(200);
 		const spec = (await specResponse.json()) as {
 			info: { description: string };
-			paths: Record<string, { get: { security: { bearerAuth: string[] }[] } }>;
+			paths: Record<string, { get?: { security: { bearerAuth: string[] }[] }; post?: unknown; put?: unknown; delete?: unknown }>;
 			components: {
 				schemas: Record<string, unknown>;
 				securitySchemes: { bearerAuth: { type: string; scheme: string } };
@@ -74,13 +140,19 @@ describe('room API app', () => {
 		expect(spec.paths).toHaveProperty('/api/v1/event');
 		expect(spec.paths).toHaveProperty('/api/v1/teams');
 		expect(spec.paths).toHaveProperty('/api/v1/award-winners');
+		expect(spec.paths['/api/v1/judges']).toHaveProperty('get');
+		expect(spec.paths['/api/v1/judges']).toHaveProperty('post');
+		expect(spec.paths['/api/v1/judges']).toHaveProperty('put');
+		expect(spec.paths['/api/v1/judges']).toHaveProperty('delete');
 		expect(spec.components.schemas).toHaveProperty('Event');
 		expect(spec.components.schemas).toHaveProperty('Teams');
 		expect(spec.components.schemas).toHaveProperty('AwardWinners');
+		expect(spec.components.schemas).toHaveProperty('Judge');
+		expect(spec.components.schemas).toHaveProperty('Judges');
 		expect(spec.components.securitySchemes.bearerAuth).toMatchObject({ type: 'http', scheme: 'bearer' });
-		expect(spec.paths['/api/v1/event'].get.security).toEqual([{ bearerAuth: [] }]);
-		expect(spec.paths['/api/v1/teams'].get.security).toEqual([{ bearerAuth: [] }]);
-		expect(spec.paths['/api/v1/award-winners'].get.security).toEqual([{ bearerAuth: [] }]);
+		expect(spec.paths['/api/v1/event']?.get?.security).toEqual([{ bearerAuth: [] }]);
+		expect(spec.paths['/api/v1/teams']?.get?.security).toEqual([{ bearerAuth: [] }]);
+		expect(spec.paths['/api/v1/award-winners']?.get?.security).toEqual([{ bearerAuth: [] }]);
 
 		const docs = await roomApi.request('https://judgesroom.com/api/docs');
 		expect(docs.status).toBe(200);

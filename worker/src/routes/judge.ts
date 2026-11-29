@@ -1,5 +1,5 @@
 import type { Judge } from '@judgesroom.com/protocol/src/judging';
-import { JudgeSchema, MAX_JUDGES_PER_ROOM, TOO_MANY_JUDGES } from '@judgesroom.com/protocol/src/judging';
+import { JudgeSchema, MAX_JUDGES_PER_ROOM, RemoveJudgeInputSchema, TOO_MANY_JUDGES } from '@judgesroom.com/protocol/src/judging';
 import { WRPCError, type WRPCRootObject } from '@jerrylum/wrpc/server';
 import type { DatabaseOrTransaction, ServerContext } from '../server-router';
 import { judges } from '../db/schema';
@@ -12,6 +12,14 @@ import { broadcastDeviceListUpdate } from './device';
 
 export async function getJudges(db: DatabaseOrTransaction): Promise<Judge[]> {
 	return db.select({ id: judges.id, name: judges.name, groupId: judges.groupId }).from(judges);
+}
+
+/** Reject a new judge that would make the roster larger than MAX_JUDGES_PER_ROOM. An existing id may be updated. */
+export async function assertJudgeCanBeSaved(db: DatabaseOrTransaction, judge: Judge): Promise<void> {
+	const roster = await getJudges(db);
+	if (!roster.some((existing) => existing.id === judge.id)) {
+		assertJudgeRosterSize(roster.length + 1);
+	}
 }
 
 export async function upsertJudge(db: DatabaseOrTransaction, judge: Judge): Promise<void> {
@@ -42,6 +50,28 @@ export async function removeJudge(db: DatabaseOrTransaction, judgeId: string): P
 	await db.delete(judges).where(eq(judges.id, judgeId));
 }
 
+/** Replace the roster. Returns the ids that were deleted. */
+export async function replaceJudges(db: DatabaseOrTransaction, input: Judge[]): Promise<string[]> {
+	assertJudgeRosterSize(input.length);
+	return transaction(db, async (tx) => {
+		const allJudges = await tx.select().from(judges);
+		const removed = new Set<string>();
+
+		for (const existing of allJudges) {
+			if (!input.some((judge) => judge.id === existing.id)) {
+				removed.add(existing.id);
+				await tx.delete(judges).where(eq(judges.id, existing.id));
+			}
+		}
+
+		for (const judge of input) {
+			await upsertJudge(tx, judge);
+		}
+
+		return Array.from(removed);
+	});
+}
+
 export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<string, never>>) {
 	return {
 		getJudges: w.procedure.output(z.array(JudgeSchema)).query(async ({ ctx }) => {
@@ -53,11 +83,7 @@ export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<
 				assertAuthenticatedJudgeAdvisor(ctx.auth);
 			}
 
-			const roster = await getJudges(ctx.db);
-			if (!roster.some((judge) => judge.id === input.id)) {
-				assertJudgeRosterSize(roster.length + 1);
-			}
-
+			await assertJudgeCanBeSaved(ctx.db, input);
 			await ctx.limits.consumeWriteBudget(1);
 			await upsertJudge(ctx.db, input);
 
@@ -66,7 +92,7 @@ export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<
 				session.broadcast<ClientRouter>().onAllJudgesUpdate.notify(judgesList);
 			});
 		}),
-		removeJudge: w.procedure.input(z.object({ judgeId: z.uuidv4() })).mutation(async ({ ctx, input, session }) => {
+		removeJudge: w.procedure.input(RemoveJudgeInputSchema).mutation(async ({ ctx, input, session }) => {
 			if (ctx.auth.isAuthenticated()) {
 				assertAuthenticatedJudgeAdvisor(ctx.auth);
 			}
@@ -89,24 +115,7 @@ export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<
 
 			assertJudgeRosterSize(input.length);
 			await ctx.limits.consumeWriteBudget(Math.max(1, input.length)); // Ignore removed judges.
-
-			const removedJudges = await transaction(ctx.db, async (tx) => {
-				const allJudges = await tx.select().from(judges);
-				const rtn = new Set<string>();
-
-				for (const v of allJudges) {
-					if (!input.some((v2) => v2.id === v.id)) {
-						rtn.add(v.id);
-						await tx.delete(judges).where(eq(judges.id, v.id));
-					}
-				}
-
-				for (const judge of input) {
-					await upsertJudge(tx, judge);
-				}
-
-				return Array.from(rtn);
-			});
+			const removedJudges = await replaceJudges(ctx.db, input);
 
 			// Do not wait for the broadcast to complete
 			getJudges(ctx.db).then((judgesList) => {

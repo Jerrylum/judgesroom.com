@@ -29,9 +29,9 @@ export async function getDevices(ctx: DeviceListContext) {
 	}));
 }
 
-export function broadcastDeviceListUpdate(ctx: DeviceListContext, source: ClientSource) {
-	getDevices(ctx).then((devices) => {
-		broadcastTopic(ctx.db, 'deviceList', source, (client) => {
+export function broadcastDeviceListUpdate(ctx: DeviceListContext, source: ClientSource): Promise<void> {
+	return getDevices(ctx).then((devices) => {
+		return broadcastTopic(ctx.db, 'deviceList', source, (client) => {
 			return client.onDeviceListUpdate.notify(devices);
 		});
 	});
