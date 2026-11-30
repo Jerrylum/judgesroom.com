@@ -14,6 +14,107 @@
 					</div>
 
 					<div>
+						<h2 class="mb-1 text-2xl font-semibold">2.6.0</h2>
+						<p class="mb-4 text-sm text-gray-500">30 November 2026</p>
+
+						<div class="mb-6">
+							<h3 class="mb-3 text-xl font-semibold">Added</h3>
+							<ul class="ml-4 list-inside list-disc space-y-2 text-gray-700">
+								<li>
+									A Judge Advisor can connect Judges' Room to an external tool via <strong>API Keys</strong>. Once connected, the tool can
+									see the event and the teams. If the Judge Advisor allows it, the tool can also see and change judges and judge groups.
+									Award winners stay hidden until they are published from <strong>Award Winners</strong>, and they can be hidden again
+									later. A room can have up to 10 API keys. Removing one frees a spot.
+								</li>
+								<li>
+									An AI agent can connect to Judges' Room and help the Judge Advisor set up judges and groups from a volunteer roster.
+									Skills for AI agents are in <strong>API Docs</strong>, linked from the homepage.
+								</li>
+								<li>
+									In event setup, choose whether engineering notebooks are opened from a link or checked in as a physical notebook. A
+									digital team with no link is <strong>Not Submitted</strong>, and a link that does not open can be marked without starting
+									a rubric. A physical notebook is marked <strong>Submitted</strong> before it is scored. Scoring a notebook sets it to
+									<strong>Developing</strong>. Rooms already created stay on digital notebooks.
+								</li>
+								<li>
+									A Judge Advisor signed in to VEX Events can download this event's Digital Engineering Notebook Links report from the
+									import section.
+								</li>
+								<li>
+									<strong>Match Schedule</strong> lists the division's matches in time order. Judges see their assigned teams highlighted
+									and can open a notebook or interview rubric from the row. Judge advisors see every match. The tab is available when the
+									room is linked to a VEX Events division.
+								</li>
+								<li>
+									On a notebook or interview rubric, each award is a row of five stars. Click the rightmost filled star again to clear
+									that ranking. The ranking table for the whole group is unchanged.
+								</li>
+								<li>
+									On <strong>Award Winners</strong>, fill performance awards from VEX Events. IQ uses the finalist rankings. V5 uses the
+									elimination results, including a series played over more than one match. Filling stops when a result is missing, tied,
+									or does not match the award.
+								</li>
+								<li>
+									<strong>Event Overview</strong> links to this event's page on VEX Events, and to the judge guide in the Global Robotics
+									Library.
+								</li>
+							</ul>
+						</div>
+
+						<div class="mb-6">
+							<h3 class="mb-3 text-xl font-semibold">Changed</h3>
+							<ul class="ml-4 list-inside list-disc space-y-2 text-gray-700">
+								<li>
+									A room holds at most <strong>100 judges</strong> and <strong>20 judge groups</strong>. The room refuses another one past
+									that. Renaming a judge or a group, moving a judge, and moving teams between groups are still allowed.
+								</li>
+								<li>
+									If the room is asked to save or open too much at once, it asks everyone to wait a moment and try again. A notebook note
+									can be up to 5,000 characters, and a notebook link up to 200. A notebook spreadsheet that cannot be imported shows which
+									rows need to be fixed.
+								</li>
+								<li>
+									An invite link for a room that was never created asks whether the link is correct. When the room refuses someone, the
+									page says why. The person who leaves does not see a message that they were removed.
+								</li>
+								<li>
+									Going back to a saved event no longer turns Excellence and Design back on when your award list does not follow the
+									official order. <strong>Final Ranking</strong> then does not show the generic column beside the grade-specific ones.
+								</li>
+								<li>Moving a team to another judge group keeps that team's notebook progress with the new group.</li>
+							</ul>
+						</div>
+
+						<div class="mb-6">
+							<h3 class="mb-3 text-xl font-semibold">Fixed</h3>
+							<ul class="ml-4 list-inside list-disc space-y-2 text-gray-700">
+								<li>
+									Destroying the Judges' Room no longer reports that the connection closed after the room is already gone. The page leaves
+									the room.
+								</li>
+								<li>
+									Removing a judge group while someone still has the room open no longer ends in an internal error when that session
+									refreshes its subscriptions.
+								</li>
+							</ul>
+						</div>
+
+						<div>
+							<h3 class="mb-3 text-xl font-semibold">Security</h3>
+							<ul class="ml-4 list-inside list-disc space-y-2 text-gray-700">
+								<li>
+									Starting a room completes a Turnstile check before the room is created. A connection can only join a room that already
+									exists. A self-hosted build with the Turnstile keys left blank skips the check.
+								</li>
+								<li>
+									The site is built with SvelteKit 3.4.0, which patches the open-redirect and remote-function form-data vulnerabilities in
+									Kit 2.
+								</li>
+							</ul>
+						</div>
+					</div>
+
+					<div>
 						<h2 class="mb-1 text-2xl font-semibold">2.5.0</h2>
 						<p class="mb-4 text-sm text-gray-500">12 November 2026</p>
 
