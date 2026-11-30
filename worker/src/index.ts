@@ -77,7 +77,21 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				}
 				await this.env.CACHED_MEDIA.purgeTags([roomPhotoCacheTag(roomId)]);
 			}
-			await this.ctx.storage.deleteAll();
+			// wrpc has already called close(3001) on every socket. That only queues a
+			// Close frame and leaves the socket CLOSING; the browser has not read it
+			// yet. deleteAll() here aborts those sockets, so the browser reports a
+			// generic disconnect instead of 3001, and the page treats the destroy as
+			// a failure. Finish this request so the Close frame is sent, then wipe.
+			this.ctx.waitUntil(
+				(async () => {
+					// One turn later the queued Close frame has left with this request.
+					await scheduler.wait(0);
+					await this.ctx.storage.deleteAll();
+				})().catch((error: unknown) => {
+					console.error("Failed to delete a destroyed Judges' Room:", error);
+					throw error;
+				})
+			);
 		},
 		getWebSocket: (clientId) => this.ctx.getWebSockets(clientId)[0] || null,
 		getClientIdByWebSocket: (ws) => this.ctx.getTags(ws)[0] || null,

@@ -149,6 +149,12 @@ export class App {
 	private resumeGeneration = 0;
 	/** wrpc goes reconnecting → connecting → connected; remember the first hop. */
 	private reconnectPending = false;
+	/**
+	 * True while destroyJudgesRoomData is waiting on the socket close.
+	 * onClosed must not mount Leaving during that wait: Leaving calls leaveJudgesRoom,
+	 * which clears connectionCloseReason before the destroy call can read it.
+	 */
+	private destroyClosePending = false;
 	private allFinalAwardNominations: Record<string, AwardNomination[]> = $state({});
 	private awardsWithNoWinner: string[] = $state([]);
 	public readonly version: string = '2.6.0-beta.6';
@@ -461,16 +467,24 @@ export class App {
 	 */
 	async destroyJudgesRoomData(): Promise<void> {
 		// The server closes this socket as part of destroying the room, so the call
-		// rejects after the data is already gone. That close is success.
+		// rejects after the data is already gone. That close is success only when
+		// onClosed recorded RoomDestroyedCloseReason. A disconnect without that
+		// reason still throws, because the room may still exist.
 		this.connectionCloseReason = null;
+		this.destroyClosePending = true;
 		try {
 			await this.wrpcClient.handshake.destroyJudgesRoom.mutation();
 		} catch (error) {
 			if (this.connectionCloseReason === RoomDestroyedCloseReason && errorToString(error) === 'WebSocket connection closed') {
 				this.connectionCloseReason = null;
+				// onClosed left the page in place so this check could see the reason.
+				// Move to Leaving now that the destroy is accepted.
+				AppUI.appPhase = 'leaving';
 				return;
 			}
 			throw error;
+		} finally {
+			this.destroyClosePending = false;
 		}
 	}
 
@@ -960,11 +974,17 @@ export class App {
 						AppUI.appPhase = 'leaving'; // leaveJudgesRoom will be executed there.
 					}
 				} else if (code === ConnectionCloseCode.ROOM_DESTROYED) {
-					// Server closed us due to Judge Advisor destroying the room.
-					// Record it before the in-flight destroy call observes the rejection.
+					// Server closed us because the room was destroyed.
+					// Record the reason before the in-flight destroy call observes the rejection.
 					this.connectionCloseReason = RoomDestroyedCloseReason;
 					this.addErrorNotice(m.the_judges_room_has_been_destroyed());
-					AppUI.appPhase = 'leaving'; // leaveJudgesRoom will be executed there.
+					// Another device's destroy has no local call waiting on this close, so leave now.
+					// The device that called destroy waits until that call has read the reason.
+					// Mounting Leaving here would clear the reason first, and the dialog would
+					// report "WebSocket connection closed" even though this close is 3001.
+					if (!this.destroyClosePending) {
+						AppUI.appPhase = 'leaving';
+					}
 				} else {
 					// Unintentional connection close by various reasons.
 					// We keep the error silent here.
