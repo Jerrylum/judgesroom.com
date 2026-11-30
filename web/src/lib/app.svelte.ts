@@ -157,7 +157,7 @@ export class App {
 	private destroyClosePending = false;
 	private allFinalAwardNominations: Record<string, AwardNomination[]> = $state({});
 	private awardsWithNoWinner: string[] = $state([]);
-	public readonly version: string = '2.6.0-beta.6';
+	public readonly version: string = '2.6.0';
 
 	// Error handling
 	private notices: Notice[] = $state([]);
