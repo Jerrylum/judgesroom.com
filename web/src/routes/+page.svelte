@@ -212,7 +212,7 @@
 				<a href="/changelog">
 					<button class="lightweight w-full sm:w-auto">{m.home_changelog()}</button>
 				</a>
-				<a href="/api/docs">
+				<a href="/api/docs" rel="external">
 					<button class="lightweight w-full sm:w-auto">{m.home_api_docs()}</button>
 				</a>
 			</div>
@@ -224,7 +224,7 @@
 		<div class="mx-auto max-w-6xl px-6">
 			<div class="flex flex-wrap justify-center gap-6 text-center">
 				<!-- API Docs -->
-				<a href="/api/docs" class="flex items-center gap-2 transition-colors hover:text-white">
+				<a href="/api/docs" rel="external" class="flex items-center gap-2 transition-colors hover:text-white">
 					<svg class="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path
 							stroke-linecap="round"
