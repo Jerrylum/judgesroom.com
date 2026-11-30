@@ -346,6 +346,25 @@
 						<p>{m.judges_number_of_colon({ count: app.getJudgeCount() })}</p>
 					</div>
 				{/if}
+				<h3 class="mt-4 mb-1 text-sm font-medium text-gray-900">{m.links()}</h3>
+				<div class="text-sm">
+					{#if essentialData?.robotEventsEventId != null}
+						<p>
+							<a
+								href={`https://events.vex.com/admin/eventEntities/${essentialData.robotEventsEventId}/`}
+								target="_blank"
+								class="text-blue-500 hover:text-blue-600">{m.event_admin()}</a
+							>
+						</p>
+					{/if}
+					<p>
+						<a
+							href="https://library.globalrobotics.org/hc/en-us/categories/51091129713172-Judges"
+							target="_blank"
+							class="text-blue-500 hover:text-blue-600">{m.judge_guide()}</a
+						>
+					</p>
+				</div>
 			</div>
 		</div>
 
