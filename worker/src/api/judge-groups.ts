@@ -109,6 +109,11 @@ export async function readJudgeGroups(db: DatabaseOrTransaction, keyIdHex: strin
 
 /** Create an empty judge group. An id that already exists is rejected and does not rename the group. */
 export async function addJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
+	const limited = await charge(ctx, 2);
+	if (limited) {
+		return limited;
+	}
+
 	const key = await requireScope(ctx.db, keyIdHex, JUDGE_GROUPS_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -133,11 +138,6 @@ export async function addJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, 
 		throw error;
 	}
 
-	const limited = await charge(ctx, 1);
-	if (limited) {
-		return limited;
-	}
-
 	await ctx.db.insert(judgeGroups).values({ id: parsed.data.id, name: parsed.data.name });
 	await broadcastRoomState(ctx);
 	await markApiKeyUsed(ctx.db, key.id);
@@ -156,6 +156,11 @@ export async function addJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, 
  * Judges in the group, and rubrics scored by those judges, are deleted by the group foreign keys.
  */
 export async function removeJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
+	const limited = await charge(ctx, 4);
+	if (limited) {
+		return limited;
+	}
+
 	const key = await requireScope(ctx.db, keyIdHex, JUDGE_GROUPS_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -175,11 +180,6 @@ export async function removeJudgeGroupForApi(ctx: ServerContext, keyIdHex: strin
 		return invalid('last_judge_group');
 	}
 
-	const limited = await charge(ctx, 2);
-	if (limited) {
-		return limited;
-	}
-
 	const removedJudges = await ctx.db.select({ id: judges.id }).from(judges).where(eq(judges.groupId, parsed.data.judgeGroupId));
 	await ctx.db.delete(judgeGroups).where(eq(judgeGroups.id, parsed.data.judgeGroupId));
 
@@ -194,6 +194,11 @@ export async function removeJudgeGroupForApi(ctx: ServerContext, keyIdHex: strin
 
 /** Move one or many teams onto judge groups that already exist. */
 export async function reassignJudgeGroupTeamsForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
+	const limited = await charge(ctx, 1);
+	if (limited) {
+		return limited;
+	}
+
 	const key = await requireScope(ctx.db, keyIdHex, JUDGE_GROUPS_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -201,6 +206,13 @@ export async function reassignJudgeGroupTeamsForApi(ctx: ServerContext, keyIdHex
 	const parsed = ReassignJudgeGroupTeamsRequestSchema.safeParse(body);
 	if (!parsed.success) {
 		return invalid('invalid_request');
+	}
+
+	if (parsed.data.length > 0) {
+		const limitedItems = await charge(ctx, parsed.data.length * 4);
+		if (limitedItems) {
+			return limitedItems;
+		}
 	}
 
 	const seen = new Set<string>();
@@ -220,11 +232,6 @@ export async function reassignJudgeGroupTeamsForApi(ctx: ServerContext, keyIdHex
 		if (!teamIds.has(item.teamId)) {
 			return invalid('unknown_team');
 		}
-	}
-
-	const limited = await charge(ctx, parsed.data.length * 2);
-	if (limited) {
-		return limited;
 	}
 
 	const { movedCaches, changed } = await transaction(ctx.db, async (tx) => {

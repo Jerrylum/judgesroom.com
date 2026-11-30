@@ -83,7 +83,7 @@ const eventRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Get event information',
 	description:
-		'Returns the public identity, current judging state, and notebook submission method of the event. Requires the `event:read` scope.',
+		'Returns the public identity, current judging state, and notebook submission method of the event. Requires the `event:read` scope. Uses 2 reads.',
 	responses: {
 		200: {
 			description: 'Event information.',
@@ -116,7 +116,7 @@ const teamsRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'List teams',
 	description:
-		'Returns the public team directory in team-number order. Requires the `teams:read` scope. Internal ids and notebook information are not exposed.',
+		'Returns the public team directory in team-number order. Requires the `teams:read` scope. Internal ids and notebook information are not exposed. Uses 2 reads.',
 	responses: {
 		200: {
 			description: 'Public team directory.',
@@ -154,7 +154,7 @@ const awardWinnersRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'List published award winners',
 	description:
-		'Returns the current award winners in room display order. Requires the `award_winners:read` scope. `awards` is empty until a Judge Advisor publishes the winners, and becomes empty again if they are unpublished.',
+		'Returns the current award winners in room display order. Requires the `award_winners:read` scope. `awards` is empty until a Judge Advisor publishes the winners, and becomes empty again if they are unpublished. Uses 2 reads.',
 	responses: {
 		200: {
 			description: 'Current publication state and award winners.',
@@ -201,7 +201,7 @@ const judgesRoute = createRoute({
 	tags: ['Judges'],
 	security: [{ bearerAuth: [] }],
 	summary: 'List judges',
-	description: 'Returns every judge in the room. Requires the `judges:read` scope. Access tokens are not included.',
+	description: 'Returns every judge in the room. Requires the `judges:read` scope. Access tokens are not included. Uses 2 reads.',
 	responses: {
 		200: {
 			description: 'Judge roster.',
@@ -224,7 +224,7 @@ const updateJudgeRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Create or update a judge',
 	description:
-		'Creates a judge or updates the name and group of an existing judge. Requires the `judges:write` scope. A new id counts toward the room limit of 100 judges. An existing id keeps its access token. The token is never returned.',
+		'Creates a judge or updates the name and group of an existing judge. Requires the `judges:write` scope. A new id counts toward the room limit of 100 judges. An existing id keeps its access token. The token is never returned. Uses 2 writes.',
 	request: {
 		body: {
 			required: true,
@@ -249,7 +249,7 @@ const removeJudgeRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Remove a judge',
 	description:
-		'Removes one judge and disconnects devices signed in as that judge. Requires the `judges:write` scope. Rubrics scored by the judge are deleted with the judge. Removing an unknown id still succeeds.',
+		'Removes one judge and disconnects devices signed in as that judge. Requires the `judges:write` scope. Rubrics scored by the judge are deleted with the judge. Removing an unknown id still succeeds. Uses 4 writes.',
 	request: {
 		body: {
 			required: true,
@@ -276,7 +276,7 @@ const replaceJudgesRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Replace the judge roster',
 	description:
-		'Replaces the whole roster. Requires the `judges:write` scope. Judges omitted from the list are removed and disconnected. Rubrics scored by the judge are deleted with the judge. The list cannot contain more than 100 judges.',
+		'Replaces the whole roster. Requires the `judges:write` scope. Judges omitted from the list are removed and disconnected. Rubrics scored by the judge are deleted with the judge. The list cannot contain more than 100 judges. Uses 1 write before the body is checked, then 2 writes for each judge after the body is accepted.',
 	request: {
 		body: {
 			required: true,
@@ -313,7 +313,7 @@ const judgeGroupsRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'List judge groups',
 	description:
-		'Returns every judge group, the judges in each group, and the teams assigned to them. Requires the `judge_groups:read` scope. Access tokens are not included. `unassignedTeams` lists teams that are not in a group.',
+		'Returns every judge group, the judges in each group, and the teams assigned to them. Requires the `judge_groups:read` scope. Access tokens are not included. `unassignedTeams` lists teams that are not in a group. Uses 2 reads.',
 	responses: {
 		200: {
 			description: 'Judge groups and unassigned teams.',
@@ -339,7 +339,7 @@ const addJudgeGroupRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Add a judge group',
 	description:
-		'Creates an empty judge group. Requires the `judge_groups:write` scope. An id that already exists is rejected. A room holds at most 20 judge groups. This call does not rename a group or assign teams.',
+		'Creates an empty judge group. Requires the `judge_groups:write` scope. An id that already exists is rejected. A room holds at most 20 judge groups. This call does not rename a group or assign teams. Uses 2 writes.',
 	request: {
 		body: {
 			required: true,
@@ -369,7 +369,7 @@ const removeJudgeGroupRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Remove a judge group',
 	description:
-		'Removes one judge group. Requires the `judge_groups:write` scope. Judges in the group are removed and disconnected. Rubrics scored by those judges are deleted with the judge. Teams assigned to the group become unassigned. Rankings and final nominations stored for that group are deleted with it. The room must keep at least one judge group. Removing an unknown id still succeeds.',
+		'Removes one judge group. Requires the `judge_groups:write` scope. Judges in the group are removed and disconnected. Rubrics scored by those judges are deleted with the judge. Teams assigned to the group become unassigned. Rankings and final nominations stored for that group are deleted with it. The room must keep at least one judge group. Removing an unknown id still succeeds. Uses 4 writes.',
 	request: {
 		body: {
 			required: true,
@@ -396,7 +396,7 @@ const reassignJudgeGroupTeamsRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Reassign teams to judge groups',
 	description:
-		'Reassigns one or many teams to judge groups that already exist. Requires the `judge_groups:write` scope. Each team may move to a different group. A team id must come from this judge-groups response. Reviewed teams, award rankings, and final nominations stay with the previous group.',
+		'Reassigns one or many teams to judge groups that already exist. Requires the `judge_groups:write` scope. Each team may move to a different group. A team id must come from this judge-groups response. Reviewed teams, award rankings, and final nominations stay with the previous group. Uses 1 write before the body is checked, then 4 writes for each team after the body is accepted.',
 	request: {
 		body: {
 			required: true,

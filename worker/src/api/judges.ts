@@ -68,6 +68,11 @@ export async function readJudges(db: DatabaseOrTransaction, keyIdHex: string): P
 
 /** Upsert one judge. Matches judge.updateJudge: a new id counts toward the roster limit, and an existing token is kept. */
 export async function updateJudgeForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
+	const limited = await charge(ctx, 2);
+	if (limited) {
+		return limited;
+	}
+
 	const key = await requireScope(ctx.db, keyIdHex, JUDGES_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -86,11 +91,6 @@ export async function updateJudgeForApi(ctx: ServerContext, keyIdHex: string, bo
 		throw error;
 	}
 
-	const limited = await charge(ctx, 1);
-	if (limited) {
-		return limited;
-	}
-
 	try {
 		await upsertJudge(ctx.db, parsed.data);
 	} catch (error) {
@@ -107,6 +107,11 @@ export async function updateJudgeForApi(ctx: ServerContext, keyIdHex: string, bo
 
 /** Remove one judge and disconnect that judge's devices. Matches judge.removeJudge. */
 export async function removeJudgeForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
+	const limited = await charge(ctx, 4);
+	if (limited) {
+		return limited;
+	}
+
 	const key = await requireScope(ctx.db, keyIdHex, JUDGES_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -114,11 +119,6 @@ export async function removeJudgeForApi(ctx: ServerContext, keyIdHex: string, bo
 	const parsed = RemoveJudgeInputSchema.safeParse(body);
 	if (!parsed.success) {
 		return invalid('invalid_request');
-	}
-
-	const limited = await charge(ctx, 2);
-	if (limited) {
-		return limited;
 	}
 
 	await removeJudge(ctx.db, parsed.data.judgeId);
@@ -130,6 +130,11 @@ export async function removeJudgeForApi(ctx: ServerContext, keyIdHex: string, bo
 
 /** Replace the roster. Judges missing from the list are removed and disconnected. Matches judge.updateAllJudges. */
 export async function replaceJudgesForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
+	const limited = await charge(ctx, 1);
+	if (limited) {
+		return limited;
+	}
+
 	const key = await requireScope(ctx.db, keyIdHex, JUDGES_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -139,6 +144,13 @@ export async function replaceJudgesForApi(ctx: ServerContext, keyIdHex: string, 
 		return invalid('invalid_request');
 	}
 
+	if (parsed.data.length > 0) {
+		const limitedItems = await charge(ctx, parsed.data.length * 2);
+		if (limitedItems) {
+			return limitedItems;
+		}
+	}
+
 	try {
 		assertJudgeRosterSize(parsed.data.length);
 	} catch (error) {
@@ -146,11 +158,6 @@ export async function replaceJudgesForApi(ctx: ServerContext, keyIdHex: string, 
 			return invalid('too_many_judges');
 		}
 		throw error;
-	}
-
-	const limited = await charge(ctx, Math.max(1, parsed.data.length));
-	if (limited) {
-		return limited;
 	}
 
 	let removed: string[];

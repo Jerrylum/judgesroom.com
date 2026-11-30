@@ -10,5 +10,9 @@ export const ROOM_API_DESCRIPTION = [
 	'## Award publication',
 	'`event:read` and `teams:read` work throughout judging. `award_winners:read` returns `awards: []` until a Judge Advisor publishes the winners. Unpublishing makes the list empty again. Check `judgingStep` to distinguish these states.',
 	'## Errors and limits',
-	'`401` intentionally covers a missing, invalid, revoked, or out-of-scope key and an unknown room. Each room allows 500 reads and 500 writes per 60 seconds; excess requests receive `429`. Judge writes return `400` with `invalid_request`, `unknown_judge_group`, or `too_many_judges`. Judge group writes return `400` with `invalid_request`, `unknown_judge_group`, `unknown_team`, `judge_group_exists`, `last_judge_group`, or `too_many_judge_groups`. Use a modest polling interval and back off after `429`.'
+	'Each room allows 500 reads and 500 writes per 60 seconds. A fixed charge is taken before the key and the body are checked. A list is charged for its judges or teams only after the body is accepted. Excess requests receive `429`.',
+	'Every read uses 2 reads: `GET /api/v1/event`, `GET /api/v1/teams`, `GET /api/v1/judges`, `GET /api/v1/judge-groups`, and `GET /api/v1/award-winners`.',
+	'`POST /api/v1/judges` uses 2 writes. `DELETE /api/v1/judges` uses 4 writes. `PUT /api/v1/judges` uses 1 write before the body is checked, then 2 writes for each judge after the body is accepted.',
+	'`POST /api/v1/judge-groups` uses 2 writes. `DELETE /api/v1/judge-groups` uses 4 writes. `POST /api/v1/judge-groups/assignments` uses 1 write before the body is checked, then 4 writes for each team after the body is accepted.',
+	'`401` intentionally covers a missing, invalid, revoked, or out-of-scope key and an unknown room. Judge writes return `400` with `invalid_request`, `unknown_judge_group`, or `too_many_judges`. Judge group writes return `400` with `invalid_request`, `unknown_judge_group`, `unknown_team`, `judge_group_exists`, `last_judge_group`, or `too_many_judge_groups`. Use a modest polling interval and back off after `429`.'
 ].join('\n\n');

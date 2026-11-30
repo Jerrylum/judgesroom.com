@@ -36,17 +36,17 @@ The JSON response contains the event identity and current judging step. The key 
 
 ## Endpoints and scopes
 
-- `GET /api/v1/event` requires `event:read`. It returns event identity, judging configuration, `notebookSubmissionMethod` (`digital` or `physical`), RobotEvents references, and `judgingStep`.
-- `GET /api/v1/teams` requires `teams:read`. It returns the public team directory in team-number order. It omits internal ids and notebook information.
-- `GET /api/v1/judges` requires `judges:read`. It returns the judge roster. Access tokens are omitted.
-- `POST /api/v1/judges` requires `judges:write`. The body is one judge. A new id creates a judge. An existing id updates the name and judge group and keeps that judge's access token.
-- `DELETE /api/v1/judges` requires `judges:write`. The body is `{ "judgeId": "..." }`. The judge is removed, their devices are disconnected, and rubrics they scored are deleted.
-- `PUT /api/v1/judges` requires `judges:write`. The body is the complete roster. Judges missing from the list are removed and disconnected. Rubrics scored by the judge are deleted with the judge.
-- `GET /api/v1/judge-groups` requires `judge_groups:read`. It returns every judge group, the judges in each group, the teams assigned to them, and teams that are not in a group. Access tokens are omitted. Team ids in this response are the ids used to reassign teams.
-- `POST /api/v1/judge-groups` requires `judge_groups:write`. The body is `{ "id": "...", "name": "..." }`. It creates an empty group. An id that already exists is rejected. A room holds at most 20 judge groups.
-- `DELETE /api/v1/judge-groups` requires `judge_groups:write`. The body is `{ "judgeGroupId": "..." }`. Judges in the group are removed and disconnected, and rubrics they scored are deleted with them. Teams assigned to the group become unassigned. Rankings and final nominations stored for that group are deleted with it. The room must keep at least one judge group.
-- `POST /api/v1/judge-groups/assignments` requires `judge_groups:write`. The body is a list of `{ "teamId": "...", "toJudgeGroupId": "..." }`. One request can move many teams, including to different groups. The groups must already exist. Reviewed teams, award rankings, and final nominations stay with the previous group.
-- `GET /api/v1/award-winners` requires `award_winners:read`. It returns the current award winners in room display order.
+- `GET /api/v1/event` requires `event:read`. It returns event identity, judging configuration, `notebookSubmissionMethod` (`digital` or `physical`), RobotEvents references, and `judgingStep`. Uses 2 reads.
+- `GET /api/v1/teams` requires `teams:read`. It returns the public team directory in team-number order. It omits internal ids and notebook information. Uses 2 reads.
+- `GET /api/v1/judges` requires `judges:read`. It returns the judge roster. Access tokens are omitted. Uses 2 reads.
+- `POST /api/v1/judges` requires `judges:write`. The body is one judge. A new id creates a judge. An existing id updates the name and judge group and keeps that judge's access token. Uses 2 writes.
+- `DELETE /api/v1/judges` requires `judges:write`. The body is `{ "judgeId": "..." }`. The judge is removed, their devices are disconnected, and rubrics they scored are deleted. Uses 4 writes.
+- `PUT /api/v1/judges` requires `judges:write`. The body is the complete roster. Judges missing from the list are removed and disconnected. Rubrics scored by the judge are deleted with the judge. Uses 1 write before the body is checked, then 2 writes for each judge after the body is accepted.
+- `GET /api/v1/judge-groups` requires `judge_groups:read`. It returns every judge group, the judges in each group, the teams assigned to them, and teams that are not in a group. Access tokens are omitted. Team ids in this response are the ids used to reassign teams. Uses 2 reads.
+- `POST /api/v1/judge-groups` requires `judge_groups:write`. The body is `{ "id": "...", "name": "..." }`. It creates an empty group. An id that already exists is rejected. A room holds at most 20 judge groups. Uses 2 writes.
+- `DELETE /api/v1/judge-groups` requires `judge_groups:write`. The body is `{ "judgeGroupId": "..." }`. Judges in the group are removed and disconnected, and rubrics they scored are deleted with them. Teams assigned to the group become unassigned. Rankings and final nominations stored for that group are deleted with it. The room must keep at least one judge group. Uses 4 writes.
+- `POST /api/v1/judge-groups/assignments` requires `judge_groups:write`. The body is a list of `{ "teamId": "...", "toJudgeGroupId": "..." }`. One request can move many teams, including to different groups. The groups must already exist. Reviewed teams, award rankings, and final nominations stay with the previous group. Uses 1 write before the body is checked, then 4 writes for each team after the body is accepted.
+- `GET /api/v1/award-winners` requires `award_winners:read`. It returns the current award winners in room display order. Uses 2 reads.
 
 A key may have more than one scope. `judges:write` does not include `judges:read`. `judge_groups:write` does not include `judge_groups:read`. Creating a judge still requires a group that already exists.
 
@@ -65,7 +65,7 @@ An empty `awards` array is a successful response, not an authentication error.
 - `401 Unauthorized`: the key is missing, invalid, revoked, or missing the required scope; or the room no longer exists. The response intentionally does not reveal which condition failed.
 - `400 Bad Request`: a judge or judge group write was rejected. A judge write uses `invalid_request`, `unknown_judge_group`, or `too_many_judges`. A room holds at most 100 judges. A judge group write uses `invalid_request`, `unknown_judge_group`, `unknown_team`, `judge_group_exists`, `last_judge_group`, or `too_many_judge_groups`. A room holds at most 20 judge groups.
 - `405 Method Not Allowed`: the method is not one of the methods documented for that path.
-- `429 Too Many Requests`: the room exceeded 500 API reads or 500 API writes in the current 60-second window.
+- `429 Too Many Requests`: the room exceeded 500 API reads or 500 API writes in the current 60-second window. A fixed charge is taken before the key and the body are checked. A list is charged for its judges or teams only after the body is accepted, so a body that fails validation uses 1 write.
 
 Use a modest polling interval for live displays and back off after `429`. Do not retry `401` automatically; check the key, its scopes, and whether it was revoked.
 

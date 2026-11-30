@@ -27,10 +27,10 @@ function unauthorized(): Response {
 	return new Response('Unauthorized', { status: 401 });
 }
 
-/** Charge one read, then turn a missing body into 401. Runs before every public read. */
+/** Charge two reads before the key is checked. Runs before every public read. */
 async function withReadBudget(ctx: ServerContext, read: () => Promise<unknown | null>): Promise<Response> {
 	try {
-		await ctx.limits.consumeReadBudget(1);
+		await ctx.limits.consumeReadBudget(2);
 	} catch {
 		return new Response('Too Many Requests', { status: 429 });
 	}

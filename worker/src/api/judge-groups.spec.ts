@@ -81,12 +81,12 @@ describe('judge group API', () => {
 		expect(created.status).toBe(200);
 		expect(await created.json()).toEqual({ id: groupId, name: 'Group 2', assignedTeams: [], judges: [] });
 		expect(notifications.map((item) => item.path)).toEqual(['onEventSetupUpdate']);
-		expect(charges).toEqual([1]);
+		expect(charges).toEqual([2]);
 
 		const duplicate = await addJudgeGroupForApi(context, 'ab'.repeat(16), { id: groupId, name: 'Renamed' });
 		expect(await duplicate.json()).toEqual({ error: 'judge_group_exists' });
 		expect((await context.db.select().from(judgeGroups).where(eq(judgeGroups.id, groupId)))[0]?.name).toBe('Group 2');
-		expect(charges).toEqual([1]);
+		expect(charges).toEqual([2, 2]);
 
 		const invalid = await addJudgeGroupForApi(context, 'ab'.repeat(16), { id: groupId, name: ' Group' });
 		expect(await invalid.json()).toEqual({ error: 'invalid_request' });
@@ -110,7 +110,7 @@ describe('judge group API', () => {
 		});
 		expect(overflow.status).toBe(400);
 		expect(await overflow.json()).toEqual({ error: 'too_many_judge_groups' });
-		expect(charges).toEqual([]);
+		expect(charges).toEqual([2]);
 		expect(notifications).toEqual([]);
 		expect(await context.db.select().from(judgeGroups)).toHaveLength(MAX_JUDGE_GROUPS_PER_ROOM);
 	});
@@ -123,7 +123,7 @@ describe('judge group API', () => {
 
 		const denied = await removeJudgeGroupForApi(context, 'ab'.repeat(16), { judgeGroupId: groupId });
 		expect(await denied.json()).toEqual({ error: 'last_judge_group' });
-		expect(charges).toEqual([]);
+		expect(charges).toEqual([4]);
 		expect(kicked).toEqual([]);
 		expect(await context.db.select().from(judges)).toHaveLength(1);
 
@@ -136,11 +136,11 @@ describe('judge group API', () => {
 		expect(await context.db.select().from(judges)).toHaveLength(0);
 		expect((await context.db.select().from(judgeGroups)).map((group) => group.id)).toEqual([otherGroupId]);
 		expect(notifications.map((item) => item.path)).toEqual(['onEventSetupUpdate']);
-		expect(charges).toEqual([2]);
+		expect(charges).toEqual([4, 4]);
 
 		const missing = await removeJudgeGroupForApi(context, 'ab'.repeat(16), { judgeGroupId: groupId });
 		expect(missing.status).toBe(204);
-		expect(charges).toEqual([2]);
+		expect(charges).toEqual([4, 4, 4]);
 		expect(kicked).toEqual([judgeId]);
 	});
 
@@ -164,13 +164,13 @@ describe('judge group API', () => {
 		expect(body.judgeGroups.find((group) => group.id === otherGroupId)?.assignedTeams).toEqual([{ id: teamB, number: '456B' }]);
 		expect(body.unassignedTeams.map((team) => team.number)).toEqual(['101D', '789C']);
 		expect(notifications.map((item) => item.path)).toEqual(['onReassignTeams']);
-		expect(charges).toEqual([4]);
+		expect(charges).toEqual([1, 8]);
 
 		notifications.length = 0;
 		const samePlace = await reassignJudgeGroupTeamsForApi(context, 'ab'.repeat(16), [{ teamId: teamA, toJudgeGroupId: groupId }]);
 		expect(samePlace.status).toBe(200);
 		expect(notifications).toEqual([]);
-		expect(charges).toEqual([4, 2]);
+		expect(charges).toEqual([1, 8, 1, 4]);
 
 		const unknownTeam = await reassignJudgeGroupTeamsForApi(context, 'ab'.repeat(16), [
 			{ teamId: '55555555-5555-4555-8555-555555555555', toJudgeGroupId: groupId }
@@ -185,6 +185,6 @@ describe('judge group API', () => {
 			{ teamId: teamA, toJudgeGroupId: otherGroupId }
 		]);
 		expect(await duplicate.json()).toEqual({ error: 'invalid_request' });
-		expect(charges).toEqual([4, 2]);
+		expect(charges).toEqual([1, 8, 1, 4, 1, 4, 1, 4, 1, 8]);
 	});
 });

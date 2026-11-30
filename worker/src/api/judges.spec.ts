@@ -89,7 +89,7 @@ describe('judge API', () => {
 		expect(published.at(-1)).toEqual([judge(judgeId, 'Alex Rivera')]);
 		expect(kicked).toEqual([]);
 		expect(deviceNotifications).toEqual([]);
-		expect(charges).toEqual([1, 1]);
+		expect(charges).toEqual([2, 2]);
 	});
 
 	it('rejects a missing scope, an unknown group, a bad body, and a roster that is too large', async () => {
@@ -112,7 +112,7 @@ describe('judge API', () => {
 		await context.db.insert(judges).values(roster.map((entry) => ({ ...entry, authToken: `token-${entry.id}` })));
 		const overflow = await updateJudgeForApi(context, 'cd'.repeat(16), judge(judgeId));
 		expect(await overflow.json()).toEqual({ error: 'too_many_judges' });
-		expect(charges).toEqual([1]);
+		expect(charges).toEqual([2, 2, 2, 2]);
 	});
 
 	it('removes one judge and replaces the roster', async () => {
