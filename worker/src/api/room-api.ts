@@ -11,6 +11,8 @@ export interface RoomApiNamespace<TStub> {
 
 export const READ_CORS_METHODS = 'GET, OPTIONS';
 export const JUDGE_CORS_METHODS = 'GET, POST, PUT, DELETE, OPTIONS';
+export const JUDGE_GROUP_CORS_METHODS = 'GET, POST, DELETE, OPTIONS';
+export const JUDGE_GROUP_ASSIGNMENT_CORS_METHODS = 'POST, OPTIONS';
 
 export function withApiCors(request: Request, response: Response, methods: string): Response {
 	const origin = request.headers.get('Origin');

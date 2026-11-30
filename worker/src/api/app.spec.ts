@@ -40,6 +40,19 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 							return new Response(null, { status: 204 });
 						case 'replaceJudges':
 							return Response.json({ judges: [] });
+						case 'getJudgeGroups':
+							return Response.json({ judgeGroups: [], unassignedTeams: [] });
+						case 'addJudgeGroup':
+							return Response.json({
+								id: '22222222-2222-4222-8222-222222222222',
+								name: 'Group 1',
+								assignedTeams: [],
+								judges: []
+							});
+						case 'removeJudgeGroup':
+							return new Response(null, { status: 204 });
+						case 'reassignJudgeGroupTeams':
+							return Response.json({ judgeGroups: [], unassignedTeams: [] });
 					}
 				}
 			};
@@ -125,6 +138,62 @@ describe('room API app', () => {
 		expect(rooms.calls).toEqual([]);
 	});
 
+	it('routes judge group reads and writes and refuses a method the path does not use', async () => {
+		const rooms = namespace();
+		const token = encodeApiToken(new Uint8Array(16).fill(1), roomId);
+		const env = { WEBSOCKET_HIBERNATION_SERVER: rooms };
+		const group = { id: '22222222-2222-4222-8222-222222222222', name: 'Group 1' };
+
+		const list = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judge-groups', { headers: { Authorization: `Bearer ${token}` } }),
+			undefined,
+			env
+		);
+		const created = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judge-groups', {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify(group)
+			}),
+			undefined,
+			env
+		);
+		const removed = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judge-groups', {
+				method: 'DELETE',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ judgeGroupId: group.id })
+			}),
+			undefined,
+			env
+		);
+		const reassigned = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judge-groups/assignments', {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify([{ teamId: '550e8400-e29b-41d4-a716-446655440001', toJudgeGroupId: group.id }])
+			}),
+			undefined,
+			env
+		);
+		expect(list.status).toBe(200);
+		expect(created.status).toBe(200);
+		expect(removed.status).toBe(204);
+		expect(reassigned.status).toBe(200);
+		expect(rooms.calls).toEqual(['getJudgeGroups', 'addJudgeGroup', 'removeJudgeGroup', 'reassignJudgeGroupTeams']);
+
+		rooms.calls.length = 0;
+		const rejected = await roomApi.request(new Request('https://judgesroom.com/api/v1/judge-groups', { method: 'PUT' }), undefined, env);
+		const rejectedAssignment = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judge-groups/assignments', { method: 'GET' }),
+			undefined,
+			env
+		);
+		expect(rejected.status).toBe(405);
+		expect(rejectedAssignment.status).toBe(405);
+		expect(rooms.calls).toEqual([]);
+	});
+
 	it('publishes the OpenAPI document and the docs page without a key', async () => {
 		const specResponse = await roomApi.request('https://judgesroom.com/api/v1/openapi.json');
 		expect(specResponse.status).toBe(200);
@@ -137,7 +206,14 @@ describe('room API app', () => {
 			};
 		};
 		expect(spec.info.description).toBe(ROOM_API_DESCRIPTION);
-		expect(Object.keys(spec.paths)).toEqual(['/api/v1/event', '/api/v1/teams', '/api/v1/judges', '/api/v1/award-winners']);
+		expect(Object.keys(spec.paths)).toEqual([
+			'/api/v1/event',
+			'/api/v1/teams',
+			'/api/v1/judges',
+			'/api/v1/judge-groups',
+			'/api/v1/judge-groups/assignments',
+			'/api/v1/award-winners'
+		]);
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('get');
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('post');
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('put');
@@ -147,6 +223,8 @@ describe('room API app', () => {
 		expect(spec.components.schemas).toHaveProperty('AwardWinners');
 		expect(spec.components.schemas).toHaveProperty('Judge');
 		expect(spec.components.schemas).toHaveProperty('Judges');
+		expect(spec.components.schemas).toHaveProperty('JudgeGroup');
+		expect(spec.components.schemas).toHaveProperty('JudgeGroups');
 		expect(spec.components.securitySchemes.bearerAuth).toMatchObject({ type: 'http', scheme: 'bearer' });
 		expect(spec.paths['/api/v1/event']?.get?.security).toEqual([{ bearerAuth: [] }]);
 		expect(spec.paths['/api/v1/teams']?.get?.security).toEqual([{ bearerAuth: [] }]);

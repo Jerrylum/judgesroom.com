@@ -30,6 +30,8 @@
 		'teams:read': () => m.teams_read_scope(),
 		'judges:read': () => m.judges_read_scope(),
 		'judges:write': () => m.judges_write_scope(),
+		'judge_groups:read': () => m.judge_groups_read_scope(),
+		'judge_groups:write': () => m.judge_groups_write_scope(),
 		'award_winners:read': () => m.award_winners_read_scope()
 	};
 

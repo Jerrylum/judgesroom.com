@@ -1,12 +1,11 @@
-import { getEssentialData, hasEssentialData, updateEssentialData } from './essential';
+import { hasEssentialData, readRoomState, updateEssentialData } from './essential';
 import { WRPCError, type WRPCRootObject } from '@jerrylum/wrpc/server';
-import { getTeamData, updateTeamData } from './team';
-import { assertJudgeRosterSize, getJudges, upsertJudge } from './judge';
+import { updateTeamData } from './team';
+import { assertJudgeRosterSize, upsertJudge } from './judge';
 import { broadcastDeviceListUpdate } from './device';
 import type { DatabaseOrTransaction, ServerContext } from '../server-router';
 import { offlineDevices } from '../db/schema';
 import { transaction } from '../utils';
-import { getAwardNoWinners, getFinalAwardNominations } from './judging';
 import { generateAuthToken, uncontrolledAuthentication, type ClientAuthentication } from '@judgesroom.com/protocol/src/access';
 import { LeftJudgesRoomCloseReason } from '@judgesroom.com/protocol/src/room-id';
 import { JoiningKitSchema, StarterKitSchema, type JoiningKit, type RoomState, type StarterKit } from '@judgesroom.com/protocol/src/room';
@@ -46,11 +45,7 @@ export function buildHandshakeRoute(w: WRPCRootObject<object, ServerContext, Rec
 
 			return transaction(ctx.db, async (tx) => {
 				return {
-					essentialData: await getEssentialData(tx),
-					teamData: await getTeamData(tx),
-					judges: await getJudges(tx),
-					finalAwardNominations: await getFinalAwardNominations(tx),
-					awardsWithNoWinner: await getAwardNoWinners(tx),
+					...(await readRoomState(tx)),
 					authentication: ctx.auth.authentication
 				};
 			});

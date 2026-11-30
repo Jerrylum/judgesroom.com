@@ -1,7 +1,14 @@
 import { z } from 'zod';
 import { AwardNameSchema, AwardTypeSchema, GradeSchema, ProgramSchema } from './award';
 import { DivisionIdSchema, EventGradeLevelSchema, EventNameSchema, RobotEventsEventIdSchema, RobotEventsSkuSchema } from './event';
-import { JudgeSchema, JudgingMethodSchema, JudgingStepSchema, RemoveJudgeInputSchema } from './judging';
+import {
+	JudgeGroupSchema,
+	JudgeSchema,
+	JudgingMethodSchema,
+	JudgingStepSchema,
+	ReassignTeamInputSchema,
+	RemoveJudgeInputSchema
+} from './judging';
 import { TeamInfoSchema } from './team';
 
 /** Public event identity returned by GET /api/v1/event. */
@@ -101,7 +108,9 @@ export const ApiJudgeSchema = z
 	.object({
 		id: JudgeSchema.shape.id.meta({ description: 'Stable id of the judge.' }),
 		name: JudgeSchema.shape.name.meta({ description: 'Name shown in the room. It cannot have leading or trailing spaces.' }),
-		groupId: JudgeSchema.shape.groupId.meta({ description: 'Id of an existing judge group. The group is not created by this call.' })
+		groupId: JudgeSchema.shape.groupId.meta({
+			description: 'Id of an existing judge group. Create the group with POST /api/v1/judge-groups.'
+		})
 	})
 	.meta({
 		id: 'Judge',
@@ -140,3 +149,86 @@ export const JudgeApiErrorSchema = z
 	})
 	.meta({ id: 'JudgeApiError', description: 'Why a judge write was rejected.' });
 export type JudgeApiError = z.infer<typeof JudgeApiErrorSchema>;
+
+/** A team as it appears on a judge group. `id` is the value used to reassign the team. */
+export const JudgeGroupTeamSchema = z
+	.object({
+		id: TeamInfoSchema.shape.id.meta({ description: 'Stable id of the team. Use this id when reassigning the team.' }),
+		number: TeamInfoSchema.shape.number.meta({ description: 'Team number shown in the room.' })
+	})
+	.meta({ id: 'JudgeGroupTeam', description: 'A team that can be assigned to a judge group.' });
+export type JudgeGroupTeam = z.infer<typeof JudgeGroupTeamSchema>;
+
+/** One judge group in GET /api/v1/judge-groups, including its judges and assigned teams. */
+export const ApiJudgeGroupSchema = z
+	.object({
+		id: JudgeGroupSchema.shape.id.meta({ description: 'Stable id of the judge group.' }),
+		name: JudgeGroupSchema.shape.name.meta({ description: 'Name shown in the room. It cannot have leading or trailing spaces.' }),
+		assignedTeams: z.array(JudgeGroupTeamSchema).meta({ description: 'Teams assigned to this group, in assignment order.' }),
+		judges: z.array(ApiJudgeSchema).meta({ description: 'Judges in this group. Access tokens are not included.' })
+	})
+	.meta({
+		id: 'JudgeGroup',
+		description: 'A judge group, the judges in it, and the teams assigned to it.'
+	});
+export type ApiJudgeGroup = z.infer<typeof ApiJudgeGroupSchema>;
+
+export const JudgeGroupsResponseSchema = z
+	.object({
+		judgeGroups: z.array(ApiJudgeGroupSchema).meta({ description: 'Judge groups currently in the room.' }),
+		unassignedTeams: z
+			.array(JudgeGroupTeamSchema)
+			.meta({ description: 'Teams that are not assigned to a judge group, in team-number order.' })
+	})
+	.meta({
+		id: 'JudgeGroups',
+		description: 'Judge groups for a key with judge_groups:read. Each group includes its judges and assigned teams.'
+	});
+export type JudgeGroupsResponse = z.infer<typeof JudgeGroupsResponseSchema>;
+
+export const AddJudgeGroupRequestSchema = z
+	.object({
+		id: JudgeGroupSchema.shape.id.meta({ description: 'New id for the judge group. An id that already exists is rejected.' }),
+		name: JudgeGroupSchema.shape.name.meta({ description: 'Name shown in the room. It cannot have leading or trailing spaces.' })
+	})
+	.meta({
+		id: 'AddJudgeGroup',
+		description: 'Creates an empty judge group. This call does not rename an existing group.'
+	});
+
+export const RemoveJudgeGroupRequestSchema = z
+	.object({
+		judgeGroupId: JudgeGroupSchema.shape.id.meta({ description: 'Id of the judge group to remove.' })
+	})
+	.meta({
+		id: 'RemoveJudgeGroup',
+		description:
+			'Identifies the judge group to remove. Judges in the group are removed with it, and rubrics they scored are deleted with those judges.'
+	});
+
+export const ReassignJudgeGroupTeamsRequestSchema = z
+	.array(
+		ReassignTeamInputSchema.extend({
+			teamId: ReassignTeamInputSchema.shape.teamId.meta({
+				description: 'Id of the team to move. Use an id from the judge-groups response.'
+			}),
+			toJudgeGroupId: ReassignTeamInputSchema.shape.toJudgeGroupId.meta({
+				description: 'Id of an existing judge group. This call does not create groups.'
+			})
+		})
+	)
+	.min(1)
+	.meta({
+		id: 'ReassignJudgeGroupTeams',
+		description: 'Moves one or many teams onto judge groups that already exist. Teams may go to different groups.'
+	});
+
+export const JudgeGroupApiErrorSchema = z
+	.object({
+		error: z.enum(['invalid_request', 'unknown_judge_group', 'unknown_team', 'judge_group_exists', 'last_judge_group']).meta({
+			description:
+				'invalid_request: the JSON body does not match the schema. unknown_judge_group: the judge group is not in this room. unknown_team: the team is not in this room. judge_group_exists: that id already belongs to a judge group. last_judge_group: the room must keep at least one judge group.'
+		})
+	})
+	.meta({ id: 'JudgeGroupApiError', description: 'Why a judge group write was rejected.' });
+export type JudgeGroupApiError = z.infer<typeof JudgeGroupApiErrorSchema>;

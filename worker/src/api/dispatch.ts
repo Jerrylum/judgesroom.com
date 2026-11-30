@@ -2,6 +2,7 @@ import { readEvent } from './event';
 import { readTeams } from './teams';
 import { readAwardWinners } from './award-winners';
 import { readJudges, removeJudgeForApi, replaceJudgesForApi, updateJudgeForApi } from './judges';
+import { addJudgeGroupForApi, readJudgeGroups, reassignJudgeGroupTeamsForApi, removeJudgeGroupForApi } from './judge-groups';
 import type { ServerContext } from '../server-router';
 
 /** One Durable Object call for every `/api/v1` route. Add an operation here when a route is added. */
@@ -12,7 +13,11 @@ export type RoomApiCall =
 	| { operation: 'getJudges'; keyIdHex: string }
 	| { operation: 'updateJudge'; keyIdHex: string; body: unknown }
 	| { operation: 'removeJudge'; keyIdHex: string; body: unknown }
-	| { operation: 'replaceJudges'; keyIdHex: string; body: unknown };
+	| { operation: 'replaceJudges'; keyIdHex: string; body: unknown }
+	| { operation: 'getJudgeGroups'; keyIdHex: string }
+	| { operation: 'addJudgeGroup'; keyIdHex: string; body: unknown }
+	| { operation: 'removeJudgeGroup'; keyIdHex: string; body: unknown }
+	| { operation: 'reassignJudgeGroupTeams'; keyIdHex: string; body: unknown };
 
 export type RoomApiStub = {
 	handleApiRequest(call: RoomApiCall): Promise<Response>;
@@ -48,12 +53,20 @@ export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall): Pr
 			return withReadBudget(ctx, () => readAwardWinners(ctx.db, call.keyIdHex));
 		case 'getJudges':
 			return withReadBudget(ctx, () => readJudges(ctx.db, call.keyIdHex));
+		case 'getJudgeGroups':
+			return withReadBudget(ctx, () => readJudgeGroups(ctx.db, call.keyIdHex));
 		case 'updateJudge':
 			return updateJudgeForApi(ctx, call.keyIdHex, call.body);
 		case 'removeJudge':
 			return removeJudgeForApi(ctx, call.keyIdHex, call.body);
 		case 'replaceJudges':
 			return replaceJudgesForApi(ctx, call.keyIdHex, call.body);
+		case 'addJudgeGroup':
+			return addJudgeGroupForApi(ctx, call.keyIdHex, call.body);
+		case 'removeJudgeGroup':
+			return removeJudgeGroupForApi(ctx, call.keyIdHex, call.body);
+		case 'reassignJudgeGroupTeams':
+			return reassignJudgeGroupTeamsForApi(ctx, call.keyIdHex, call.body);
 		default: {
 			const unexpected: never = call;
 			void unexpected;

@@ -96,32 +96,49 @@ export async function hasEssentialData(db: DatabaseOrTransaction): Promise<boole
 	return metadataRows.length > 0;
 }
 
-export async function getEssentialData(db: DatabaseOrTransaction): Promise<EssentialData> {
-	return transaction(db, async (tx) => {
-		const metadataRows = await tx.select().from(metadata).limit(1);
-		if (metadataRows.length === 0) {
-			throw new Error('No metadata found');
-		}
+async function readEssentialData(tx: DatabaseOrTransaction): Promise<EssentialData> {
+	const metadataRows = await tx.select().from(metadata).limit(1);
+	if (metadataRows.length === 0) {
+		throw new Error('No metadata found');
+	}
 
-		return {
-			robotEventsSku: metadataRows[0].robotEventsSku,
-			robotEventsEventId: metadataRows[0].robotEventsEventId,
-			divisionId: metadataRows[0].divisionId,
-			eventName: metadataRows[0].eventName,
-			program: metadataRows[0].program,
-			eventGradeLevel: metadataRows[0].eventGradeLevel,
-			judgingMethod: metadataRows[0].judgingMethod,
-			judgingStep: metadataRows[0].judgingStep,
-			accessControlEnabled: metadataRows[0].accessControlEnabled,
-			judgeGuideVersion: resolveJudgeGuideVersion(metadataRows[0].judgeGuideVersion),
-			notebookRubricScoreStep: normalizeRubricScoreStep(metadataRows[0].notebookRubricScoreStep),
-			interviewRubricScoreStep: normalizeRubricScoreStep(metadataRows[0].interviewRubricScoreStep),
-			notebookSubmissionMethod: metadataRows[0].notebookSubmissionMethod,
-			awards: await getAwards(tx),
-			teamInfos: await getTeamInfos(tx),
-			judgeGroups: await getJudgeGroups(tx)
-		};
-	});
+	return {
+		robotEventsSku: metadataRows[0].robotEventsSku,
+		robotEventsEventId: metadataRows[0].robotEventsEventId,
+		divisionId: metadataRows[0].divisionId,
+		eventName: metadataRows[0].eventName,
+		program: metadataRows[0].program,
+		eventGradeLevel: metadataRows[0].eventGradeLevel,
+		judgingMethod: metadataRows[0].judgingMethod,
+		judgingStep: metadataRows[0].judgingStep,
+		accessControlEnabled: metadataRows[0].accessControlEnabled,
+		judgeGuideVersion: resolveJudgeGuideVersion(metadataRows[0].judgeGuideVersion),
+		notebookRubricScoreStep: normalizeRubricScoreStep(metadataRows[0].notebookRubricScoreStep),
+		interviewRubricScoreStep: normalizeRubricScoreStep(metadataRows[0].interviewRubricScoreStep),
+		notebookSubmissionMethod: metadataRows[0].notebookSubmissionMethod,
+		awards: await getAwards(tx),
+		teamInfos: await getTeamInfos(tx),
+		judgeGroups: await getJudgeGroups(tx)
+	};
+}
+
+export async function getEssentialData(db: DatabaseOrTransaction): Promise<EssentialData> {
+	return transaction(db, (tx) => readEssentialData(tx));
+}
+
+/** One consistent room snapshot. Call this on an open transaction; it does not start another. */
+export async function readRoomState(tx: DatabaseOrTransaction): Promise<RoomState> {
+	return {
+		essentialData: await readEssentialData(tx),
+		teamData: await getTeamData(tx),
+		judges: await getJudges(tx),
+		finalAwardNominations: await getFinalAwardNominations(tx),
+		awardsWithNoWinner: await getAwardNoWinners(tx)
+	};
+}
+
+export async function getRoomState(db: DatabaseOrTransaction): Promise<RoomState> {
+	return transaction(db, (tx) => readRoomState(tx));
 }
 
 export async function reassignTeamInTx(tx: Transaction, teamId: string, toJudgeGroupId: string): Promise<ReassignTeamResult> {
@@ -371,15 +388,7 @@ export function buildEssentialRoute(w: WRPCRootObject<object, ServerContext, Rec
 			}
 
 			// Do not wait for the broadcast to complete
-			transaction(ctx.db, async (tx) => {
-				return {
-					essentialData: await getEssentialData(tx),
-					teamData: await getTeamData(tx),
-					judges: await getJudges(tx),
-					finalAwardNominations: await getFinalAwardNominations(tx),
-					awardsWithNoWinner: await getAwardNoWinners(tx)
-				} satisfies RoomState;
-			}).then((message) => {
+			getRoomState(ctx.db).then((message) => {
 				session.broadcast<ClientRouter>().onEventSetupUpdate.notify(message);
 			});
 		})

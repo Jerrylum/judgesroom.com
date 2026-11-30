@@ -1,7 +1,15 @@
 import { z } from 'zod';
 
 /** Scopes a room API key can carry. Add a value here when a new call is enforced. */
-export const ApiScopeSchema = z.enum(['event:read', 'teams:read', 'judges:read', 'judges:write', 'award_winners:read']);
+export const ApiScopeSchema = z.enum([
+	'event:read',
+	'teams:read',
+	'judges:read',
+	'judges:write',
+	'judge_groups:read',
+	'judge_groups:write',
+	'award_winners:read'
+]);
 
 export type ApiScope = z.infer<typeof ApiScopeSchema>;
 
@@ -12,3 +20,5 @@ export const TEAMS_READ_SCOPE = 'teams:read' satisfies ApiScope;
 export const AWARD_WINNERS_READ_SCOPE = 'award_winners:read' satisfies ApiScope;
 export const JUDGES_READ_SCOPE = 'judges:read' satisfies ApiScope;
 export const JUDGES_WRITE_SCOPE = 'judges:write' satisfies ApiScope;
+export const JUDGE_GROUPS_READ_SCOPE = 'judge_groups:read' satisfies ApiScope;
+export const JUDGE_GROUPS_WRITE_SCOPE = 'judge_groups:write' satisfies ApiScope;

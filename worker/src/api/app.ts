@@ -2,18 +2,26 @@ import { Scalar } from '@scalar/hono-api-reference';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import {
+	AddJudgeGroupRequestSchema,
+	ApiJudgeGroupSchema,
 	ApiJudgeSchema,
 	AwardWinnersResponseSchema,
 	EventResponseSchema,
 	JudgeApiErrorSchema,
+	JudgeGroupApiErrorSchema,
+	JudgeGroupsResponseSchema,
 	JudgeListSchema,
 	JudgesResponseSchema,
+	ReassignJudgeGroupTeamsRequestSchema,
+	RemoveJudgeGroupRequestSchema,
 	RemoveJudgeRequestSchema,
 	TeamsResponseSchema
 } from '@judgesroom.com/protocol/src/room-api';
 import {
 	handleRoomApiRequest,
 	JUDGE_CORS_METHODS,
+	JUDGE_GROUP_ASSIGNMENT_CORS_METHODS,
+	JUDGE_GROUP_CORS_METHODS,
 	READ_CORS_METHODS,
 	rejectRoomApiMethod,
 	withApiCors,
@@ -51,6 +59,17 @@ const judgeWriteError = {
 	content: {
 		'application/json': {
 			schema: JudgeApiErrorSchema,
+			example: { error: 'unknown_judge_group' }
+		}
+	}
+};
+
+const judgeGroupWriteError = {
+	description:
+		"The body is invalid, the team or judge group does not exist, the group id is already used, or this is the room's last judge group.",
+	content: {
+		'application/json': {
+			schema: JudgeGroupApiErrorSchema,
 			example: { error: 'unknown_judge_group' }
 		}
 	}
@@ -277,6 +296,131 @@ const replaceJudgesRoute = createRoute({
 	}
 });
 
+const judgeGroupExample = {
+	id: '22222222-2222-4222-8222-222222222222',
+	name: 'Group 1',
+	assignedTeams: [{ id: '550e8400-e29b-41d4-a716-446655440001', number: '123A' }],
+	judges: [judgeExample]
+};
+
+const judgeGroupsRoute = createRoute({
+	method: 'get',
+	path: '/api/v1/judge-groups',
+	operationId: 'getJudgeGroups',
+	tags: ['Judge groups'],
+	security: [{ bearerAuth: [] }],
+	summary: 'List judge groups',
+	description:
+		'Returns every judge group, the judges in each group, and the teams assigned to them. Requires the `judge_groups:read` scope. Access tokens are not included. `unassignedTeams` lists teams that are not in a group.',
+	responses: {
+		200: {
+			description: 'Judge groups and unassigned teams.',
+			content: {
+				'application/json': {
+					schema: JudgeGroupsResponseSchema,
+					example: {
+						judgeGroups: [judgeGroupExample],
+						unassignedTeams: [{ id: '550e8400-e29b-41d4-a716-446655440002', number: '456B' }]
+					}
+				}
+			}
+		},
+		...readErrors
+	}
+});
+
+const addJudgeGroupRoute = createRoute({
+	method: 'post',
+	path: '/api/v1/judge-groups',
+	operationId: 'addJudgeGroup',
+	tags: ['Judge groups'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Add a judge group',
+	description:
+		'Creates an empty judge group. Requires the `judge_groups:write` scope. An id that already exists is rejected. This call does not rename a group or assign teams.',
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: AddJudgeGroupRequestSchema,
+					example: { id: judgeGroupExample.id, name: judgeGroupExample.name }
+				}
+			}
+		}
+	},
+	responses: {
+		200: {
+			description: 'The judge group that was created.',
+			content: { 'application/json': { schema: ApiJudgeGroupSchema, example: { ...judgeGroupExample, assignedTeams: [], judges: [] } } }
+		},
+		400: judgeGroupWriteError,
+		...errorResponses('POST', writeLimit)
+	}
+});
+
+const removeJudgeGroupRoute = createRoute({
+	method: 'delete',
+	path: '/api/v1/judge-groups',
+	operationId: 'removeJudgeGroup',
+	tags: ['Judge groups'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Remove a judge group',
+	description:
+		'Removes one judge group. Requires the `judge_groups:write` scope. Judges in the group are removed and disconnected. Rubrics scored by those judges are deleted with the judge. Teams assigned to the group become unassigned. Rankings and final nominations stored for that group are deleted with it. The room must keep at least one judge group. Removing an unknown id still succeeds.',
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: RemoveJudgeGroupRequestSchema,
+					example: { judgeGroupId: judgeGroupExample.id }
+				}
+			}
+		}
+	},
+	responses: {
+		204: { description: 'The judge group was removed, or was already absent.' },
+		400: judgeGroupWriteError,
+		...errorResponses('DELETE', writeLimit)
+	}
+});
+
+const reassignJudgeGroupTeamsRoute = createRoute({
+	method: 'post',
+	path: '/api/v1/judge-groups/assignments',
+	operationId: 'reassignJudgeGroupTeams',
+	tags: ['Judge groups'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Reassign teams to judge groups',
+	description:
+		'Reassigns one or many teams to judge groups that already exist. Requires the `judge_groups:write` scope. Each team may move to a different group. A team id must come from this judge-groups response. Reviewed teams, award rankings, and final nominations stay with the previous group.',
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: ReassignJudgeGroupTeamsRequestSchema,
+					example: [{ teamId: '550e8400-e29b-41d4-a716-446655440001', toJudgeGroupId: judgeGroupExample.id }]
+				}
+			}
+		}
+	},
+	responses: {
+		200: {
+			description: 'Judge groups after the teams were reassigned.',
+			content: {
+				'application/json': {
+					schema: JudgeGroupsResponseSchema,
+					example: { judgeGroups: [judgeGroupExample], unassignedTeams: [] }
+				}
+			}
+		},
+		400: judgeGroupWriteError,
+		...errorResponses('POST', writeLimit)
+	}
+});
+
 export const roomApi = new OpenAPIHono<RoomApiEnv>();
 
 roomApi.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
@@ -305,7 +449,8 @@ function mount(
 
 function mountJson(
 	route: { method: string; path: string },
-	invoke: (stub: RoomApiStub, keyIdHex: string, body: unknown) => Promise<Response>
+	invoke: (stub: RoomApiStub, keyIdHex: string, body: unknown) => Promise<Response>,
+	corsMethods = JUDGE_CORS_METHODS
 ): void {
 	// OpenAPI validation reads the body before the handler. Use the parsed value, and keep our error shape.
 	roomApi.openapi(
@@ -315,11 +460,11 @@ function mountJson(
 				c.req.raw,
 				c.env.WEBSOCKET_HIBERNATION_SERVER,
 				(stub, keyIdHex) => invoke(stub, keyIdHex, (c.req as { valid: (target: 'json') => unknown }).valid('json')),
-				{ method: route.method.toUpperCase(), corsMethods: JUDGE_CORS_METHODS }
+				{ method: route.method.toUpperCase(), corsMethods }
 			)) as never,
 		((_result: { success: boolean }, c: Context<RoomApiEnv>) => {
 			if (!_result.success) {
-				return withApiCors(c.req.raw, Response.json({ error: 'invalid_request' }, { status: 400 }), JUDGE_CORS_METHODS);
+				return withApiCors(c.req.raw, Response.json({ error: 'invalid_request' }, { status: 400 }), corsMethods);
 			}
 		}) as never
 	);
@@ -335,6 +480,25 @@ mountJson(updateJudgeRoute, (stub, keyIdHex, body) => stub.handleApiRequest({ op
 mountJson(removeJudgeRoute, (stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'removeJudge', keyIdHex, body }));
 mountJson(replaceJudgesRoute, (stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'replaceJudges', keyIdHex, body }));
 roomApi.all('/api/v1/judges', (c) => rejectRoomApiMethod(c.req.raw, JUDGE_CORS_METHODS));
+
+mount(judgeGroupsRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getJudgeGroups', keyIdHex }), JUDGE_GROUP_CORS_METHODS);
+mountJson(
+	addJudgeGroupRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'addJudgeGroup', keyIdHex, body }),
+	JUDGE_GROUP_CORS_METHODS
+);
+mountJson(
+	removeJudgeGroupRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'removeJudgeGroup', keyIdHex, body }),
+	JUDGE_GROUP_CORS_METHODS
+);
+roomApi.all('/api/v1/judge-groups', (c) => rejectRoomApiMethod(c.req.raw, JUDGE_GROUP_CORS_METHODS));
+mountJson(
+	reassignJudgeGroupTeamsRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'reassignJudgeGroupTeams', keyIdHex, body }),
+	JUDGE_GROUP_ASSIGNMENT_CORS_METHODS
+);
+roomApi.all('/api/v1/judge-groups/assignments', (c) => rejectRoomApiMethod(c.req.raw, JUDGE_GROUP_ASSIGNMENT_CORS_METHODS));
 
 mount(awardWinnersRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getAwardWinners', keyIdHex }));
 roomApi.all(awardWinnersRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
@@ -355,6 +519,7 @@ roomApi.doc('/api/v1/openapi.json', {
 		{ name: 'Event', description: 'Event identity and judging state.' },
 		{ name: 'Teams', description: 'Public team directory.' },
 		{ name: 'Judges', description: 'Judge roster. Reading and managing judges are separate scopes.' },
+		{ name: 'Judge groups', description: 'Judge groups, the judges in each group, and the teams assigned to them.' },
 		{ name: 'Award winners', description: 'Award results controlled by the Judge Advisor publication state.' }
 	]
 });
