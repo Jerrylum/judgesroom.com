@@ -18,6 +18,7 @@ export async function readEvent(db: DatabaseOrTransaction, keyIdHex: string): Pr
 			division: metadata.divisionId,
 			eventGradeLevel: metadata.eventGradeLevel,
 			judgingMethod: metadata.judgingMethod,
+			notebookSubmissionMethod: metadata.notebookSubmissionMethod,
 			judgingStep: metadata.judgingStep,
 			robotEventsSku: metadata.robotEventsSku,
 			robotEventsEventId: metadata.robotEventsEventId

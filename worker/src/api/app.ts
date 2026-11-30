@@ -82,7 +82,8 @@ const eventRoute = createRoute({
 	tags: ['Event'],
 	security: [{ bearerAuth: [] }],
 	summary: 'Get event information',
-	description: 'Returns the public identity and current judging state of the event. Requires the `event:read` scope.',
+	description:
+		'Returns the public identity, current judging state, and notebook submission method of the event. Requires the `event:read` scope.',
 	responses: {
 		200: {
 			description: 'Event information.',
@@ -95,6 +96,7 @@ const eventRoute = createRoute({
 						division: 1,
 						eventGradeLevel: 'MS Only',
 						judgingMethod: 'assigned',
+						notebookSubmissionMethod: 'digital',
 						judgingStep: 'award_deliberations',
 						robotEventsSku: 'RE-VIQRC-26-1234',
 						robotEventsEventId: 1234

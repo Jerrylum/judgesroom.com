@@ -9,7 +9,7 @@ import {
 	ReassignTeamInputSchema,
 	RemoveJudgeInputSchema
 } from './judging';
-import { TeamInfoSchema } from './team';
+import { NotebookSubmissionMethodSchema, TeamInfoSchema } from './team';
 
 /** Public event identity returned by GET /api/v1/event. */
 export const EventResponseSchema = z
@@ -19,6 +19,9 @@ export const EventResponseSchema = z
 		division: DivisionIdSchema.nullable().meta({ description: 'RobotEvents division id, or null when no division is linked.' }),
 		eventGradeLevel: EventGradeLevelSchema.meta({ description: 'Grade-level configuration for this event.' }),
 		judgingMethod: JudgingMethodSchema.meta({ description: 'How teams are assigned to judges.' }),
+		notebookSubmissionMethod: NotebookSubmissionMethodSchema.meta({
+			description: 'How engineering notebooks are submitted. digital opens a link. physical is reviewed in person, without links.'
+		}),
 		judgingStep: JudgingStepSchema.meta({
 			description: 'Current judging workflow step. Award winners are public only when this is winners_released.'
 		}),

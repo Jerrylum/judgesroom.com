@@ -38,6 +38,7 @@ describe('event API', () => {
 			division: 2,
 			eventGradeLevel: 'MS Only',
 			judgingMethod: 'assigned',
+			notebookSubmissionMethod: 'digital',
 			judgingStep: 'beginning',
 			robotEventsSku: 'RE-VIQRC-26-1000',
 			robotEventsEventId: 1000
