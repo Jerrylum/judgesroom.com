@@ -6,6 +6,12 @@ export const MAX_JUDGES_PER_ROOM = 100;
 /** wrpc error code when a save would exceed MAX_JUDGES_PER_ROOM. */
 export const TOO_MANY_JUDGES = 'TOO_MANY_JUDGES';
 
+/** A Judges' Room stores at most this many judge groups. */
+export const MAX_JUDGE_GROUPS_PER_ROOM = 20;
+
+/** wrpc error code when a save would exceed MAX_JUDGE_GROUPS_PER_ROOM. */
+export const TOO_MANY_JUDGE_GROUPS = 'TOO_MANY_JUDGE_GROUPS';
+
 export const JudgingMethodSchema = z.enum(['walk_in', 'assigned']);
 export type JudgingMethod = z.infer<typeof JudgingMethodSchema>;
 

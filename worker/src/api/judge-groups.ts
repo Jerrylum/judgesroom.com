@@ -1,4 +1,5 @@
 import { WRPCError } from '@jerrylum/wrpc/server';
+import { TOO_MANY_JUDGE_GROUPS } from '@judgesroom.com/protocol/src/judging';
 import { JUDGE_GROUPS_READ_SCOPE, JUDGE_GROUPS_WRITE_SCOPE } from '@judgesroom.com/protocol/src/api-scope';
 import type { SubmissionCache } from '@judgesroom.com/protocol/src/rubric';
 import {
@@ -14,7 +15,7 @@ import { findApiKeyByKeyId, markApiKeyUsed } from '../api-keys-store';
 import { judgeGroups, judges, teams } from '../db/schema';
 import { TOO_MANY_REQUESTS } from '../rate-limit';
 import { broadcastDeviceListUpdate } from '../routes/device';
-import { getJudgeGroups, getRoomState, reassignTeamInTx } from '../routes/essential';
+import { assertJudgeGroupCount, getJudgeGroups, getRoomState, reassignTeamInTx } from '../routes/essential';
 import { getJudges } from '../routes/judge';
 import { broadcastTopic, notificationClientSource } from '../routes/subscriptions';
 import type { DatabaseOrTransaction, ServerContext } from '../server-router';
@@ -120,6 +121,16 @@ export async function addJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, 
 	const [existing] = await ctx.db.select({ id: judgeGroups.id }).from(judgeGroups).where(eq(judgeGroups.id, parsed.data.id)).limit(1);
 	if (existing) {
 		return invalid('judge_group_exists');
+	}
+
+	const currentGroups = await ctx.db.select({ id: judgeGroups.id }).from(judgeGroups);
+	try {
+		assertJudgeGroupCount(currentGroups.length + 1);
+	} catch (error) {
+		if (error instanceof WRPCError && error.code === TOO_MANY_JUDGE_GROUPS) {
+			return invalid('too_many_judge_groups');
+		}
+		throw error;
 	}
 
 	const limited = await charge(ctx, 1);

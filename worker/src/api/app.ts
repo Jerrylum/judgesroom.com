@@ -66,7 +66,7 @@ const judgeWriteError = {
 
 const judgeGroupWriteError = {
 	description:
-		"The body is invalid, the team or judge group does not exist, the group id is already used, or this is the room's last judge group.",
+		"The body is invalid, the team or judge group does not exist, the group id is already used, this is the room's last judge group, or the room already has 20 judge groups.",
 	content: {
 		'application/json': {
 			schema: JudgeGroupApiErrorSchema,
@@ -339,7 +339,7 @@ const addJudgeGroupRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Add a judge group',
 	description:
-		'Creates an empty judge group. Requires the `judge_groups:write` scope. An id that already exists is rejected. This call does not rename a group or assign teams.',
+		'Creates an empty judge group. Requires the `judge_groups:write` scope. An id that already exists is rejected. A room holds at most 20 judge groups. This call does not rename a group or assign teams.',
 	request: {
 		body: {
 			required: true,

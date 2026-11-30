@@ -13,7 +13,7 @@
 		isJudgeSetupReady
 	} from '#lib/judging.svelte.ts';
 	import { EditingTeamList, type TeamInfoAndData } from '#lib/team.svelte.ts';
-	import { MAX_JUDGES_PER_ROOM, type JudgingMethod, type Judge } from '@judgesroom.com/protocol/src/judging';
+	import { MAX_JUDGE_GROUPS_PER_ROOM, MAX_JUDGES_PER_ROOM, type JudgingMethod, type Judge } from '@judgesroom.com/protocol/src/judging';
 	import { app, dialogs } from '#lib/index.svelte.ts';
 
 	interface Props {
@@ -132,6 +132,10 @@
 	}
 
 	function addJudgeGroup() {
+		if (judgeGroups.length >= MAX_JUDGE_GROUPS_PER_ROOM) {
+			app.addErrorNotice(m.too_many_judge_groups({ count: MAX_JUDGE_GROUPS_PER_ROOM }));
+			return;
+		}
 		judgeGroups.push(new EditingJudgeGroup(`Group ${judgeGroups.length + 1}`));
 	}
 

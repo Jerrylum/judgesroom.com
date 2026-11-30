@@ -587,6 +587,7 @@
 	"too_many_requests": "剛剛儲存的變更太多。請稍候再試。",
 	"too_many_reads": "剛剛讀取的更新太多。請稍候再試。",
 	"too_many_judges": "一個評審室最多只能有 {count} 位評判。",
+	"too_many_judge_groups": "一個評審室最多只能有 {count} 個評判組。",
 	"websocket_connection_failed": "連接失敗。",
 	"step_of": "步驟 {current}/{total}",
 	"back_to_judges_room": "返回評審室",

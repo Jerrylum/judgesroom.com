@@ -7,11 +7,11 @@ import type { Award, AwardType } from '@judgesroom.com/protocol/src/award';
 import { and, desc, eq, getTableColumns, ne, sql, SQL } from 'drizzle-orm';
 import type { TeamInfo } from '@judgesroom.com/protocol/src/team';
 import type { JudgeGroup } from '@judgesroom.com/protocol/src/judging';
-import { ReassignTeamInputSchema } from '@judgesroom.com/protocol/src/judging';
+import { MAX_JUDGE_GROUPS_PER_ROOM, ReassignTeamInputSchema, TOO_MANY_JUDGE_GROUPS } from '@judgesroom.com/protocol/src/judging';
 import type { SubmissionCache } from '@judgesroom.com/protocol/src/rubric';
 import type { SQLiteInsertValue, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { ClientRouter } from '../client-router';
-import type { WRPCRootObject } from '@jerrylum/wrpc/server';
+import { WRPCError, type WRPCRootObject } from '@jerrylum/wrpc/server';
 import { transaction } from '../utils';
 import { getAwardNoWinners, getFinalAwardNominations } from './judging';
 import { getTeamData, reconcileNotebookStatusesForMethodChange } from './team';
@@ -201,7 +201,15 @@ export function broadcastReassignUpdate(db: DatabaseOrTransaction, session: Reas
 	}
 }
 
+/** Reject a judge-group list larger than MAX_JUDGE_GROUPS_PER_ROOM. */
+export function assertJudgeGroupCount(size: number): void {
+	if (size > MAX_JUDGE_GROUPS_PER_ROOM) {
+		throw new WRPCError(`A Judges' Room can have at most ${MAX_JUDGE_GROUPS_PER_ROOM} judge groups`, TOO_MANY_JUDGE_GROUPS);
+	}
+}
+
 export async function updateEssentialData(db: DatabaseOrTransaction, essentialData: EssentialData): Promise<SubmissionCache[]> {
+	assertJudgeGroupCount(essentialData.judgeGroups.length);
 	const buildConflictUpdateColumns = <T extends SQLiteTable, Q extends keyof T['_']['columns']>(table: T, columns: Q[]) => {
 		const cls = getTableColumns(table);
 		return columns.reduce(

@@ -228,10 +228,12 @@ export const ReassignJudgeGroupTeamsRequestSchema = z
 
 export const JudgeGroupApiErrorSchema = z
 	.object({
-		error: z.enum(['invalid_request', 'unknown_judge_group', 'unknown_team', 'judge_group_exists', 'last_judge_group']).meta({
-			description:
-				'invalid_request: the JSON body does not match the schema. unknown_judge_group: the judge group is not in this room. unknown_team: the team is not in this room. judge_group_exists: that id already belongs to a judge group. last_judge_group: the room must keep at least one judge group.'
-		})
+		error: z
+			.enum(['invalid_request', 'unknown_judge_group', 'unknown_team', 'judge_group_exists', 'last_judge_group', 'too_many_judge_groups'])
+			.meta({
+				description:
+					'invalid_request: the JSON body does not match the schema. unknown_judge_group: the judge group is not in this room. unknown_team: the team is not in this room. judge_group_exists: that id already belongs to a judge group. last_judge_group: the room must keep at least one judge group. too_many_judge_groups: the room is limited to 20 judge groups.'
+			})
 	})
 	.meta({ id: 'JudgeGroupApiError', description: 'Why a judge group write was rejected.' });
 export type JudgeGroupApiError = z.infer<typeof JudgeGroupApiErrorSchema>;

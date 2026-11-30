@@ -43,7 +43,7 @@ The JSON response contains the event identity and current judging step. The key 
 - `DELETE /api/v1/judges` requires `judges:write`. The body is `{ "judgeId": "..." }`. The judge is removed, their devices are disconnected, and rubrics they scored are deleted.
 - `PUT /api/v1/judges` requires `judges:write`. The body is the complete roster. Judges missing from the list are removed and disconnected. Rubrics scored by the judge are deleted with the judge.
 - `GET /api/v1/judge-groups` requires `judge_groups:read`. It returns every judge group, the judges in each group, the teams assigned to them, and teams that are not in a group. Access tokens are omitted. Team ids in this response are the ids used to reassign teams.
-- `POST /api/v1/judge-groups` requires `judge_groups:write`. The body is `{ "id": "...", "name": "..." }`. It creates an empty group. An id that already exists is rejected.
+- `POST /api/v1/judge-groups` requires `judge_groups:write`. The body is `{ "id": "...", "name": "..." }`. It creates an empty group. An id that already exists is rejected. A room holds at most 20 judge groups.
 - `DELETE /api/v1/judge-groups` requires `judge_groups:write`. The body is `{ "judgeGroupId": "..." }`. Judges in the group are removed and disconnected, and rubrics they scored are deleted with them. Teams assigned to the group become unassigned. Rankings and final nominations stored for that group are deleted with it. The room must keep at least one judge group.
 - `POST /api/v1/judge-groups/assignments` requires `judge_groups:write`. The body is a list of `{ "teamId": "...", "toJudgeGroupId": "..." }`. One request can move many teams, including to different groups. The groups must already exist. Reviewed teams, award rankings, and final nominations stay with the previous group.
 - `GET /api/v1/award-winners` requires `award_winners:read`. It returns the current award winners in room display order.
@@ -63,7 +63,7 @@ An empty `awards` array is a successful response, not an authentication error.
 ## Errors and limits
 
 - `401 Unauthorized`: the key is missing, invalid, revoked, or missing the required scope; or the room no longer exists. The response intentionally does not reveal which condition failed.
-- `400 Bad Request`: a judge or judge group write was rejected. A judge write uses `invalid_request`, `unknown_judge_group`, or `too_many_judges`. A room holds at most 100 judges. A judge group write uses `invalid_request`, `unknown_judge_group`, `unknown_team`, `judge_group_exists`, or `last_judge_group`.
+- `400 Bad Request`: a judge or judge group write was rejected. A judge write uses `invalid_request`, `unknown_judge_group`, or `too_many_judges`. A room holds at most 100 judges. A judge group write uses `invalid_request`, `unknown_judge_group`, `unknown_team`, `judge_group_exists`, `last_judge_group`, or `too_many_judge_groups`. A room holds at most 20 judge groups.
 - `405 Method Not Allowed`: the method is not one of the methods documented for that path.
 - `429 Too Many Requests`: the room exceeded 500 API reads or 500 API writes in the current 60-second window.
 

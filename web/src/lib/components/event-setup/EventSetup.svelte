@@ -18,7 +18,13 @@
 		type NotebookSubmissionMethod
 	} from '@judgesroom.com/protocol/src/team';
 	import { LATEST_JUDGE_GUIDE_VERSION, type JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
-	import { MAX_JUDGES_PER_ROOM, type JudgingMethod, type Judge, type JudgingStep } from '@judgesroom.com/protocol/src/judging';
+	import {
+		MAX_JUDGE_GROUPS_PER_ROOM,
+		MAX_JUDGES_PER_ROOM,
+		type JudgingMethod,
+		type Judge,
+		type JudgingStep
+	} from '@judgesroom.com/protocol/src/judging';
 	import { getEventGradeLevelOptions, isCompetitionSetupReady } from '#lib/event.svelte.ts';
 	import { DEFAULT_RUBRIC_SCORE_STEP } from '@judgesroom.com/protocol/src/event';
 	import EventCodeSetup from './EventCodeSetup.svelte';
@@ -208,6 +214,10 @@
 	async function completeSetup(turnstileToken?: string): Promise<boolean> {
 		if (judges.length > MAX_JUDGES_PER_ROOM) {
 			app.addErrorNotice(m.too_many_judges({ count: MAX_JUDGES_PER_ROOM }));
+			return false;
+		}
+		if (judgeGroups.length > MAX_JUDGE_GROUPS_PER_ROOM) {
+			app.addErrorNotice(m.too_many_judge_groups({ count: MAX_JUDGE_GROUPS_PER_ROOM }));
 			return false;
 		}
 

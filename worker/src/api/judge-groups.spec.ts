@@ -1,5 +1,6 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { JUDGE_GROUPS_READ_SCOPE, JUDGE_GROUPS_WRITE_SCOPE, JUDGES_WRITE_SCOPE } from '@judgesroom.com/protocol/src/api-scope';
+import { MAX_JUDGE_GROUPS_PER_ROOM } from '@judgesroom.com/protocol/src/judging';
 import { apiKeys, judgeGroups, judges, subscriptions } from '../db/schema';
 import { createTestServerContext, seedTestDatabase } from '../test-utils';
 import type { ServerContext } from '../server-router';
@@ -92,6 +93,26 @@ describe('judge group API', () => {
 
 		await insertKey('cd'.repeat(16), [JUDGE_GROUPS_READ_SCOPE]);
 		expect((await addJudgeGroupForApi(context, 'cd'.repeat(16), { id: otherGroupId, name: 'Group 3' })).status).toBe(401);
+	});
+
+	it('rejects a group that would exceed the room limit', async () => {
+		await insertKey('ab'.repeat(16), [JUDGE_GROUPS_WRITE_SCOPE]);
+		await context.db.insert(judgeGroups).values(
+			Array.from({ length: MAX_JUDGE_GROUPS_PER_ROOM - 1 }, (_, index) => ({
+				id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
+				name: `Group ${index + 2}`
+			}))
+		);
+
+		const overflow = await addJudgeGroupForApi(context, 'ab'.repeat(16), {
+			id: '00000000-0000-4000-8000-000000000020',
+			name: 'Overflow'
+		});
+		expect(overflow.status).toBe(400);
+		expect(await overflow.json()).toEqual({ error: 'too_many_judge_groups' });
+		expect(charges).toEqual([]);
+		expect(notifications).toEqual([]);
+		expect(await context.db.select().from(judgeGroups)).toHaveLength(MAX_JUDGE_GROUPS_PER_ROOM);
 	});
 
 	it('refuses to remove the last group, then removes a group and disconnects its judges', async () => {

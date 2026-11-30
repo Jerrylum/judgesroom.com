@@ -10,6 +10,7 @@ Operational caps for Judge Advisors and Event Partners. They apply to the hosted
 | Live connections for the **Judge Advisor** link                    | No cap            | Only judge links are capped.                                                                |
 | Live connections when access control is **off**                    | No per-person cap | Anyone with the room link can join.                                                         |
 | Judges per Judges' Room                                            | **100**           | Adding another judge is refused. Renaming or moving an existing judge is still allowed.     |
+| Judge groups per Judges' Room                                      | **20**            | Adding another group is refused. Renaming a group or reassigning teams is still allowed.    |
 | Device name on the connection                                      | **20** characters | Longer names are rejected when the device connects.                                         |
 
 Rotating a judge’s access link does not raise the cap. It invalidates the old link; new connections use the new link and start a new count.
@@ -51,7 +52,7 @@ Destroy the room at the end of the event. Do not rely on the 90-day idle timer f
 | Photo upload URL                                          | 200 characters              |
 | VEX Events SKU                                            | 12–20 characters            |
 | Award winners count                                       | 1–10,000                    |
-| Judge groups                                              | At least 1                  |
+| Judge groups                                              | At least 1, at most 20      |
 | Interview rubric notes (guide 2.0)                        | 5,000 characters            |
 | Notebook rubric notes                                     | 5,000 characters            |
 | Notebook link                                             | 200 characters              |
