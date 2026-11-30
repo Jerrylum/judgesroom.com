@@ -307,9 +307,15 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.mutation(async ({ ctx, input, session }) => {
 				await ctx.limits.consumeWriteBudget(1 + input.judgeGroupIds.length);
 				return transaction(ctx.db, async (tx) => {
-					await subscribeJudgeGroupTopic(tx, session.currentClient.clientId, input.judgeGroupIds, 'reviewedTeams', input.exclusive);
+					const judgeGroupIds = await subscribeJudgeGroupTopic(
+						tx,
+						session.currentClient.clientId,
+						input.judgeGroupIds,
+						'reviewedTeams',
+						input.exclusive
+					);
 					return Promise.all(
-						input.judgeGroupIds.map(async (judgeGroupId) => ({
+						judgeGroupIds.map(async (judgeGroupId) => ({
 							judgeGroupId,
 							teamIds: await getReviewedTeams(tx, judgeGroupId)
 						}))
@@ -345,8 +351,14 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.mutation(async ({ ctx, input, session }) => {
 				await ctx.limits.consumeWriteBudget(1 + input.judgeGroupIds.length);
 				return transaction(ctx.db, async (tx) => {
-					await subscribeJudgeGroupTopic(tx, session.currentClient.clientId, input.judgeGroupIds, 'awardRankings', input.exclusive);
-					return Promise.all(input.judgeGroupIds.map((judgeGroupId) => getAwardRankings(tx, judgeGroupId)));
+					const judgeGroupIds = await subscribeJudgeGroupTopic(
+						tx,
+						session.currentClient.clientId,
+						input.judgeGroupIds,
+						'awardRankings',
+						input.exclusive
+					);
+					return Promise.all(judgeGroupIds.map((judgeGroupId) => getAwardRankings(tx, judgeGroupId)));
 				});
 			}),
 
@@ -360,8 +372,14 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.mutation(async ({ ctx, input, session }) => {
 				await ctx.limits.consumeWriteBudget(1 + input.judgeGroupIds.length);
 				return transaction(ctx.db, async (tx) => {
-					await subscribeJudgeGroupTopic(tx, session.currentClient.clientId, input.judgeGroupIds, 'submissions', input.exclusive);
-					return Promise.all(input.judgeGroupIds.map((judgeGroupId) => getSubmissionCaches(tx, judgeGroupId))).then((submissionCaches) => {
+					const judgeGroupIds = await subscribeJudgeGroupTopic(
+						tx,
+						session.currentClient.clientId,
+						input.judgeGroupIds,
+						'submissions',
+						input.exclusive
+					);
+					return Promise.all(judgeGroupIds.map((judgeGroupId) => getSubmissionCaches(tx, judgeGroupId))).then((submissionCaches) => {
 						return submissionCaches.flat();
 					});
 				});

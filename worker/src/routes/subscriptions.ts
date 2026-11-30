@@ -1,5 +1,5 @@
-import { eq, and } from 'drizzle-orm';
-import { subscriptions } from '../db/schema';
+import { eq, and, inArray } from 'drizzle-orm';
+import { judgeGroups, subscriptions } from '../db/schema';
 import type { DatabaseOrTransaction } from '../server-router';
 import type { Network, RouterProxy } from '@jerrylum/wrpc/server';
 import type { ClientRouter } from '../client-router';
@@ -31,20 +31,34 @@ export async function subscribeTopic(db: DatabaseOrTransaction, clientId: string
 	await db.insert(subscriptions).values({ id: clientId, topic }).onConflictDoNothing();
 }
 
+/**
+ * Subscribe a client to one topic for the given judge groups.
+ * Ids that are no longer in the room are skipped. An open session can resubscribe
+ * with a group that was just deleted, and inserting that id fails the foreign key.
+ * Returns the ids that were subscribed, in request order.
+ */
 export async function subscribeJudgeGroupTopic(
 	db: DatabaseOrTransaction,
 	clientId: string,
 	judgeGroupIds: string[],
 	topic: string,
 	exclusive: boolean
-) {
-	await transaction(db, async (tx) => {
+): Promise<string[]> {
+	return transaction(db, async (tx) => {
+		const existing =
+			judgeGroupIds.length === 0
+				? []
+				: await tx.select({ id: judgeGroups.id }).from(judgeGroups).where(inArray(judgeGroups.id, judgeGroupIds));
+		const existingIds = new Set(existing.map((group) => group.id));
+		const presentIds = judgeGroupIds.filter((judgeGroupId) => existingIds.has(judgeGroupId));
+
 		if (exclusive) {
 			await unsubscribeTopic(tx, clientId, topic);
 		}
-		for (const judgeGroupId of judgeGroupIds) {
+		for (const judgeGroupId of presentIds) {
 			await tx.insert(subscriptions).values({ id: clientId, judgeGroupId, topic }).onConflictDoNothing();
 		}
+		return presentIds;
 	});
 }
 
