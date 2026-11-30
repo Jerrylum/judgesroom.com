@@ -3,7 +3,7 @@ import { encodeApiToken } from '../api-token';
 import type { RoomApiNamespace } from './room-api';
 import { roomApi } from './app';
 import type { RoomApiCall, RoomApiStub } from './dispatch';
-import { ROOM_API_DESCRIPTION } from './description';
+import { ROOM_API_DESCRIPTION, withRequestOrigin } from './description';
 
 const roomId = '11'.repeat(32);
 
@@ -205,7 +205,8 @@ describe('room API app', () => {
 				securitySchemes: { bearerAuth: { type: string; scheme: string } };
 			};
 		};
-		expect(spec.info.description).toBe(ROOM_API_DESCRIPTION);
+		expect(spec.info.description).toBe(withRequestOrigin(ROOM_API_DESCRIPTION, 'https://judgesroom.com/api/v1/openapi.json'));
+		expect(spec.info.description).toContain('https://judgesroom.com/api/skills/initialize-judges-room.md');
 		expect(Object.keys(spec.paths)).toEqual([
 			'/api/v1/event',
 			'/api/v1/teams',
@@ -236,5 +237,20 @@ describe('room API app', () => {
 		const html = await docs.text();
 		expect(html).toContain('/api/v1/openapi.json');
 		expect(html).toContain('"darkMode": false');
+
+		const skill = await roomApi.request('https://judgesroom.com/api/skills/initialize-judges-room.md');
+		expect(skill.status).toBe(200);
+		expect(skill.headers.get('content-type')).toContain('text/markdown');
+		const instructions = await skill.text();
+		expect(instructions).toContain('judge_groups:write');
+		expect(instructions).toContain('API Keys');
+		expect(instructions).toContain('https://judgesroom.com/api/skills/initialize-judges-room.md');
+		expect(instructions).not.toContain('{base}');
+
+		const betaSkill = await roomApi.request('https://beta.judgesroom.com/api/skills/initialize-judges-room.md');
+		expect(await betaSkill.text()).toContain('https://beta.judgesroom.com/api/v1/openapi.json');
+		const betaSpecResponse = await roomApi.request('https://beta.judgesroom.com/api/v1/openapi.json');
+		const betaSpec = (await betaSpecResponse.json()) as { info: { description: string } };
+		expect(betaSpec.info.description).toContain('https://beta.judgesroom.com/api/skills/initialize-judges-room.md');
 	});
 });

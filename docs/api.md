@@ -4,6 +4,7 @@ Build displays, reports, and event tools using live data from one Judges' Room.
 
 - Human-readable interactive reference: `GET /api/docs`
 - OpenAPI document for code generators and AI agents: `GET /api/v1/openapi.json`
+- Agent instructions for setting up judges, groups, and team assignments from a roster: `GET /api/skills/initialize-judges-room.md` ([source](https://github.com/jerrylum/judgesroom.com/blob/main/docs/skills/initialize-judges-room.md))
 - Hosted base URL: `https://judgesroom.com`
 
 Both documentation endpoints are public. Room data requires a room API key.

@@ -28,7 +28,8 @@ import {
 	type RoomApiNamespace
 } from './room-api';
 import type { RoomApiStub } from './dispatch';
-import { ROOM_API_DESCRIPTION } from './description';
+import initializeJudgesRoomSkill from '../../../docs/skills/initialize-judges-room.md';
+import { ROOM_API_DESCRIPTION, withRequestOrigin } from './description';
 
 export type { RoomApiCall, RoomApiStub } from './dispatch';
 
@@ -505,12 +506,12 @@ roomApi.all('/api/v1/judge-groups/assignments', (c) => rejectRoomApiMethod(c.req
 mount(awardWinnersRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getAwardWinners', keyIdHex }));
 roomApi.all(awardWinnersRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
 
-roomApi.doc('/api/v1/openapi.json', {
+roomApi.doc('/api/v1/openapi.json', (c) => ({
 	openapi: '3.0.0',
 	info: {
 		title: "Judges' Room API",
 		version: 'v1',
-		description: ROOM_API_DESCRIPTION,
+		description: withRequestOrigin(ROOM_API_DESCRIPTION, c.req.url),
 		contact: {
 			name: "Judges' Room",
 			url: 'https://judgesroom.com'
@@ -524,7 +525,7 @@ roomApi.doc('/api/v1/openapi.json', {
 		{ name: 'Judge groups', description: 'Judge groups, the judges in each group, and the teams assigned to them.' },
 		{ name: 'Award winners', description: 'Award results controlled by the Judge Advisor publication state.' }
 	]
-});
+}));
 
 roomApi.get(
 	'/api/docs',
@@ -534,3 +535,10 @@ roomApi.get(
 		darkMode: false
 	})
 );
+
+roomApi.get('/api/skills/initialize-judges-room.md', (c) => {
+	c.header('content-type', 'text/markdown; charset=utf-8');
+	c.header('cache-control', 'public, max-age=300');
+	c.header('access-control-allow-origin', '*');
+	return c.body(withRequestOrigin(initializeJudgesRoomSkill, c.req.url));
+});

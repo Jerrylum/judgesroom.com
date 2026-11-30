@@ -198,6 +198,13 @@
 				"**/*.sql"
 			],
 			"fallthrough": true
+		},
+		{
+			"type": "Text",
+			"globs": [
+				"**/*.md"
+			],
+			"fallthrough": true
 		}
 	],
 	"observability": {

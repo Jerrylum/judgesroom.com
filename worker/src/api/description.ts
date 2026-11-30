@@ -1,6 +1,7 @@
-/** Overview shown at the top of the generated API reference. */
+/** Overview shown at the top of the generated API reference. `{base}` is filled with the request origin when the document is served. */
 export const ROOM_API_DESCRIPTION = [
 	"Build displays, reports, and event tools using live data from one Judges' Room.",
+	'An agent setting up judges, groups, and team assignments from a volunteer roster should follow {base}/api/skills/initialize-judges-room.md',
 	'## Authentication',
 	'A Judge Advisor creates an API key inside the room and gives the secret to the tool. Select only the scopes the tool needs. Send the key on every request:\n\n`Authorization: Bearer jr_...`\n\nThe key is shown only once. It is not a join link and does not contain the room id. Treat it like a password and revoke it from the room when it is no longer needed.',
 	'## Judges',
@@ -16,3 +17,8 @@ export const ROOM_API_DESCRIPTION = [
 	'`POST /api/v1/judge-groups` uses 2 writes. `DELETE /api/v1/judge-groups` uses 4 writes. `POST /api/v1/judge-groups/assignments` uses 1 write before the body is checked, then 4 writes for each team after the body is accepted.',
 	'`401` intentionally covers a missing, invalid, revoked, or out-of-scope key and an unknown room. Judge writes return `400` with `invalid_request`, `unknown_judge_group`, or `too_many_judges`. Judge group writes return `400` with `invalid_request`, `unknown_judge_group`, `unknown_team`, `judge_group_exists`, `last_judge_group`, or `too_many_judge_groups`. Use a modest polling interval and back off after `429`.'
 ].join('\n\n');
+
+/** Replace `{base}` with the origin that served this response, such as `https://beta.judgesroom.com`. */
+export function withRequestOrigin(text: string, requestUrl: string): string {
+	return text.replaceAll('{base}', new URL(requestUrl).origin);
+}
