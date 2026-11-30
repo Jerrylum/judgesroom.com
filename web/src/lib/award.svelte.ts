@@ -465,6 +465,7 @@ export function restoreAwardOptions(awards: Award[], officialAwards: AwardOption
 		for (let j = 0; j < officialAwards.length; j++) {
 			const o = officialAwards[j];
 			if (!x.includes(o.name)) {
+				o.isSelected = false;
 				rtn.push(o);
 			}
 		}

@@ -6,7 +6,8 @@ import {
 	requiresFullyDevelopedNotebook,
 	meetsAwardNotebookRequirement,
 	getJudgedAwardWinners,
-	getAwardWinners
+	getAwardWinners,
+	restoreAwardOptions
 } from './award.svelte';
 import { AwardSchema, type Award, type Program, type Grade } from '@judgesroom.com/protocol/src/award';
 
@@ -470,6 +471,60 @@ describe('createCustomAwardOptions', () => {
 			requireNotebook: true,
 			requireTeamInterview: true
 		});
+	});
+});
+
+describe('restoreAwardOptions', () => {
+	it('does not keep the generic Excellence and Design awards when the room saved the grade-specific ones', () => {
+		const grades: Grade[] = ['Elementary School', 'Middle School'];
+		const savedNames = [
+			'Excellence Award - Middle School',
+			'Excellence Award - Elementary School',
+			'Design Award - Middle School',
+			'Design Award - Elementary School',
+			'Think Award',
+			'Amaze Award',
+			'Build Award',
+			'Create Award'
+		];
+		const saved = savedNames.map((name) => {
+			const option = getOfficialAwardOptionsList('VIQRC', grades).find((award) => award.name === name);
+			if (!option) throw new Error(`Missing official award ${name}`);
+			return option.generateAward();
+		});
+
+		const restored = restoreAwardOptions(saved, getOfficialAwardOptionsList('VIQRC', grades), 'VIQRC');
+		const selected = restored.filter((award) => award.isSelected).map((award) => award.name);
+
+		expect(selected).toEqual(savedNames);
+	});
+
+	it('does not select default awards that were left out when the saved order differs', () => {
+		const grades: Grade[] = ['Elementary School', 'Middle School'];
+		const savedNames = ['Create Award', 'Think Award'];
+		const saved = savedNames.map((name) => {
+			const option = getOfficialAwardOptionsList('VIQRC', grades).find((award) => award.name === name);
+			if (!option) throw new Error(`Missing official award ${name}`);
+			return option.generateAward();
+		});
+
+		const restored = restoreAwardOptions(saved, getOfficialAwardOptionsList('VIQRC', grades), 'VIQRC');
+		const selected = restored.filter((award) => award.isSelected).map((award) => award.name);
+
+		expect(selected).toEqual(savedNames);
+	});
+
+	it('keeps a saved generic Excellence award when no grade-specific Excellence award is saved', () => {
+		const grades: Grade[] = ['Middle School', 'High School'];
+		const saved = getOfficialAwardOptionsList('V5RC', grades)
+			.filter((award) => award.name === 'Excellence Award')
+			.map((award) => award.generateAward());
+
+		const restored = restoreAwardOptions(saved, getOfficialAwardOptionsList('V5RC', grades), 'V5RC');
+
+		expect(restored.find((award) => award.name === 'Excellence Award')?.isSelected).toBe(true);
+		expect(restored.find((award) => award.name === 'Excellence Award - Middle School')?.isSelected).toBe(false);
+		expect(restored.find((award) => award.name === 'Excellence Award - High School')?.isSelected).toBe(false);
 	});
 });
 
