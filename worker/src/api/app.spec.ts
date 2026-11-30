@@ -17,6 +17,10 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 			}
 			return { name: undefined };
 		},
+		idFromName(name: string) {
+			calls.push(`name:${name}`);
+			return { name };
+		},
 		get() {
 			const stub: RoomApiStub = {
 				handleApiRequest: async (call: RoomApiCall) => {
@@ -53,6 +57,11 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 							return new Response(null, { status: 204 });
 						case 'reassignJudgeGroupTeams':
 							return Response.json({ judgeGroups: [], unassignedTeams: [] });
+						case 'createApiKeyFromJoin':
+							return Response.json({
+								token: 'jr_test',
+								key: { id: 'ab'.repeat(32), name: 'Roster setup', scopes: ['event:read'], createdAt: 0, lastUsedAt: null }
+							});
 					}
 				}
 			};
@@ -213,8 +222,11 @@ describe('room API app', () => {
 			'/api/v1/judges',
 			'/api/v1/judge-groups',
 			'/api/v1/judge-groups/assignments',
-			'/api/v1/award-winners'
+			'/api/v1/award-winners',
+			'/api/v1/rooms/{roomId}/api-keys'
 		]);
+		const issuePath = spec.paths['/api/v1/rooms/{roomId}/api-keys'] as { post?: { requestBody?: unknown } };
+		expect(issuePath.post?.requestBody).toBeTruthy();
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('get');
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('post');
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('put');
@@ -252,5 +264,49 @@ describe('room API app', () => {
 		const betaSpecResponse = await roomApi.request('https://beta.judgesroom.com/api/v1/openapi.json');
 		const betaSpec = (await betaSpecResponse.json()) as { info: { description: string } };
 		expect(betaSpec.info.description).toContain('https://beta.judgesroom.com/api/skills/initialize-judges-room.md');
+	});
+
+	it('opens a room by join-link id and rejects a room id before opening one', async () => {
+		const rooms = namespace();
+		const env = { WEBSOCKET_HIBERNATION_SERVER: rooms };
+		const roomId = 'abcdefghijklmnopqr';
+		const created = await roomApi.request(
+			new Request(`https://judgesroom.com/api/v1/rooms/${roomId}/api-keys`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ name: 'Roster setup', scopes: ['event:read'] })
+			}),
+			undefined,
+			env
+		);
+		expect(created.status).toBe(200);
+		expect(rooms.calls).toEqual([`name:${roomId}`, 'createApiKeyFromJoin']);
+
+		rooms.calls.length = 0;
+		const rejected = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/rooms/not-a-room/api-keys', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ name: 'Roster setup', scopes: ['event:read'] })
+			}),
+			undefined,
+			env
+		);
+		expect(rejected.status).toBe(400);
+		expect(await rejected.json()).toEqual({ error: 'invalid_request' });
+		expect(rooms.calls).toEqual([]);
+
+		const invalidBody = await roomApi.request(
+			new Request(`https://judgesroom.com/api/v1/rooms/${roomId}/api-keys`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ name: '', scopes: [] })
+			}),
+			undefined,
+			env
+		);
+		expect(invalidBody.status).toBe(400);
+		expect(await invalidBody.json()).toEqual({ error: 'invalid_request' });
+		expect(rooms.calls).toEqual([]);
 	});
 });

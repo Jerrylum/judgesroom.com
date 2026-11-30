@@ -9,6 +9,7 @@ import {
 	ReassignTeamInputSchema,
 	RemoveJudgeInputSchema
 } from './judging';
+import { ApiScopeSchema } from './api-scope';
 import { NotebookSubmissionMethodSchema, TeamInfoSchema } from './team';
 
 /** Public event identity returned by GET /api/v1/event. */
@@ -237,3 +238,39 @@ export const JudgeGroupApiErrorSchema = z
 	})
 	.meta({ id: 'JudgeGroupApiError', description: 'Why a judge group write was rejected.' });
 export type JudgeGroupApiError = z.infer<typeof JudgeGroupApiErrorSchema>;
+
+/** Body for POST /api/v1/rooms/{roomId}/api-keys. `auth` is the join-link token, required only when access control is on. */
+export const IssueApiKeyRequestSchema = z
+	.object({
+		name: z.string().trim().min(1).max(40).meta({ description: 'Name shown next to the key in the room.' }),
+		scopes: z
+			.array(ApiScopeSchema)
+			.min(1)
+			.meta({ description: 'Scopes to grant. A write scope does not include the matching read scope.' }),
+		auth: z.string().optional().meta({ description: 'Judge Advisor auth token from the join link. Required when access control is on.' })
+	})
+	.meta({ id: 'IssueApiKeyRequest', description: 'Creates one room API key from a join link.' });
+export type IssueApiKeyRequest = z.infer<typeof IssueApiKeyRequestSchema>;
+
+export const IssuedApiKeySchema = z
+	.object({
+		token: z.string().meta({ description: 'Bearer secret. Shown only in this response.' }),
+		key: z.object({
+			id: z.string().meta({ description: 'SHA-256 of the key id. This is the revoke handle, not the secret.' }),
+			name: z.string(),
+			scopes: z.array(ApiScopeSchema),
+			createdAt: z.number().meta({ description: 'Unix time in milliseconds when the key was created.' }),
+			lastUsedAt: z.number().nullable()
+		})
+	})
+	.meta({ id: 'IssuedApiKey', description: 'A newly created room API key. The token is not returned again.' });
+export type IssuedApiKey = z.infer<typeof IssuedApiKeySchema>;
+
+export const IssueApiKeyErrorSchema = z
+	.object({
+		error: z.enum(['invalid_request', 'too_many_api_keys']).meta({
+			description: 'invalid_request: the JSON body does not match the schema. too_many_api_keys: the room already has 10 API keys.'
+		})
+	})
+	.meta({ id: 'IssueApiKeyError', description: 'Why creating an API key from a join link was rejected.' });
+export type IssueApiKeyError = z.infer<typeof IssueApiKeyErrorSchema>;

@@ -1,4 +1,5 @@
 import { decodeApiToken } from '../api-token';
+import { parseRoomId } from '../room-id';
 
 export type RoomApiObjectId = {
 	readonly name?: string;
@@ -6,6 +7,7 @@ export type RoomApiObjectId = {
 
 export interface RoomApiNamespace<TStub> {
 	idFromString(id: string): RoomApiObjectId;
+	idFromName(name: string): RoomApiObjectId;
 	get(id: RoomApiObjectId): TStub;
 }
 
@@ -75,4 +77,40 @@ export async function handleRoomApiRequest<TStub>(
 
 	const response = await invoke(namespace.get(objectId), decoded.keyIdHex);
 	return withApiCors(request, response, corsMethods);
+}
+
+export const ISSUE_API_KEY_CORS_METHODS = 'POST, OPTIONS';
+
+function issueApiKeyInvalid(request: Request): Response {
+	return withApiCors(request, Response.json({ error: 'invalid_request' }, { status: 400 }), ISSUE_API_KEY_CORS_METHODS);
+}
+
+/**
+ * POST /api/v1/rooms/{roomId}/api-keys. The room id comes from the path.
+ * The body is the value Hono already accepted. A room id that fails the schema does not open a Durable Object.
+ */
+export async function handleIssueApiKeyRequest<
+	TStub extends { handleApiRequest(call: { operation: 'createApiKeyFromJoin'; body: unknown }): Promise<Response> }
+>(request: Request, namespace: RoomApiNamespace<TStub>, roomIdParam: string, body: unknown): Promise<Response> {
+	if (request.method === 'OPTIONS') {
+		return withApiCors(request, new Response(null, { status: 204 }), ISSUE_API_KEY_CORS_METHODS);
+	}
+	if (request.method !== 'POST') {
+		return withApiCors(request, new Response('Method not allowed', { status: 405 }), ISSUE_API_KEY_CORS_METHODS);
+	}
+
+	const roomId = parseRoomId(roomIdParam);
+	if (!roomId) {
+		return issueApiKeyInvalid(request);
+	}
+
+	let objectId: RoomApiObjectId;
+	try {
+		objectId = namespace.idFromName(roomId);
+	} catch {
+		return withApiCors(request, new Response('Unauthorized', { status: 401 }), ISSUE_API_KEY_CORS_METHODS);
+	}
+
+	const response = await namespace.get(objectId).handleApiRequest({ operation: 'createApiKeyFromJoin', body });
+	return withApiCors(request, response, ISSUE_API_KEY_CORS_METHODS);
 }

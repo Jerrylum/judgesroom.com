@@ -43,6 +43,34 @@ function toSummary(row: { id: string; name: string; scopes: string[]; createdAt:
 	};
 }
 
+/** Insert one key. Throws TOO_MANY_API_KEYS when the room already has MAX_API_KEYS_PER_ROOM keys. */
+export async function insertApiKey(
+	ctx: ServerContext,
+	input: { name: string; scopes: ApiScope[] }
+): Promise<{ token: string; key: z.infer<typeof ApiKeySummarySchema> }> {
+	const [existing] = await ctx.db.select({ value: count() }).from(apiKeys);
+	if ((existing?.value ?? 0) >= MAX_API_KEYS_PER_ROOM) {
+		throw new WRPCError(`A Judges' Room can have at most ${MAX_API_KEYS_PER_ROOM} API keys`, TOO_MANY_API_KEYS);
+	}
+
+	const scopes = API_SCOPES.filter((scope) => input.scopes.includes(scope));
+	const keyId = generateApiKeyId();
+	const keyIdHex = bytesToHex(keyId);
+	const id = await hashApiKeyIdHex(keyIdHex);
+	if (!id) {
+		throw new WRPCError('Failed to create API key');
+	}
+	const [row] = await ctx.db.insert(apiKeys).values({ id, name: input.name, scopes, createdAt: new Date() }).returning();
+	if (!row) {
+		throw new WRPCError('Failed to create API key');
+	}
+
+	return {
+		token: encodeApiToken(keyId, ctx.network.durableObjectIdHex),
+		key: toSummary(row)
+	};
+}
+
 export function buildApiKeysRoute(w: WRPCRootObject<object, ServerContext, Record<string, never>>) {
 	return {
 		listApiKeys: w.procedure.output(z.array(ApiKeySummarySchema)).query(async ({ ctx }) => {
@@ -59,25 +87,7 @@ export function buildApiKeysRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.mutation(async ({ ctx, input }) => {
 				await assertCanManageApiKeys(ctx);
 				await ctx.limits.consumeWriteBudget(1);
-
-				const [existing] = await ctx.db.select({ value: count() }).from(apiKeys);
-				if ((existing?.value ?? 0) >= MAX_API_KEYS_PER_ROOM) {
-					throw new WRPCError(`A Judges' Room can have at most ${MAX_API_KEYS_PER_ROOM} API keys`, TOO_MANY_API_KEYS);
-				}
-
-				const scopes = API_SCOPES.filter((scope) => input.scopes.includes(scope));
-				const keyId = generateApiKeyId();
-				const keyIdHex = bytesToHex(keyId);
-				const id = await hashApiKeyIdHex(keyIdHex);
-				if (!id) {
-					throw new WRPCError('Failed to create API key');
-				}
-				const [row] = await ctx.db.insert(apiKeys).values({ id, name: input.name, scopes, createdAt: new Date() }).returning();
-
-				return {
-					token: encodeApiToken(keyId, ctx.network.durableObjectIdHex),
-					key: toSummary(row)
-				};
+				return insertApiKey(ctx, input);
 			}),
 
 		revokeApiKey: w.procedure

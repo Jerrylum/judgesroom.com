@@ -18,6 +18,31 @@ Both documentation endpoints are public. Room data requires a room API key.
 
 The key is not a room join link and does not contain the room id. Treat it like a password: do not place it in a URL, source control, screenshots, or browser-side code available to untrusted users. Revoke it from the room when the integration is no longer needed. A room holds at most 10 API keys. Revoking a key frees a slot.
 
+## Create a key from a join link
+
+`POST /api/v1/rooms/{roomId}/api-keys` creates a key without opening the room. `{roomId}` is the `roomId` query on the join link (`/join?roomId=...`). The body is JSON:
+
+```json
+{
+  "name": "Roster setup",
+  "scopes": [
+    "event:read",
+    "teams:read",
+    "judges:read",
+    "judges:write",
+    "judge_groups:read",
+    "judge_groups:write"
+  ],
+  "auth": "paste-the-auth-query-here"
+}
+```
+
+`name` is 1–40 characters. `scopes` lists at least one scope. A write scope does not include its read scope.
+
+When access control is off, omit `auth`. The room id is enough. When access control is on, `auth` must be the Judge Advisor token from that same link. A judge's link is rejected with `401`. An unknown room is also `401`. The 11th key returns `400` with `too_many_api_keys`.
+
+The response contains `token`, shown only this once. Send it as `Authorization: Bearer` on later calls. A body that fails validation is not charged. An accepted body uses 2 writes before auth and the key limit are checked. This endpoint does not itself accept a room API key.
+
 ## Make a request
 
 Send the key as a bearer token:

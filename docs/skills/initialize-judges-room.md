@@ -21,7 +21,7 @@ The room and its teams already exist. This API does not create a room and does n
 Ask before the first write. Leave a blank rather than guessing.
 
 1. The API base URL. Use `{base}` when the user does not say otherwise. If that value is still a placeholder, ask which host the room is on.
-2. A room API key. If they do not have one, follow [Create an API key](#create-an-api-key) and wait for the key.
+2. A room API key, or the join link for the room. A join link looks like `{base}/join?roomId=...`. When access control is on it also has `&auth=...`. If they have neither, follow [Create an API key](#create-an-api-key).
 3. The roster, pasted as text or attached as a spreadsheet.
 4. Which rows are judges, and which column is the name to store. When the sheet has a nickname column, ask whether that is the name judges should see.
 5. How those judges are grouped, when the user has not already said.
@@ -40,7 +40,28 @@ The key identifies the room. There is no room id to add. Do not put the key in a
 
 ## Create an API key
 
-When the user has no key, give them these steps and stop until they paste one.
+When the user pastes a join link, create the key yourself. Read `roomId` from the query. Read `auth` only when that query is present.
+
+```http
+POST {base}/api/v1/rooms/{roomId}/api-keys
+Content-Type: application/json
+
+{
+  "name": "Roster setup",
+  "scopes": ["event:read", "teams:read", "judges:read", "judges:write", "judge_groups:read", "judge_groups:write"],
+  "auth": "<the auth query, omit this field when the link has none>"
+}
+```
+
+Leave award winners out of `scopes` unless they also asked for winners. A write scope does not include the matching read scope.
+
+The response `token` is the bearer key for the rest of this task. It starts with `jr_`. Do not repeat it. Tell the user a key named `Roster setup` was created and that they can revoke it from API Keys.
+
+- `401`: the room is unknown, or access control is on and this link is not the Judge Advisor link. Ask for the Judge Advisor join link, the one that includes `auth`. Do not retry the same link.
+- `400` with `too_many_api_keys`: the room already has 10 keys. Ask the user to revoke one, then try once more.
+- `400` with `invalid_request`: fix the body. That rejection is not charged. An accepted body uses 2 writes before auth and the 10-key check, so `401` and `too_many_api_keys` still spend those 2 writes.
+
+When the user has no join link and no key, give them these steps and stop until they paste one.
 
 1. Open the Judges' Room in a browser and join as the Judge Advisor. API Keys is available to the Judge Advisor.
 2. Open the user menu in the room header and choose **API Keys**.
@@ -162,6 +183,7 @@ Each room allows 500 reads and 500 writes per 60 seconds. A fixed charge is take
 | `POST /api/v1/judge-groups`             | 2 writes                                  |
 | `DELETE /api/v1/judge-groups`           | 4 writes                                  |
 | `POST /api/v1/judge-groups/assignments` | 1 write, then 4 writes per accepted team  |
+| `POST /api/v1/rooms/{roomId}/api-keys`  | 2 writes after the body is accepted       |
 
 On `429`, wait and retry the unfinished write. On `400`, fix the body or the plan. Do not delete groups or judges to make a retry succeed unless the user asked for that.
 

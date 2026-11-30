@@ -15,12 +15,17 @@ import {
 	ReassignJudgeGroupTeamsRequestSchema,
 	RemoveJudgeGroupRequestSchema,
 	RemoveJudgeRequestSchema,
+	IssueApiKeyErrorSchema,
+	IssueApiKeyRequestSchema,
+	IssuedApiKeySchema,
 	TeamsResponseSchema
 } from '@judgesroom.com/protocol/src/room-api';
 import {
 	handleRoomApiRequest,
 	JUDGE_CORS_METHODS,
 	JUDGE_GROUP_ASSIGNMENT_CORS_METHODS,
+	handleIssueApiKeyRequest,
+	ISSUE_API_KEY_CORS_METHODS,
 	JUDGE_GROUP_CORS_METHODS,
 	READ_CORS_METHODS,
 	rejectRoomApiMethod,
@@ -506,6 +511,72 @@ roomApi.all('/api/v1/judge-groups/assignments', (c) => rejectRoomApiMethod(c.req
 mount(awardWinnersRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getAwardWinners', keyIdHex }));
 roomApi.all(awardWinnersRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
 
+const issueApiKeyRoute = createRoute({
+	method: 'post',
+	path: '/api/v1/rooms/{roomId}/api-keys',
+	operationId: 'createApiKeyFromJoin',
+	tags: ['API keys'],
+	summary: 'Create an API key from a join link',
+	description:
+		'Creates one API key for the room in the path. Include `auth` from the join link when access control is on. A judge token is rejected. When access control is off, `auth` is ignored. The response token is shown once. A room holds at most 10 keys. A body that fails validation is not charged. An accepted body uses 2 writes before auth and the key limit are checked. This call does not use a room API key.',
+	request: {
+		params: z.object({
+			roomId: z.string().meta({ description: 'Room id from the join link query, `roomId`.' })
+		}),
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: IssueApiKeyRequestSchema,
+					example: {
+						name: 'Roster setup',
+						scopes: ['event:read', 'teams:read', 'judges:read', 'judges:write', 'judge_groups:read', 'judge_groups:write']
+					}
+				}
+			}
+		}
+	},
+	responses: {
+		200: {
+			description: 'The new key. Copy `token` now. It is not shown again.',
+			content: {
+				'application/json': {
+					schema: IssuedApiKeySchema
+				}
+			}
+		},
+		400: {
+			description: 'The room id or body is invalid, or the room already has 10 API keys.',
+			content: {
+				'application/json': {
+					schema: IssueApiKeyErrorSchema,
+					example: { error: 'too_many_api_keys' }
+				}
+			}
+		},
+		401: text('The room does not exist, or access control is on and auth is not the Judge Advisor token.', 'Unauthorized'),
+		405: text('This endpoint only accepts POST.', 'Method not allowed'),
+		429: text(writeLimit, 'Too Many Requests')
+	}
+});
+
+roomApi.openapi(
+	issueApiKeyRoute,
+	((c: Context<RoomApiEnv>) =>
+		handleIssueApiKeyRequest(
+			c.req.raw,
+			c.env.WEBSOCKET_HIBERNATION_SERVER,
+			c.req.param('roomId') ?? '',
+			(c.req as { valid: (target: 'json') => unknown }).valid('json')
+		)) as never,
+	((_result: { success: boolean }, c: Context<RoomApiEnv>) => {
+		if (!_result.success) {
+			return withApiCors(c.req.raw, Response.json({ error: 'invalid_request' }, { status: 400 }), ISSUE_API_KEY_CORS_METHODS);
+		}
+	}) as never
+);
+roomApi.all(issueApiKeyRoute.path, (c) => rejectRoomApiMethod(c.req.raw, ISSUE_API_KEY_CORS_METHODS));
+
 roomApi.doc('/api/v1/openapi.json', (c) => ({
 	openapi: '3.0.0',
 	info: {
@@ -523,7 +594,11 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 		{ name: 'Teams', description: 'Public team directory.' },
 		{ name: 'Judges', description: 'Judge roster. Reading and managing judges are separate scopes.' },
 		{ name: 'Judge groups', description: 'Judge groups, the judges in each group, and the teams assigned to them.' },
-		{ name: 'Award winners', description: 'Award results controlled by the Judge Advisor publication state.' }
+		{ name: 'Award winners', description: 'Award results controlled by the Judge Advisor publication state.' },
+		{
+			name: 'API keys',
+			description: 'Create a room API key from a join link. Later calls use the key this returns.'
+		}
 	]
 }));
 

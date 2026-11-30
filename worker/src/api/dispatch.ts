@@ -3,6 +3,7 @@ import { readTeams } from './teams';
 import { readAwardWinners } from './award-winners';
 import { readJudges, removeJudgeForApi, replaceJudgesForApi, updateJudgeForApi } from './judges';
 import { addJudgeGroupForApi, readJudgeGroups, reassignJudgeGroupTeamsForApi, removeJudgeGroupForApi } from './judge-groups';
+import { createApiKeyFromJoin } from './issue-api-key';
 import type { ServerContext } from '../server-router';
 
 /** One Durable Object call for every `/api/v1` route. Add an operation here when a route is added. */
@@ -17,7 +18,8 @@ export type RoomApiCall =
 	| { operation: 'getJudgeGroups'; keyIdHex: string }
 	| { operation: 'addJudgeGroup'; keyIdHex: string; body: unknown }
 	| { operation: 'removeJudgeGroup'; keyIdHex: string; body: unknown }
-	| { operation: 'reassignJudgeGroupTeams'; keyIdHex: string; body: unknown };
+	| { operation: 'reassignJudgeGroupTeams'; keyIdHex: string; body: unknown }
+	| { operation: 'createApiKeyFromJoin'; body: unknown };
 
 export type RoomApiStub = {
 	handleApiRequest(call: RoomApiCall): Promise<Response>;
@@ -67,6 +69,8 @@ export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall): Pr
 			return removeJudgeGroupForApi(ctx, call.keyIdHex, call.body);
 		case 'reassignJudgeGroupTeams':
 			return reassignJudgeGroupTeamsForApi(ctx, call.keyIdHex, call.body);
+		case 'createApiKeyFromJoin':
+			return createApiKeyFromJoin(ctx, call.body);
 		default: {
 			const unexpected: never = call;
 			void unexpected;
