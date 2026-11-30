@@ -255,7 +255,7 @@ const replaceJudgesRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Replace the judge roster',
 	description:
-		'Replaces the whole roster. Requires the `judges:write` scope. Judges omitted from the list are removed and disconnected. The list cannot contain more than 100 judges.',
+		'Replaces the whole roster. Requires the `judges:write` scope. Judges omitted from the list are removed and disconnected. Rubrics scored by the judge are deleted with the judge. The list cannot contain more than 100 judges.',
 	request: {
 		body: {
 			required: true,
