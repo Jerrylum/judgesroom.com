@@ -46,6 +46,7 @@
 				<select id="language-select" onchange={handleLanguageChange} value={getLocale()} class="classic w-full">
 					<option value="en">English</option>
 					<option value="zh-hk">繁體中文 (香港)</option>
+					<option value="zh-cn">简体中文 (中国大陆)</option>
 				</select>
 			</div>
 
