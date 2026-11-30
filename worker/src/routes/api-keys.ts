@@ -1,6 +1,7 @@
 import { WRPCError, type WRPCRootObject } from '@jerrylum/wrpc/server';
 import { API_SCOPES, ApiScopeSchema, type ApiScope } from '@judgesroom.com/protocol/src/api-scope';
-import { asc, eq } from 'drizzle-orm';
+import { MAX_API_KEYS_PER_ROOM, TOO_MANY_API_KEYS } from '@judgesroom.com/protocol/src/api-key';
+import { asc, count, eq } from 'drizzle-orm';
 import z from 'zod';
 import { assertAuthenticatedJudgeAdvisor } from '../access/tokens';
 import { bytesToHex, encodeApiToken, generateApiKeyId, hashApiKeyIdHex } from '../api-token';
@@ -59,6 +60,11 @@ export function buildApiKeysRoute(w: WRPCRootObject<object, ServerContext, Recor
 				await assertCanManageApiKeys(ctx);
 				await ctx.limits.consumeWriteBudget(1);
 
+				const [existing] = await ctx.db.select({ value: count() }).from(apiKeys);
+				if ((existing?.value ?? 0) >= MAX_API_KEYS_PER_ROOM) {
+					throw new WRPCError(`A Judges' Room can have at most ${MAX_API_KEYS_PER_ROOM} API keys`, TOO_MANY_API_KEYS);
+				}
+
 				const scopes = API_SCOPES.filter((scope) => input.scopes.includes(scope));
 				const keyId = generateApiKeyId();
 				const keyIdHex = bytesToHex(keyId);
@@ -80,7 +86,7 @@ export function buildApiKeysRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.mutation(async ({ ctx, input }) => {
 				await assertCanManageApiKeys(ctx);
 				await ctx.limits.consumeWriteBudget(1);
-				
+
 				const deleted = await ctx.db.delete(apiKeys).where(eq(apiKeys.id, input.id)).returning({ id: apiKeys.id });
 				if (deleted.length === 0) {
 					throw new WRPCError('API key not found');

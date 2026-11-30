@@ -16,7 +16,7 @@ Both documentation endpoints are public. Room data requires a room API key.
 3. Create a key, give it a descriptive name, and select only the scopes the tool needs.
 4. Copy the key immediately. It is shown only once.
 
-The key is not a room join link and does not contain the room id. Treat it like a password: do not place it in a URL, source control, screenshots, or browser-side code available to untrusted users. Revoke it from the room when the integration is no longer needed.
+The key is not a room join link and does not contain the room id. Treat it like a password: do not place it in a URL, source control, screenshots, or browser-side code available to untrusted users. Revoke it from the room when the integration is no longer needed. A room holds at most 10 API keys. Revoking a key frees a slot.
 
 ## Make a request
 

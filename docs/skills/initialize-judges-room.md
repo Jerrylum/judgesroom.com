@@ -55,6 +55,8 @@ When the user has no key, give them these steps and stop until they paste one.
 5. Leave **Read award winners** off unless they also asked for winners.
 6. Copy the key when it is shown. It is shown once. It starts with `jr_`. It is not a room join link.
 
+A room holds at most 10 API keys. When it already has 10, ask the user to revoke one before creating another.
+
 If a later call returns `401`, the key is missing, invalid, revoked, or missing one of those scopes. Say so, and point them back to API Keys. Do not keep retrying.
 
 ## Read the room

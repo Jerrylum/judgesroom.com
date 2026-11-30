@@ -11,6 +11,7 @@ Operational caps for Judge Advisors and Event Partners. They apply to the hosted
 | Live connections when access control is **off**                    | No per-person cap | Anyone with the room link can join.                                                         |
 | Judges per Judges' Room                                            | **100**           | Adding another judge is refused. Renaming or moving an existing judge is still allowed.     |
 | Judge groups per Judges' Room                                      | **20**            | Adding another group is refused. Renaming a group or reassigning teams is still allowed.    |
+| API keys per Judges' Room                                          | **10**            | Creating another key is refused. Revoking a key frees a slot.                               |
 | Device name on the connection                                      | **20** characters | Longer names are rejected when the device connects.                                         |
 
 Rotating a judge’s access link does not raise the cap. It invalidates the old link; new connections use the new link and start a new count.

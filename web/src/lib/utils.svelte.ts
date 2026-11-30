@@ -1,4 +1,10 @@
-import { MAX_JUDGE_GROUPS_PER_ROOM, MAX_JUDGES_PER_ROOM, TOO_MANY_JUDGE_GROUPS, TOO_MANY_JUDGES } from '@judgesroom.com/protocol/src/judging';
+import { MAX_API_KEYS_PER_ROOM, TOO_MANY_API_KEYS } from '@judgesroom.com/protocol/src/api-key';
+import {
+	MAX_JUDGE_GROUPS_PER_ROOM,
+	MAX_JUDGES_PER_ROOM,
+	TOO_MANY_JUDGE_GROUPS,
+	TOO_MANY_JUDGES
+} from '@judgesroom.com/protocol/src/judging';
 import type { TeamData } from '@judgesroom.com/protocol/src/team';
 import { AuthTokenSchema } from '@judgesroom.com/protocol/src/access';
 import { RoomIdSchema } from '@judgesroom.com/protocol/src/room-id';
@@ -21,6 +27,10 @@ export function isTooManyJudges(error: unknown): boolean {
 
 export function isTooManyJudgeGroups(error: unknown): boolean {
 	return isWRPCError(error) && error.code === TOO_MANY_JUDGE_GROUPS;
+}
+
+export function isTooManyApiKeys(error: unknown): boolean {
+	return isWRPCError(error) && error.code === TOO_MANY_API_KEYS;
 }
 
 export function isTooManyRequests(error: unknown): boolean {
@@ -144,6 +154,9 @@ export function errorToString(error: unknown): string {
 	}
 	if (isTooManyJudgeGroups(error)) {
 		return m.too_many_judge_groups({ count: MAX_JUDGE_GROUPS_PER_ROOM });
+	}
+	if (isTooManyApiKeys(error)) {
+		return m.too_many_api_keys({ count: MAX_API_KEYS_PER_ROOM });
 	}
 	if (isTooManyReads(error)) {
 		return m.too_many_reads();

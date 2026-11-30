@@ -588,6 +588,7 @@
 	"too_many_reads": "Too many updates were loaded just now. Wait a moment and try again.",
 	"too_many_judges": "A Judges' Room can have at most {count} judges.",
 	"too_many_judge_groups": "A Judges' Room can have at most {count} judge groups.",
+	"too_many_api_keys": "A Judges' Room can have at most {count} API keys.",
 	"websocket_connection_failed": "Connection failed.",
 	"step_of": "Step {current} of {total}",
 	"back_to_judges_room": "Back to Judges' Room",

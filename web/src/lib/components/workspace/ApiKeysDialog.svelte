@@ -21,7 +21,7 @@
 	import Dialog from '#lib/components/dialog/Dialog.svelte';
 	import { errorToString } from '#lib/utils.svelte.ts';
 	import { API_SCOPES, type ApiScope } from '@judgesroom.com/protocol/src/api-scope';
-	import { apiKeyLabel } from '@judgesroom.com/protocol/src/api-key';
+	import { apiKeyLabel, MAX_API_KEYS_PER_ROOM } from '@judgesroom.com/protocol/src/api-key';
 	import { onMount } from 'svelte';
 	import CreateApiKeyDialog from './CreateApiKeyDialog.svelte';
 
@@ -79,10 +79,15 @@
 	}
 
 	async function handleOpenCreate() {
+		if (keys.length >= MAX_API_KEYS_PER_ROOM) {
+			app.addErrorNotice(m.too_many_api_keys({ count: MAX_API_KEYS_PER_ROOM }));
+			return;
+		}
 		await dialogs.showCustom(CreateApiKeyDialog, {
 			props: {},
 			maxWidth: 'max-w-xl'
 		});
+		await loadKeys();
 	}
 
 	async function handleRevoke(key: ApiKeySummary) {
