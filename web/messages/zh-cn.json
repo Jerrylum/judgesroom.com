@@ -1,6 +1,6 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"hello_world": "Hello, {name} from zh-hk!",
+	"hello_world": "Hello, {name} from zh-cn!",
 	"site_description": "一个开源、专为 VEX 机器人竞赛而设计的评审系统，让评审和评审长更高效地评估队伍并进行奖项决议。",
 	"begin": "开始",
 	"join_by_invite_description": "你可以通过直接点击邀请链接或粘贴链接并点击“加入”来加入评审室。",
