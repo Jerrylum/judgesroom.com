@@ -41,6 +41,7 @@
 				>
 					<option value="en">English</option>
 					<option value="zh-hk">繁體中文</option>
+					<option value="zh-cn">简体中文</option>
 				</select>
 
 				<!-- Print Button -->
