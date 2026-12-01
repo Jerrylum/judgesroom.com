@@ -565,7 +565,7 @@
 	"continue_btn": "继续",
 	"menu": "菜单",
 	"unsaved_changes": "未保存的更改",
-	"you_have_unsaved_changes": "您有未保存的更改。确定要关闭这个标签页吗？",
+	"you_have_unsaved_changes": "您有未保存的更改，确定要关闭这个标签页吗？",
 	"close_anyway": "仍然关闭",
 	"keep_editing": "继续编辑",
 	"workspace": "工作区",
