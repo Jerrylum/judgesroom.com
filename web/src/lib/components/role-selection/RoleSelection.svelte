@@ -109,6 +109,7 @@
 		<select onchange={handleLanguageChange} value={getLocale()}>
 			<option value="en">English</option>
 			<option value="zh-hk">繁體中文 (香港)</option>
+			<option value="zh-cn">简体中文 (中国大陆)</option>
 		</select>
 	</div>
 	<div class="flex flex-1 flex-col items-center justify-center p-2">
