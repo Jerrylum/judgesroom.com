@@ -268,8 +268,8 @@
 	"edit_team_data": "編輯隊伍數據：{teamNumber}",
 	"notebook_link": "工程筆記連結",
 	"enter_the_url_to_the_team_s_engineering_notebook": "輸入隊伍的工程筆記連結",
-	"saving": "成功中...",
-	"save_changes": "成功更改",
+	"saving": "保存中...",
+	"save_changes": "保存更改",
 	"failed_to_get_event_from_robotevents": "獲取賽事數據失敗",
 	"excellence_award_candidates": "卓越獎資格名單",
 	"fetching": "獲取中...",
@@ -334,8 +334,8 @@
 	"notebook_links_import_success": [
 		{
 			"match": {
-				"notFoundCount=0": "成功更新工程筆記連結 for {count} 隊伍",
-				"notFoundCount=*": "成功更新工程筆記連結 for {count} 隊伍。{notFoundCount} 隊伍未找到。"
+				"notFoundCount=0": "已成功更新 {count} 支隊伍的工程筆記連結",
+				"notFoundCount=*": "已成功更新 {count} 支隊伍的工程筆記連結。{notFoundCount} 支隊伍不在當前賽事中。"
 			}
 		}
 	],
@@ -564,8 +564,8 @@
 	"are_you_sure_you_want_to_modify_the_event_setup_this_could_disrupt_ongoing_judging_activities": "你確定要修改賽事設置嗎？這可能會打斷正在進行的評審活動。",
 	"continue_btn": "繼續",
 	"menu": "選單",
-	"unsaved_changes": "未成功的更改",
-	"you_have_unsaved_changes": "你有未成功的更改。你確定要關閉這個標籤嗎？",
+	"unsaved_changes": "未保存的更改",
+	"you_have_unsaved_changes": "你有未保存的更改。你確定要關閉這個標籤嗎？",
 	"close_anyway": "關閉",
 	"keep_editing": "繼續編輯",
 	"workspace": "工作區",
