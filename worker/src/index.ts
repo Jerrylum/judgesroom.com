@@ -1,5 +1,4 @@
 import { DurableObject } from 'cloudflare:workers';
-import { z } from 'zod';
 import { createWebSocketHandler } from '@jerrylum/wrpc/server';
 import { ConnectionCloseCode } from '@jerrylum/wrpc/client';
 import { ServerRouter, serverRouter, type ServerContext, type ServerLimits } from './server-router';
@@ -15,11 +14,17 @@ import type { PhotosBucket } from './media/types';
 import { photoCacheTag, photoContentHeaders, roomPhotoCacheTag } from './media/constants';
 import type { ClientRouter } from './client-router';
 import { MAX_PHOTO_BYTES } from '@judgesroom.com/protocol/src/media';
-import { AuthTokenSchema, type ClientAuthentication } from '@judgesroom.com/protocol/src/access';
+import type { ClientAuthentication } from '@judgesroom.com/protocol/src/access';
 import type { StarterKit } from '@judgesroom.com/protocol/src/room';
-import { RoomIdSchema, RoomNotFoundCloseReason } from '@judgesroom.com/protocol/src/room-id';
+import { RoomNotFoundCloseReason } from '@judgesroom.com/protocol/src/room-id';
 import { Authentication } from './access/authentication';
-import { JudgesRoomNetwork, type WsAttachment } from './network/judges-room-network';
+import {
+	ConnectIntentionSchema,
+	JudgesRoomNetwork,
+	WsAttachmentSchema,
+	type ConnectIntention,
+	type WsAttachment
+} from './network/judges-room-network';
 import { parseRoomId } from './room-id';
 import { incomingMessageTooLargeResponse, isIncomingWebSocketMessageTooLarge } from './ws-message-size';
 import { sqliteRoomWasInitialized } from './durable-room-state';
@@ -32,20 +37,9 @@ import { dispatchRoomApi, type RoomApiCall } from './api/dispatch';
 
 export { CachedMedia } from './media/cached-media';
 
-const IntentionSchema = z.object({
-	roomId: RoomIdSchema,
-	clientId: z.uuidv4(),
-	deviceId: z.uuidv4(),
-	deviceName: z.string().min(1).max(20),
-	action: z.enum(['create', 'join', 'rejoin']),
-	auth: AuthTokenSchema.nullable()
-});
-
-type Intention = z.infer<typeof IntentionSchema>;
-
-function parseIntention(request: Request): Intention | null {
+function parseIntention(request: Request): ConnectIntention | null {
 	const url = new URL(request.url);
-	const result = IntentionSchema.safeParse({
+	const result = ConnectIntentionSchema.safeParse({
 		roomId: url.searchParams.get('roomId'),
 		clientId: url.searchParams.get('clientId'),
 		deviceId: url.searchParams.get('deviceId'),
@@ -93,7 +87,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				})
 			);
 		},
-		getWebSocket: (clientId) => this.ctx.getWebSockets(clientId)[0] || null,
+		getWebSockets: (clientId) => this.ctx.getWebSockets(clientId),
 		getClientIdByWebSocket: (ws) => this.ctx.getTags(ws)[0] || null,
 		onError: (opts) => {
 			console.error('WRPC Error:', opts.error.message, opts.error);
@@ -188,10 +182,11 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	}
 
 	private async serverContextForWebSocket(ws: WebSocket): Promise<ServerContext> {
-		const attachment = ws.deserializeAttachment() as WsAttachment | null;
-		if (!attachment) {
+		const parsed = WsAttachmentSchema.safeParse(ws.deserializeAttachment());
+		if (!parsed.success) {
 			throw new Error('CRITICAL: Missing WebSocket attachment');
 		}
+		const attachment = parsed.data;
 
 		return {
 			db: this.db,
@@ -200,11 +195,11 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			auth: new Authentication({
 				authentication: attachment.authentication,
 				persist: (nextAuthentication) => {
-					const current = ws.deserializeAttachment() as WsAttachment | null;
-					if (!current) {
+					const current = WsAttachmentSchema.safeParse(ws.deserializeAttachment());
+					if (!current.success) {
 						throw new Error('CRITICAL: Missing WebSocket attachment');
 					}
-					ws.serializeAttachment({ ...current, authentication: nextAuthentication } satisfies WsAttachment);
+					ws.serializeAttachment({ ...current.data, authentication: nextAuthentication } satisfies WsAttachment);
 				}
 			}),
 			limits: {

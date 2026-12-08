@@ -1,7 +1,4 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { z } from 'zod';
-import { AuthTokenSchema } from '@judgesroom.com/protocol/src/access';
-import { RoomIdSchema } from '@judgesroom.com/protocol/src/room-id';
 import { serverRouter } from './server-router';
 import { createTestServerContext, seedTestDatabase, sampleTeamInfoAndData } from './test-utils';
 import { Authentication } from './access/authentication';
@@ -12,15 +9,7 @@ import type { ServerContext } from './server-router';
 import type { AnyRouter, Session } from '@jerrylum/wrpc/server';
 
 import { parseRoomId } from './room-id';
-
-const ConnectIntentionSchema = z.object({
-	roomId: RoomIdSchema,
-	clientId: z.uuidv4(),
-	deviceId: z.uuidv4(),
-	deviceName: z.string().min(1).max(20),
-	action: z.enum(['create', 'join', 'rejoin']),
-	auth: AuthTokenSchema.nullable()
-});
+import { ConnectIntentionSchema } from './network/judges-room-network';
 
 function makeSession(deviceId: string): Session<AnyRouter> {
 	return {

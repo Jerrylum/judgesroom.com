@@ -1,13 +1,17 @@
 import {
 	type ClientAuthentication,
+	AuthTokenSchema,
+	ClientAuthenticationSchema,
 	uncontrolledAuthentication,
 	clientAuthenticationsEqual,
 	ConnectAuthCloseReason,
 	MAX_CONNECTIONS_PER_ACCESS_LINK,
 	type ConnectAuthCloseReason as ConnectAuthCloseReasonValue
 } from '@judgesroom.com/protocol/src/access';
+import { RoomIdSchema } from '@judgesroom.com/protocol/src/room-id';
 import type { Network } from '@jerrylum/wrpc/server';
 import type { DrizzleSqliteDODatabase } from 'drizzle-orm/durable-sqlite';
+import { z } from 'zod';
 import { metadata, offlineDevices } from '../db/schema';
 import { resolveClientAuthentication } from '../access/tokens';
 import { eq, inArray, ne } from 'drizzle-orm';
@@ -17,13 +21,28 @@ export type ConnectAuthDenial = {
 	reason: ConnectAuthCloseReasonValue;
 };
 
-export type WsAttachment = {
-	roomId: string;
-	clientId: string;
-	deviceId: string;
-	deviceName: string;
-	authentication: ClientAuthentication;
-};
+/** Identity carried on the connect URL and copied onto the socket attachment. */
+export const SocketIdentitySchema = z.object({
+	roomId: RoomIdSchema,
+	clientId: z.uuidv4(),
+	deviceId: z.uuidv4(),
+	deviceName: z.string().min(1).max(20)
+});
+
+export type SocketIdentity = z.infer<typeof SocketIdentitySchema>;
+
+export const WsAttachmentSchema = SocketIdentitySchema.extend({
+	authentication: ClientAuthenticationSchema
+});
+
+export type WsAttachment = z.infer<typeof WsAttachmentSchema>;
+
+export const ConnectIntentionSchema = SocketIdentitySchema.extend({
+	action: z.enum(['create', 'join', 'rejoin']),
+	auth: AuthTokenSchema.nullable()
+});
+
+export type ConnectIntention = z.infer<typeof ConnectIntentionSchema>;
 
 export type ClientAuthenticationEntry = {
 	clientId: string;
@@ -224,12 +243,12 @@ export class JudgesRoomNetwork implements Network {
 	getAllClientAuthentications(): readonly ClientAuthenticationEntry[] {
 		const entries: ClientAuthenticationEntry[] = [];
 		for (const ws of this.opts.getWebSockets()) {
-			const attachment = ws.deserializeAttachment() as WsAttachment | null;
-			if (!attachment) continue;
+			const attachment = WsAttachmentSchema.safeParse(ws.deserializeAttachment());
+			if (!attachment.success) continue;
 			entries.push({
-				clientId: attachment.clientId,
-				deviceId: attachment.deviceId,
-				authentication: attachment.authentication ?? uncontrolledAuthentication
+				clientId: attachment.data.clientId,
+				deviceId: attachment.data.deviceId,
+				authentication: attachment.data.authentication
 			});
 		}
 		return entries;
