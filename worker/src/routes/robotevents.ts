@@ -1,5 +1,5 @@
 import type { WRPCRootObject } from '@jerrylum/wrpc/server';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
 	ROBOT_EVENTS_CACHE_FETCH_MS,
 	ROBOT_EVENTS_CACHE_FRESH_MS,
@@ -117,16 +117,19 @@ export async function provideRobotEventsCache(
 		if (input.matches) entries.push(['matches', input.matches]);
 
 		for (const [resource, payload] of entries) {
-			const row = await readResource(tx, resource);
-			const stored = storedResource(row, resource);
-			if (stored && input.fetchedAt < stored.fetchedAt) continue;
-
 			const values = { payload, fetchedAt: input.fetchedAt, fetchingStarted: 0 };
-			if (row) {
-				await tx.update(robotEventsCache).set(values).where(eq(robotEventsCache.resource, resource));
-			} else {
-				await tx.insert(robotEventsCache).values({ resource, ...values });
-			}
+			const written = await tx
+				.insert(robotEventsCache)
+				.values({ resource, ...values })
+				.onConflictDoUpdate({
+					target: [robotEventsCache.resource],
+					set: values,
+					setWhere: sql`${robotEventsCache.fetchedAt} is null or ${input.fetchedAt} >= ${robotEventsCache.fetchedAt}`
+				})
+				.returning({ resource: robotEventsCache.resource });
+
+			if (written.length === 0) continue;
+
 			updates.push({ state: 'RESULT', resource, payload, fetchedAt: input.fetchedAt });
 		}
 

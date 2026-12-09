@@ -176,6 +176,36 @@ describe('VEX Events cache', () => {
 		expect(row[0].fetchedAt).toBe(5_000);
 	});
 
+	it('stores a rankings result when no row exists yet', async () => {
+		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: lists.rankings });
+
+		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
+		expect(row[0]).toMatchObject({ fetchedAt: 5_000, fetchingStarted: 0, payload: lists.rankings });
+	});
+
+	it('fills a rankings lease that has no list yet', async () => {
+		await context.db.insert(robotEventsCache).values({
+			resource: 'rankings',
+			payload: null,
+			fetchedAt: null,
+			fetchingStarted: 1_000
+		});
+
+		await provide('judge-a', { state: 'RESULT', fetchedAt: 2_000, rankings: lists.rankings });
+
+		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
+		expect(row[0]).toMatchObject({ fetchedAt: 2_000, fetchingStarted: 0, payload: lists.rankings });
+	});
+
+	it('replaces a rankings list fetched at the same time', async () => {
+		const replacement = [{ teamNumber: '999A', divisionId: 1, rank: 1 }];
+		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: lists.rankings });
+		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: replacement });
+
+		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
+		expect(row[0].payload).toEqual(replacement);
+	});
+
 	it('clears only the failed resource lease', async () => {
 		await subscribe('judge-a', ['rankings', 'skills'], false);
 		updates = [];
