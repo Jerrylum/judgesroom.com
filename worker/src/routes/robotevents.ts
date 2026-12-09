@@ -67,16 +67,13 @@ export async function subscribeRobotEventsCache(
 
 			if (requireRefetch) {
 				fetchingStarted = now;
-				if (row) {
-					await tx.update(robotEventsCache).set({ fetchingStarted: now }).where(eq(robotEventsCache.resource, resource));
-				} else {
-					await tx.insert(robotEventsCache).values({
-						resource,
-						payload: null,
-						fetchedAt: null,
-						fetchingStarted: now
+				await tx
+					.insert(robotEventsCache)
+					.values({ resource, payload: null, fetchedAt: null, fetchingStarted: now })
+					.onConflictDoUpdate({
+						target: [robotEventsCache.resource],
+						set: { fetchingStarted: now }
 					});
-				}
 				updates.push(
 					stored
 						? { state: 'FETCHING', resource, fetchingStarted: now, payload: stored.payload, fetchedAt: stored.fetchedAt }

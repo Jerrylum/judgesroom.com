@@ -131,8 +131,12 @@ describe('VEX Events cache', () => {
 		});
 
 		const refreshed = await subscribe('judge-a', ['rankings'], true);
-		expect(refreshed[0]).toMatchObject({ resource: 'rankings', state: 'HIT', requireRefetch: true });
-		expect(updates).toEqual([{ clientId: 'judge-a', update: expect.objectContaining({ state: 'FETCHING', resource: 'rankings' }) }]);
+		expect(refreshed[0]).toMatchObject({ resource: 'rankings', state: 'HIT', requireRefetch: true, payload: lists.rankings });
+		expect(updates).toEqual([{ clientId: 'judge-a', update: expect.objectContaining({ state: 'FETCHING', resource: 'rankings', payload: lists.rankings }) }]);
+
+		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
+		expect(row[0].payload).toEqual(lists.rankings);
+		expect(row[0].fetchingStarted).not.toBe(0);
 	});
 
 	it('does not start a second rankings download while one is in progress', async () => {
