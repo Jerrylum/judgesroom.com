@@ -45,7 +45,7 @@ export function buildDeviceRoute(w: WRPCRootObject<object, ServerContext, Record
 		}),
 
 		subscribeDeviceList: w.procedure.output(z.array(DeviceInfoSchema)).mutation(async ({ ctx, session }) => {
-			await ctx.limits.consumeWriteBudget(1);
+			await ctx.limits.consumeWriteBudget(2);
 			await subscribeTopic(ctx.db, session.currentClient.clientId, 'deviceList');
 			return getDevices(ctx);
 		}),

@@ -55,7 +55,6 @@ export async function subscribeRobotEventsCache(
 
 		for (const resource of resources) {
 			const topic = robotEventsCacheTopic(resource);
-			await tx.delete(subscriptionRows).where(and(eq(subscriptionRows.id, clientId), eq(subscriptionRows.topic, topic)));
 			await subscribeTopic(tx, clientId, topic);
 
 			const row = await readResource(tx, resource);

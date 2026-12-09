@@ -114,6 +114,14 @@ describe('VEX Events cache', () => {
 		expect(updates).toEqual([]);
 	});
 
+	it('keeps one rankings subscription when the same client subscribes twice', async () => {
+		await subscribe('judge-a', ['rankings'], false);
+		await subscribe('judge-a', ['rankings'], false);
+
+		const rows = await context.db.select().from(subscriptions).where(eq(subscriptions.id, 'judge-a'));
+		expect(rows.filter((row) => row.topic === 'robotEventsCache:rankings')).toHaveLength(1);
+	});
+
 	it('unsubscribes multiple resources in one call', async () => {
 		await subscribe('judge-a', ['teams', 'rankings', 'skills'], false);
 		await unsubscribe('judge-a', ['teams', 'skills']);

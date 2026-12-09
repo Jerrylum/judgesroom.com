@@ -1,4 +1,4 @@
-import { eq, and, inArray } from 'drizzle-orm';
+import { eq, and, inArray, isNull } from 'drizzle-orm';
 import { judgeGroups, subscriptions } from '../db/schema';
 import type { DatabaseOrTransaction } from '../server-router';
 import type { Network, RouterProxy } from '@jerrylum/wrpc/server';
@@ -27,7 +27,11 @@ export function notificationClientSource(network: Pick<Network, 'sendNotificatio
 	};
 }
 
+/** One row per client and topic. A null judge group does not conflict, so the old row is removed first. */
 export async function subscribeTopic(db: DatabaseOrTransaction, clientId: string, topic: string) {
+	await db
+		.delete(subscriptions)
+		.where(and(eq(subscriptions.id, clientId), eq(subscriptions.topic, topic), isNull(subscriptions.judgeGroupId)));
 	await db.insert(subscriptions).values({ id: clientId, topic }).onConflictDoNothing();
 }
 
