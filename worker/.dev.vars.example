@@ -1,3 +1,7 @@
 # Wrangler loads .dev.vars automatically for local hosted dev.
 # Leave empty to skip verification (self-host). Do not commit a real secret.
 TURNSTILE_SECRET_KEY=
+
+# 32-byte AES key, base64 (`openssl rand -base64 32`).
+# Set this to mint room API token seals in local dev. Leave empty to skip sealing.
+ROOM_API_TOKEN_SEAL_KEY=
