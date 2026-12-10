@@ -1,15 +1,13 @@
 import { expect, describe, it, beforeEach } from 'vitest';
 import { type VexEventsClient } from 'events.vex';
+import { getEventDivisionRankings, getEventJoinedTeams, getEventSkills } from '@judgesroom.com/robotevents/src/download';
 import {
 	getEventRankings,
-	getEventJoinedTeams,
-	getEventSkills,
 	filterTeamsByGrade,
 	filterRankingsByDivision,
 	getExcellenceAwardCandidatesReport,
 	filterRankingsOrRecordsBySubset,
 	getRobotEventsClient,
-	getEventDivisionRankings,
 	importFromRobotEvents,
 	getEventDivisionExcellenceAwardCandidatesReport
 } from './robotevents-source';

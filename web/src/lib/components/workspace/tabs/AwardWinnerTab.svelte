@@ -12,10 +12,10 @@
 		type PerformanceAwardFillProblem,
 		type PerformanceAwardFillResult
 	} from '#lib/performance-award-fill.ts';
+	import { getEventSkills } from '@judgesroom.com/robotevents/src/download';
 	import {
 		getEventDivisionEliminationMatches,
 		getEventDivisionFinalistRankings,
-		getEventSkills,
 		getRobotEventsClient
 	} from '#lib/robotevents-source.ts';
 	import AwardWinnersReportDialog, { type TeamPresentationConfig } from './AwardWinnersReportDialog.svelte';

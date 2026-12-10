@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { mapIQPerformanceAwardWinners, mapV5PerformanceAwardWinners } from './performance-award-fill.ts';
+import { getEventSkills } from '@judgesroom.com/robotevents/src/download';
 import {
 	getEventDivisionEliminationMatches,
 	getEventDivisionFinalistRankings,
-	getEventSkills,
 	getRobotEventsClient,
 	importFromRobotEvents
 } from './robotevents-source.ts';

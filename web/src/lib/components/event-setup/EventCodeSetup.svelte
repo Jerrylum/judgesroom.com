@@ -3,12 +3,8 @@
 	import { AppUI, dialogs, gtag } from '#lib/index.svelte.ts';
 	import type { AwardOptions } from '#lib/award.svelte.ts';
 	import RefreshIcon from '#lib/icon/RefreshIcon.svelte';
-	import {
-		getEventDivisionRankings,
-		getRobotEventsClient,
-		importFromRobotEvents,
-		type RobotEventsImportedData
-	} from '#lib/robotevents-source.ts';
+	import { getEventDivisionRankings } from '@judgesroom.com/robotevents/src/download';
+	import { getRobotEventsClient, importFromRobotEvents, type RobotEventsImportedData } from '#lib/robotevents-source.ts';
 	import type { TeamInfoAndData } from '#lib/team.svelte.ts';
 	import type { Program } from '@judgesroom.com/protocol/src/award';
 	import { RobotEventsSkuSchema, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';

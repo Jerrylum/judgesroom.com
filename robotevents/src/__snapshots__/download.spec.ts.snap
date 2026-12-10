@@ -1,0 +1,3963 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`VEX Events download > downloads the requested lists 1`] = `
+{
+  "matches": [
+    {
+      "field": "Field 1",
+      "id": 92200567,
+      "name": "TeamWork #1",
+      "scheduled": "2024-12-07T21:30:00-05:00",
+      "started": "2024-12-07T21:29:37-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "3415A",
+        },
+        {
+          "color": "red",
+          "number": "2706A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200568,
+      "name": "TeamWork #2",
+      "scheduled": "2024-12-07T21:32:00-05:00",
+      "started": "2024-12-07T21:32:10-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13205A",
+        },
+        {
+          "color": "red",
+          "number": "2706E",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200569,
+      "name": "TeamWork #3",
+      "scheduled": "2024-12-07T21:34:00-05:00",
+      "started": "2024-12-07T21:33:58-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230A",
+        },
+        {
+          "color": "red",
+          "number": "13205B",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200570,
+      "name": "TeamWork #4",
+      "scheduled": "2024-12-07T21:36:00-05:00",
+      "started": "2024-12-07T21:38:06-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "4206A",
+        },
+        {
+          "color": "red",
+          "number": "26054A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200571,
+      "name": "TeamWork #5",
+      "scheduled": "2024-12-07T21:38:00-05:00",
+      "started": "2024-12-07T21:40:03-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "6626A",
+        },
+        {
+          "color": "red",
+          "number": "2706C",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200572,
+      "name": "TeamWork #6",
+      "scheduled": "2024-12-07T21:40:00-05:00",
+      "started": "",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "4815A",
+        },
+        {
+          "color": "red",
+          "number": "26054B",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200573,
+      "name": "TeamWork #7",
+      "scheduled": "2024-12-07T21:42:00-05:00",
+      "started": "2024-12-07T21:46:31-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "10863B",
+        },
+        {
+          "color": "red",
+          "number": "21119B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200574,
+      "name": "TeamWork #8",
+      "scheduled": "2024-12-07T21:44:00-05:00",
+      "started": "2024-12-07T21:50:40-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13520B",
+        },
+        {
+          "color": "red",
+          "number": "20230C",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200575,
+      "name": "TeamWork #9",
+      "scheduled": "2024-12-07T21:46:00-05:00",
+      "started": "2024-12-07T21:51:52-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "10863A",
+        },
+        {
+          "color": "red",
+          "number": "21119A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200576,
+      "name": "TeamWork #10",
+      "scheduled": "2024-12-07T21:48:00-05:00",
+      "started": "2024-12-07T21:54:49-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "10863D",
+        },
+        {
+          "color": "red",
+          "number": "20230D",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200577,
+      "name": "TeamWork #11",
+      "scheduled": "2024-12-07T21:50:00-05:00",
+      "started": "2024-12-07T21:57:37-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "5354A",
+        },
+        {
+          "color": "red",
+          "number": "4815B",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200578,
+      "name": "TeamWork #12",
+      "scheduled": "2024-12-07T21:52:00-05:00",
+      "started": "",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "3415B",
+        },
+        {
+          "color": "red",
+          "number": "21169E",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200579,
+      "name": "TeamWork #13",
+      "scheduled": "2024-12-07T21:54:00-05:00",
+      "started": "2024-12-07T22:04:12-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13520A",
+        },
+        {
+          "color": "red",
+          "number": "5354B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200580,
+      "name": "TeamWork #14",
+      "scheduled": "2024-12-07T21:56:00-05:00",
+      "started": "2024-12-07T22:05:20-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "70909S",
+        },
+        {
+          "color": "red",
+          "number": "20230B",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200581,
+      "name": "TeamWork #15",
+      "scheduled": "2024-12-07T21:58:00-05:00",
+      "started": "2024-12-07T22:06:34-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706F",
+        },
+        {
+          "color": "red",
+          "number": "70909C",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200582,
+      "name": "TeamWork #16",
+      "scheduled": "2024-12-07T22:00:00-05:00",
+      "started": "2024-12-07T22:10:37-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "26054B",
+        },
+        {
+          "color": "red",
+          "number": "2706A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200583,
+      "name": "TeamWork #17",
+      "scheduled": "2024-12-07T22:02:00-05:00",
+      "started": "2024-12-07T22:11:46-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706E",
+        },
+        {
+          "color": "red",
+          "number": "4206A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200584,
+      "name": "TeamWork #18",
+      "scheduled": "2024-12-07T22:04:00-05:00",
+      "started": "",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230D",
+        },
+        {
+          "color": "red",
+          "number": "4815A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200585,
+      "name": "TeamWork #19",
+      "scheduled": "2024-12-07T22:06:00-05:00",
+      "started": "2024-12-07T22:16:58-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13520B",
+        },
+        {
+          "color": "red",
+          "number": "3415A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200586,
+      "name": "TeamWork #20",
+      "scheduled": "2024-12-07T22:08:00-05:00",
+      "started": "2024-12-07T22:18:26-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "5354B",
+        },
+        {
+          "color": "red",
+          "number": "26054A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200587,
+      "name": "TeamWork #21",
+      "scheduled": "2024-12-07T22:10:00-05:00",
+      "started": "2024-12-07T22:20:16-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230B",
+        },
+        {
+          "color": "red",
+          "number": "13205A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200588,
+      "name": "TeamWork #22",
+      "scheduled": "2024-12-07T22:12:00-05:00",
+      "started": "2024-12-07T22:23:54-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230C",
+        },
+        {
+          "color": "red",
+          "number": "13205B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200589,
+      "name": "TeamWork #23",
+      "scheduled": "2024-12-07T22:14:00-05:00",
+      "started": "2024-12-07T22:25:29-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13520A",
+        },
+        {
+          "color": "red",
+          "number": "2706F",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200590,
+      "name": "TeamWork #24",
+      "scheduled": "2024-12-07T22:16:00-05:00",
+      "started": "2024-12-07T22:26:48-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "4815B",
+        },
+        {
+          "color": "red",
+          "number": "6626A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200591,
+      "name": "TeamWork #25",
+      "scheduled": "2024-12-07T22:18:00-05:00",
+      "started": "2024-12-07T22:29:43-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "21119B",
+        },
+        {
+          "color": "red",
+          "number": "21169E",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200592,
+      "name": "TeamWork #26",
+      "scheduled": "2024-12-07T22:20:00-05:00",
+      "started": "2024-12-07T22:31:41-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "21119A",
+        },
+        {
+          "color": "red",
+          "number": "20230A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200593,
+      "name": "TeamWork #27",
+      "scheduled": "2024-12-07T22:22:00-05:00",
+      "started": "2024-12-07T22:33:22-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706C",
+        },
+        {
+          "color": "red",
+          "number": "3415B",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200594,
+      "name": "TeamWork #28",
+      "scheduled": "2024-12-07T22:24:00-05:00",
+      "started": "2024-12-07T22:35:46-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "5354A",
+        },
+        {
+          "color": "red",
+          "number": "70909S",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200595,
+      "name": "TeamWork #29",
+      "scheduled": "2024-12-07T22:26:00-05:00",
+      "started": "2024-12-07T22:39:28-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "10863A",
+        },
+        {
+          "color": "red",
+          "number": "10863B",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200596,
+      "name": "TeamWork #30",
+      "scheduled": "2024-12-07T22:28:00-05:00",
+      "started": "2024-12-07T22:40:42-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "70909C",
+        },
+        {
+          "color": "red",
+          "number": "10863D",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200597,
+      "name": "TeamWork #31",
+      "scheduled": "2024-12-07T22:30:00-05:00",
+      "started": "2024-12-07T22:41:55-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706A",
+        },
+        {
+          "color": "red",
+          "number": "13205A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200598,
+      "name": "TeamWork #32",
+      "scheduled": "2024-12-07T22:32:00-05:00",
+      "started": "2024-12-07T22:45:20-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706F",
+        },
+        {
+          "color": "red",
+          "number": "2706E",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200599,
+      "name": "TeamWork #33",
+      "scheduled": "2024-12-07T22:34:00-05:00",
+      "started": "2024-12-07T22:46:34-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "5354B",
+        },
+        {
+          "color": "red",
+          "number": "6626A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200600,
+      "name": "TeamWork #34",
+      "scheduled": "2024-12-07T22:36:00-05:00",
+      "started": "2024-12-07T22:48:42-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "4815A",
+        },
+        {
+          "color": "red",
+          "number": "2706C",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200601,
+      "name": "TeamWork #35",
+      "scheduled": "2024-12-07T22:38:00-05:00",
+      "started": "2024-12-07T22:50:15-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "26054B",
+        },
+        {
+          "color": "red",
+          "number": "20230A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200602,
+      "name": "TeamWork #36",
+      "scheduled": "2024-12-07T22:40:00-05:00",
+      "started": "2024-12-07T22:51:43-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230D",
+        },
+        {
+          "color": "red",
+          "number": "13520A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200603,
+      "name": "TeamWork #37",
+      "scheduled": "2024-12-07T22:42:00-05:00",
+      "started": "2024-12-07T22:53:59-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "4815B",
+        },
+        {
+          "color": "red",
+          "number": "3415B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200604,
+      "name": "TeamWork #38",
+      "scheduled": "2024-12-07T22:44:00-05:00",
+      "started": "2024-12-07T22:57:11-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "21169E",
+        },
+        {
+          "color": "red",
+          "number": "20230C",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200605,
+      "name": "TeamWork #39",
+      "scheduled": "2024-12-07T22:46:00-05:00",
+      "started": "2024-12-07T22:59:20-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13205B",
+        },
+        {
+          "color": "red",
+          "number": "10863D",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200606,
+      "name": "TeamWork #40",
+      "scheduled": "2024-12-07T22:48:00-05:00",
+      "started": "2024-12-07T23:01:28-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "26054A",
+        },
+        {
+          "color": "red",
+          "number": "21119A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200607,
+      "name": "TeamWork #41",
+      "scheduled": "2024-12-07T22:50:00-05:00",
+      "started": "2024-12-07T23:02:59-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "4206A",
+        },
+        {
+          "color": "red",
+          "number": "3415A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200608,
+      "name": "TeamWork #42",
+      "scheduled": "2024-12-07T22:52:00-05:00",
+      "started": "2024-12-07T23:04:21-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13520B",
+        },
+        {
+          "color": "red",
+          "number": "5354A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200609,
+      "name": "TeamWork #43",
+      "scheduled": "2024-12-07T22:54:00-05:00",
+      "started": "2024-12-07T23:06:29-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "21119B",
+        },
+        {
+          "color": "red",
+          "number": "70909S",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200610,
+      "name": "TeamWork #44",
+      "scheduled": "2024-12-07T22:56:00-05:00",
+      "started": "2024-12-07T23:10:07-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230B",
+        },
+        {
+          "color": "red",
+          "number": "10863B",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200611,
+      "name": "TeamWork #45",
+      "scheduled": "2024-12-07T22:58:00-05:00",
+      "started": "2024-12-07T23:11:16-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "70909C",
+        },
+        {
+          "color": "red",
+          "number": "10863A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200612,
+      "name": "TeamWork #46",
+      "scheduled": "2024-12-07T23:00:00-05:00",
+      "started": "2024-12-07T23:12:30-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13205A",
+        },
+        {
+          "color": "red",
+          "number": "5354B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200613,
+      "name": "TeamWork #47",
+      "scheduled": "2024-12-07T23:02:00-05:00",
+      "started": "2024-12-07T23:15:03-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706C",
+        },
+        {
+          "color": "red",
+          "number": "2706E",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200614,
+      "name": "TeamWork #48",
+      "scheduled": "2024-12-07T23:04:00-05:00",
+      "started": "2024-12-07T23:16:24-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "26054A",
+        },
+        {
+          "color": "red",
+          "number": "2706F",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200615,
+      "name": "TeamWork #49",
+      "scheduled": "2024-12-07T23:06:00-05:00",
+      "started": "2024-12-07T23:19:15-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "6626A",
+        },
+        {
+          "color": "red",
+          "number": "21169E",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200616,
+      "name": "TeamWork #50",
+      "scheduled": "2024-12-07T23:08:00-05:00",
+      "started": "2024-12-07T23:20:41-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230A",
+        },
+        {
+          "color": "red",
+          "number": "13520B",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200617,
+      "name": "TeamWork #51",
+      "scheduled": "2024-12-07T23:10:00-05:00",
+      "started": "2024-12-07T23:21:49-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706A",
+        },
+        {
+          "color": "red",
+          "number": "4815B",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200618,
+      "name": "TeamWork #52",
+      "scheduled": "2024-12-07T23:12:00-05:00",
+      "started": "2024-12-07T23:24:31-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "3415A",
+        },
+        {
+          "color": "red",
+          "number": "26054B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200619,
+      "name": "TeamWork #53",
+      "scheduled": "2024-12-07T23:14:00-05:00",
+      "started": "2024-12-07T23:25:43-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230C",
+        },
+        {
+          "color": "red",
+          "number": "13520A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200620,
+      "name": "TeamWork #54",
+      "scheduled": "2024-12-07T23:16:00-05:00",
+      "started": "2024-12-07T23:26:51-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "21119B",
+        },
+        {
+          "color": "red",
+          "number": "4815A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200621,
+      "name": "TeamWork #55",
+      "scheduled": "2024-12-07T23:18:00-05:00",
+      "started": "2024-12-07T23:30:32-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "70909S",
+        },
+        {
+          "color": "red",
+          "number": "4206A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200622,
+      "name": "TeamWork #56",
+      "scheduled": "2024-12-07T23:20:00-05:00",
+      "started": "2024-12-07T23:31:44-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "70909C",
+        },
+        {
+          "color": "red",
+          "number": "20230B",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200623,
+      "name": "TeamWork #57",
+      "scheduled": "2024-12-07T23:22:00-05:00",
+      "started": "2024-12-07T23:32:55-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "10863D",
+        },
+        {
+          "color": "red",
+          "number": "21119A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200624,
+      "name": "TeamWork #58",
+      "scheduled": "2024-12-07T23:24:00-05:00",
+      "started": "2024-12-07T23:35:45-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13205B",
+        },
+        {
+          "color": "red",
+          "number": "5354A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200625,
+      "name": "TeamWork #59",
+      "scheduled": "2024-12-07T23:26:00-05:00",
+      "started": "2024-12-08T00:24:54-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "10863B",
+        },
+        {
+          "color": "red",
+          "number": "20230D",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200626,
+      "name": "TeamWork #60",
+      "scheduled": "2024-12-07T23:28:00-05:00",
+      "started": "2024-12-07T23:39:15-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "3415B",
+        },
+        {
+          "color": "red",
+          "number": "10863A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200627,
+      "name": "TeamWork #61",
+      "scheduled": "2024-12-08T00:30:00-05:00",
+      "started": "2024-12-08T01:29:53-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230C",
+        },
+        {
+          "color": "red",
+          "number": "2706C",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200628,
+      "name": "TeamWork #62",
+      "scheduled": "2024-12-08T00:32:00-05:00",
+      "started": "2024-12-08T00:34:23-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13205A",
+        },
+        {
+          "color": "red",
+          "number": "70909S",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200629,
+      "name": "TeamWork #63",
+      "scheduled": "2024-12-08T00:34:00-05:00",
+      "started": "2024-12-08T00:35:46-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "4815A",
+        },
+        {
+          "color": "red",
+          "number": "4206A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200630,
+      "name": "TeamWork #64",
+      "scheduled": "2024-12-08T00:36:00-05:00",
+      "started": "2024-12-08T00:37:02-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "6626A",
+        },
+        {
+          "color": "red",
+          "number": "3415A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200631,
+      "name": "TeamWork #65",
+      "scheduled": "2024-12-08T00:38:00-05:00",
+      "started": "2024-12-08T00:40:12-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "21119A",
+        },
+        {
+          "color": "red",
+          "number": "20230B",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200632,
+      "name": "TeamWork #66",
+      "scheduled": "2024-12-08T00:40:00-05:00",
+      "started": "2024-12-08T00:41:26-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "26054B",
+        },
+        {
+          "color": "red",
+          "number": "13205B",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200633,
+      "name": "TeamWork #67",
+      "scheduled": "2024-12-08T00:42:00-05:00",
+      "started": "2024-12-08T00:42:42-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706E",
+        },
+        {
+          "color": "red",
+          "number": "10863A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200634,
+      "name": "TeamWork #68",
+      "scheduled": "2024-12-08T00:44:00-05:00",
+      "started": "2024-12-08T00:47:20-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230A",
+        },
+        {
+          "color": "red",
+          "number": "13520A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200635,
+      "name": "TeamWork #69",
+      "scheduled": "2024-12-08T00:46:00-05:00",
+      "started": "2024-12-08T00:48:29-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "5354B",
+        },
+        {
+          "color": "red",
+          "number": "2706F",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200636,
+      "name": "TeamWork #70",
+      "scheduled": "2024-12-08T00:48:00-05:00",
+      "started": "2024-12-08T00:49:40-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "26054A",
+        },
+        {
+          "color": "red",
+          "number": "4815B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200637,
+      "name": "TeamWork #71",
+      "scheduled": "2024-12-08T00:50:00-05:00",
+      "started": "2024-12-08T00:51:07-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230D",
+        },
+        {
+          "color": "red",
+          "number": "70909C",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200638,
+      "name": "TeamWork #72",
+      "scheduled": "2024-12-08T00:52:00-05:00",
+      "started": "2024-12-08T00:52:18-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "21169E",
+        },
+        {
+          "color": "red",
+          "number": "10863D",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200639,
+      "name": "TeamWork #73",
+      "scheduled": "2024-12-08T00:54:00-05:00",
+      "started": "2024-12-08T00:53:31-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706A",
+        },
+        {
+          "color": "red",
+          "number": "13520B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200640,
+      "name": "TeamWork #74",
+      "scheduled": "2024-12-08T00:56:00-05:00",
+      "started": "2024-12-08T00:55:31-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "10863B",
+        },
+        {
+          "color": "red",
+          "number": "5354A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200641,
+      "name": "TeamWork #75",
+      "scheduled": "2024-12-08T00:58:00-05:00",
+      "started": "2024-12-08T00:58:47-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "3415B",
+        },
+        {
+          "color": "red",
+          "number": "21119B",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200642,
+      "name": "TeamWork #76",
+      "scheduled": "2024-12-08T01:00:00-05:00",
+      "started": "2024-12-08T00:59:58-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "21119A",
+        },
+        {
+          "color": "red",
+          "number": "26054B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200643,
+      "name": "TeamWork #77",
+      "scheduled": "2024-12-08T01:02:00-05:00",
+      "started": "2024-12-08T01:01:21-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13520A",
+        },
+        {
+          "color": "red",
+          "number": "4815B",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200644,
+      "name": "TeamWork #78",
+      "scheduled": "2024-12-08T01:04:00-05:00",
+      "started": "2024-12-08T01:02:28-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706C",
+        },
+        {
+          "color": "red",
+          "number": "4206A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200645,
+      "name": "TeamWork #79",
+      "scheduled": "2024-12-08T01:06:00-05:00",
+      "started": "2024-12-08T01:05:54-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "10863D",
+        },
+        {
+          "color": "red",
+          "number": "20230A",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200646,
+      "name": "TeamWork #80",
+      "scheduled": "2024-12-08T01:08:00-05:00",
+      "started": "2024-12-08T01:08:17-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "20230C",
+        },
+        {
+          "color": "red",
+          "number": "26054A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200647,
+      "name": "TeamWork #81",
+      "scheduled": "2024-12-08T01:10:00-05:00",
+      "started": "2024-12-08T01:09:28-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706E",
+        },
+        {
+          "color": "red",
+          "number": "20230B",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200648,
+      "name": "TeamWork #82",
+      "scheduled": "2024-12-08T01:12:00-05:00",
+      "started": "2024-12-08T01:11:29-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "3415A",
+        },
+        {
+          "color": "red",
+          "number": "3415B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200649,
+      "name": "TeamWork #83",
+      "scheduled": "2024-12-08T01:14:00-05:00",
+      "started": "2024-12-08T01:14:01-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "5354A",
+        },
+        {
+          "color": "red",
+          "number": "6626A",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200650,
+      "name": "TeamWork #84",
+      "scheduled": "2024-12-08T01:16:00-05:00",
+      "started": "2024-12-08T01:16:08-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13205A",
+        },
+        {
+          "color": "red",
+          "number": "20230D",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200651,
+      "name": "TeamWork #85",
+      "scheduled": "2024-12-08T01:18:00-05:00",
+      "started": "2024-12-08T01:18:51-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "70909S",
+        },
+        {
+          "color": "red",
+          "number": "10863B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200652,
+      "name": "TeamWork #86",
+      "scheduled": "2024-12-08T01:20:00-05:00",
+      "started": "2024-12-08T01:20:07-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "70909C",
+        },
+        {
+          "color": "red",
+          "number": "13520B",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200653,
+      "name": "TeamWork #87",
+      "scheduled": "2024-12-08T01:22:00-05:00",
+      "started": "2024-12-08T01:21:19-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "13205B",
+        },
+        {
+          "color": "red",
+          "number": "4815A",
+        },
+      ],
+    },
+    {
+      "field": "Field 1",
+      "id": 92200654,
+      "name": "TeamWork #88",
+      "scheduled": "2024-12-08T01:24:00-05:00",
+      "started": "2024-12-08T01:23:21-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "2706F",
+        },
+        {
+          "color": "red",
+          "number": "21119B",
+        },
+      ],
+    },
+    {
+      "field": "Field 2",
+      "id": 92200655,
+      "name": "TeamWork #89",
+      "scheduled": "2024-12-08T01:26:00-05:00",
+      "started": "2024-12-08T01:25:53-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "10863A",
+        },
+        {
+          "color": "red",
+          "number": "21169E",
+        },
+      ],
+    },
+    {
+      "field": "Field 3",
+      "id": 92200656,
+      "name": "TeamWork #90",
+      "scheduled": "2024-12-08T01:28:00-05:00",
+      "started": "2024-12-08T01:27:03-05:00",
+      "teamNumbers": [
+        {
+          "color": "blue",
+          "number": "5354B",
+        },
+        {
+          "color": "red",
+          "number": "2706A",
+        },
+      ],
+    },
+  ],
+  "rankings": [
+    {
+      "divisionId": 1,
+      "rank": 1,
+      "teamNumber": "6626A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 2,
+      "teamNumber": "4815A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 3,
+      "teamNumber": "4815B",
+    },
+    {
+      "divisionId": 1,
+      "rank": 4,
+      "teamNumber": "10863A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 5,
+      "teamNumber": "2706E",
+    },
+    {
+      "divisionId": 1,
+      "rank": 6,
+      "teamNumber": "21119B",
+    },
+    {
+      "divisionId": 1,
+      "rank": 7,
+      "teamNumber": "3415A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 8,
+      "teamNumber": "2706C",
+    },
+    {
+      "divisionId": 1,
+      "rank": 9,
+      "teamNumber": "13205A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 10,
+      "teamNumber": "3415B",
+    },
+    {
+      "divisionId": 1,
+      "rank": 11,
+      "teamNumber": "13205B",
+    },
+    {
+      "divisionId": 1,
+      "rank": 12,
+      "teamNumber": "21169E",
+    },
+    {
+      "divisionId": 1,
+      "rank": 13,
+      "teamNumber": "26054B",
+    },
+    {
+      "divisionId": 1,
+      "rank": 14,
+      "teamNumber": "10863B",
+    },
+    {
+      "divisionId": 1,
+      "rank": 15,
+      "teamNumber": "5354A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 16,
+      "teamNumber": "20230D",
+    },
+    {
+      "divisionId": 1,
+      "rank": 17,
+      "teamNumber": "5354B",
+    },
+    {
+      "divisionId": 1,
+      "rank": 18,
+      "teamNumber": "2706A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 19,
+      "teamNumber": "26054A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 20,
+      "teamNumber": "21119A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 21,
+      "teamNumber": "2706F",
+    },
+    {
+      "divisionId": 1,
+      "rank": 22,
+      "teamNumber": "4206A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 23,
+      "teamNumber": "20230A",
+    },
+    {
+      "divisionId": 1,
+      "rank": 24,
+      "teamNumber": "70909S",
+    },
+    {
+      "divisionId": 1,
+      "rank": 25,
+      "teamNumber": "13520B",
+    },
+    {
+      "divisionId": 1,
+      "rank": 26,
+      "teamNumber": "20230C",
+    },
+    {
+      "divisionId": 1,
+      "rank": 27,
+      "teamNumber": "10863D",
+    },
+    {
+      "divisionId": 1,
+      "rank": 28,
+      "teamNumber": "20230B",
+    },
+    {
+      "divisionId": 1,
+      "rank": 29,
+      "teamNumber": "70909C",
+    },
+    {
+      "divisionId": 1,
+      "rank": 30,
+      "teamNumber": "13520A",
+    },
+  ],
+  "skills": [
+    {
+      "driverScore": 100,
+      "overallScore": 200,
+      "programmingScore": 100,
+      "rank": 1,
+      "teamId": 105118,
+      "teamNumber": "4815B",
+    },
+    {
+      "driverScore": 100,
+      "overallScore": 113,
+      "programmingScore": 13,
+      "rank": 2,
+      "teamId": 160887,
+      "teamNumber": "6626A",
+    },
+    {
+      "driverScore": 100,
+      "overallScore": 105,
+      "programmingScore": 5,
+      "rank": 3,
+      "teamId": 175243,
+      "teamNumber": "2706E",
+    },
+    {
+      "driverScore": 64,
+      "overallScore": 104,
+      "programmingScore": 40,
+      "rank": 4,
+      "teamId": 163901,
+      "teamNumber": "70909S",
+    },
+    {
+      "driverScore": 100,
+      "overallScore": 100,
+      "programmingScore": 0,
+      "rank": 5,
+      "teamId": 103059,
+      "teamNumber": "4815A",
+    },
+    {
+      "driverScore": 88,
+      "overallScore": 89,
+      "programmingScore": 1,
+      "rank": 6,
+      "teamId": 126532,
+      "teamNumber": "13205B",
+    },
+    {
+      "driverScore": 88,
+      "overallScore": 88,
+      "programmingScore": 0,
+      "rank": 7,
+      "teamId": 126531,
+      "teamNumber": "13205A",
+    },
+    {
+      "driverScore": 88,
+      "overallScore": 88,
+      "programmingScore": 0,
+      "rank": 8,
+      "teamId": 62270,
+      "teamNumber": "10863A",
+    },
+    {
+      "driverScore": 76,
+      "overallScore": 76,
+      "programmingScore": 0,
+      "rank": 9,
+      "teamId": 175244,
+      "teamNumber": "2706F",
+    },
+    {
+      "driverScore": 64,
+      "overallScore": 64,
+      "programmingScore": 0,
+      "rank": 10,
+      "teamId": 129461,
+      "teamNumber": "3415A",
+    },
+    {
+      "driverScore": 64,
+      "overallScore": 64,
+      "programmingScore": 0,
+      "rank": 11,
+      "teamId": 175105,
+      "teamNumber": "13520B",
+    },
+    {
+      "driverScore": 52,
+      "overallScore": 52,
+      "programmingScore": 0,
+      "rank": 12,
+      "teamId": 79721,
+      "teamNumber": "10863B",
+    },
+    {
+      "driverScore": 43,
+      "overallScore": 43,
+      "programmingScore": 0,
+      "rank": 13,
+      "teamId": 104028,
+      "teamNumber": "2706C",
+    },
+    {
+      "driverScore": 33,
+      "overallScore": 33,
+      "programmingScore": 0,
+      "rank": 14,
+      "teamId": 181592,
+      "teamNumber": "26054B",
+    },
+    {
+      "driverScore": 26,
+      "overallScore": 31,
+      "programmingScore": 5,
+      "rank": 15,
+      "teamId": 181990,
+      "teamNumber": "10863D",
+    },
+    {
+      "driverScore": 26,
+      "overallScore": 26,
+      "programmingScore": 0,
+      "rank": 16,
+      "teamId": 129462,
+      "teamNumber": "3415B",
+    },
+    {
+      "driverScore": 18,
+      "overallScore": 18,
+      "programmingScore": 0,
+      "rank": 17,
+      "teamId": 167515,
+      "teamNumber": "20230A",
+    },
+    {
+      "driverScore": 18,
+      "overallScore": 18,
+      "programmingScore": 0,
+      "rank": 18,
+      "teamId": 102496,
+      "teamNumber": "2706A",
+    },
+    {
+      "driverScore": 18,
+      "overallScore": 18,
+      "programmingScore": 0,
+      "rank": 19,
+      "teamId": 163783,
+      "teamNumber": "70909C",
+    },
+    {
+      "driverScore": 5,
+      "overallScore": 5,
+      "programmingScore": 0,
+      "rank": 20,
+      "teamId": 182306,
+      "teamNumber": "4206A",
+    },
+    {
+      "driverScore": 5,
+      "overallScore": 5,
+      "programmingScore": 0,
+      "rank": 21,
+      "teamId": 178754,
+      "teamNumber": "20230D",
+    },
+    {
+      "driverScore": 1,
+      "overallScore": 1,
+      "programmingScore": 0,
+      "rank": 22,
+      "teamId": 136716,
+      "teamNumber": "5354B",
+    },
+    {
+      "driverScore": 0,
+      "overallScore": 0,
+      "programmingScore": 0,
+      "rank": 23,
+      "teamId": 167516,
+      "teamNumber": "20230B",
+    },
+    {
+      "driverScore": 0,
+      "overallScore": 0,
+      "programmingScore": 0,
+      "rank": 24,
+      "teamId": 136715,
+      "teamNumber": "5354A",
+    },
+  ],
+  "teams": [
+    {
+      "grade": "Elementary School",
+      "number": "2706A",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "2706C",
+    },
+    {
+      "grade": "Middle School",
+      "number": "2706E",
+    },
+    {
+      "grade": "Middle School",
+      "number": "2706F",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "3415A",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "3415B",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "3708A",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "3708B",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "3708C",
+    },
+    {
+      "grade": "Middle School",
+      "number": "3708D",
+    },
+    {
+      "grade": "Middle School",
+      "number": "3708E",
+    },
+    {
+      "grade": "Middle School",
+      "number": "4206A",
+    },
+    {
+      "grade": "Middle School",
+      "number": "4815A",
+    },
+    {
+      "grade": "Middle School",
+      "number": "4815B",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "5354A",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "5354B",
+    },
+    {
+      "grade": "Middle School",
+      "number": "6626A",
+    },
+    {
+      "grade": "Middle School",
+      "number": "10863A",
+    },
+    {
+      "grade": "Middle School",
+      "number": "10863B",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "10863D",
+    },
+    {
+      "grade": "Middle School",
+      "number": "13205A",
+    },
+    {
+      "grade": "Middle School",
+      "number": "13205B",
+    },
+    {
+      "grade": "Middle School",
+      "number": "13520A",
+    },
+    {
+      "grade": "Middle School",
+      "number": "13520B",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "16481A",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "16481B",
+    },
+    {
+      "grade": "Middle School",
+      "number": "20230A",
+    },
+    {
+      "grade": "Middle School",
+      "number": "20230B",
+    },
+    {
+      "grade": "Middle School",
+      "number": "20230C",
+    },
+    {
+      "grade": "Middle School",
+      "number": "20230D",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "21119A",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "21119B",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "21169E",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "26054A",
+    },
+    {
+      "grade": "Elementary School",
+      "number": "26054B",
+    },
+    {
+      "grade": "Middle School",
+      "number": "70909C",
+    },
+    {
+      "grade": "Middle School",
+      "number": "70909S",
+    },
+  ],
+}
+`;
+
+exports[`VEX Events download > lists joined teams 1`] = `
+[
+  102496,
+  104028,
+  175243,
+  175244,
+  129461,
+  129462,
+  144269,
+  144279,
+  151768,
+  154595,
+  162534,
+  182306,
+  103059,
+  105118,
+  136715,
+  136716,
+  160887,
+  62270,
+  79721,
+  181990,
+  126531,
+  126532,
+  175104,
+  175105,
+  154977,
+  162994,
+  167515,
+  167516,
+  178753,
+  178754,
+  172145,
+  172146,
+  180856,
+  181591,
+  181592,
+  163783,
+  163901,
+]
+`;
+
+exports[`VEX Events download > lists matches for one division 1`] = `
+[
+  {
+    "field": "Field 1",
+    "id": 92200567,
+    "name": "TeamWork #1",
+    "scheduled": "2024-12-07T21:30:00-05:00",
+    "started": "2024-12-07T21:29:37-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "3415A",
+      },
+      {
+        "color": "red",
+        "number": "2706A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200568,
+    "name": "TeamWork #2",
+    "scheduled": "2024-12-07T21:32:00-05:00",
+    "started": "2024-12-07T21:32:10-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13205A",
+      },
+      {
+        "color": "red",
+        "number": "2706E",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200569,
+    "name": "TeamWork #3",
+    "scheduled": "2024-12-07T21:34:00-05:00",
+    "started": "2024-12-07T21:33:58-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230A",
+      },
+      {
+        "color": "red",
+        "number": "13205B",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200570,
+    "name": "TeamWork #4",
+    "scheduled": "2024-12-07T21:36:00-05:00",
+    "started": "2024-12-07T21:38:06-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "4206A",
+      },
+      {
+        "color": "red",
+        "number": "26054A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200571,
+    "name": "TeamWork #5",
+    "scheduled": "2024-12-07T21:38:00-05:00",
+    "started": "2024-12-07T21:40:03-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "6626A",
+      },
+      {
+        "color": "red",
+        "number": "2706C",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200572,
+    "name": "TeamWork #6",
+    "scheduled": "2024-12-07T21:40:00-05:00",
+    "started": "",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "4815A",
+      },
+      {
+        "color": "red",
+        "number": "26054B",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200573,
+    "name": "TeamWork #7",
+    "scheduled": "2024-12-07T21:42:00-05:00",
+    "started": "2024-12-07T21:46:31-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "10863B",
+      },
+      {
+        "color": "red",
+        "number": "21119B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200574,
+    "name": "TeamWork #8",
+    "scheduled": "2024-12-07T21:44:00-05:00",
+    "started": "2024-12-07T21:50:40-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13520B",
+      },
+      {
+        "color": "red",
+        "number": "20230C",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200575,
+    "name": "TeamWork #9",
+    "scheduled": "2024-12-07T21:46:00-05:00",
+    "started": "2024-12-07T21:51:52-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "10863A",
+      },
+      {
+        "color": "red",
+        "number": "21119A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200576,
+    "name": "TeamWork #10",
+    "scheduled": "2024-12-07T21:48:00-05:00",
+    "started": "2024-12-07T21:54:49-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "10863D",
+      },
+      {
+        "color": "red",
+        "number": "20230D",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200577,
+    "name": "TeamWork #11",
+    "scheduled": "2024-12-07T21:50:00-05:00",
+    "started": "2024-12-07T21:57:37-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "5354A",
+      },
+      {
+        "color": "red",
+        "number": "4815B",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200578,
+    "name": "TeamWork #12",
+    "scheduled": "2024-12-07T21:52:00-05:00",
+    "started": "",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "3415B",
+      },
+      {
+        "color": "red",
+        "number": "21169E",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200579,
+    "name": "TeamWork #13",
+    "scheduled": "2024-12-07T21:54:00-05:00",
+    "started": "2024-12-07T22:04:12-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13520A",
+      },
+      {
+        "color": "red",
+        "number": "5354B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200580,
+    "name": "TeamWork #14",
+    "scheduled": "2024-12-07T21:56:00-05:00",
+    "started": "2024-12-07T22:05:20-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "70909S",
+      },
+      {
+        "color": "red",
+        "number": "20230B",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200581,
+    "name": "TeamWork #15",
+    "scheduled": "2024-12-07T21:58:00-05:00",
+    "started": "2024-12-07T22:06:34-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706F",
+      },
+      {
+        "color": "red",
+        "number": "70909C",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200582,
+    "name": "TeamWork #16",
+    "scheduled": "2024-12-07T22:00:00-05:00",
+    "started": "2024-12-07T22:10:37-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "26054B",
+      },
+      {
+        "color": "red",
+        "number": "2706A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200583,
+    "name": "TeamWork #17",
+    "scheduled": "2024-12-07T22:02:00-05:00",
+    "started": "2024-12-07T22:11:46-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706E",
+      },
+      {
+        "color": "red",
+        "number": "4206A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200584,
+    "name": "TeamWork #18",
+    "scheduled": "2024-12-07T22:04:00-05:00",
+    "started": "",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230D",
+      },
+      {
+        "color": "red",
+        "number": "4815A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200585,
+    "name": "TeamWork #19",
+    "scheduled": "2024-12-07T22:06:00-05:00",
+    "started": "2024-12-07T22:16:58-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13520B",
+      },
+      {
+        "color": "red",
+        "number": "3415A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200586,
+    "name": "TeamWork #20",
+    "scheduled": "2024-12-07T22:08:00-05:00",
+    "started": "2024-12-07T22:18:26-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "5354B",
+      },
+      {
+        "color": "red",
+        "number": "26054A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200587,
+    "name": "TeamWork #21",
+    "scheduled": "2024-12-07T22:10:00-05:00",
+    "started": "2024-12-07T22:20:16-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230B",
+      },
+      {
+        "color": "red",
+        "number": "13205A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200588,
+    "name": "TeamWork #22",
+    "scheduled": "2024-12-07T22:12:00-05:00",
+    "started": "2024-12-07T22:23:54-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230C",
+      },
+      {
+        "color": "red",
+        "number": "13205B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200589,
+    "name": "TeamWork #23",
+    "scheduled": "2024-12-07T22:14:00-05:00",
+    "started": "2024-12-07T22:25:29-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13520A",
+      },
+      {
+        "color": "red",
+        "number": "2706F",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200590,
+    "name": "TeamWork #24",
+    "scheduled": "2024-12-07T22:16:00-05:00",
+    "started": "2024-12-07T22:26:48-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "4815B",
+      },
+      {
+        "color": "red",
+        "number": "6626A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200591,
+    "name": "TeamWork #25",
+    "scheduled": "2024-12-07T22:18:00-05:00",
+    "started": "2024-12-07T22:29:43-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "21119B",
+      },
+      {
+        "color": "red",
+        "number": "21169E",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200592,
+    "name": "TeamWork #26",
+    "scheduled": "2024-12-07T22:20:00-05:00",
+    "started": "2024-12-07T22:31:41-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "21119A",
+      },
+      {
+        "color": "red",
+        "number": "20230A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200593,
+    "name": "TeamWork #27",
+    "scheduled": "2024-12-07T22:22:00-05:00",
+    "started": "2024-12-07T22:33:22-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706C",
+      },
+      {
+        "color": "red",
+        "number": "3415B",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200594,
+    "name": "TeamWork #28",
+    "scheduled": "2024-12-07T22:24:00-05:00",
+    "started": "2024-12-07T22:35:46-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "5354A",
+      },
+      {
+        "color": "red",
+        "number": "70909S",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200595,
+    "name": "TeamWork #29",
+    "scheduled": "2024-12-07T22:26:00-05:00",
+    "started": "2024-12-07T22:39:28-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "10863A",
+      },
+      {
+        "color": "red",
+        "number": "10863B",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200596,
+    "name": "TeamWork #30",
+    "scheduled": "2024-12-07T22:28:00-05:00",
+    "started": "2024-12-07T22:40:42-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "70909C",
+      },
+      {
+        "color": "red",
+        "number": "10863D",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200597,
+    "name": "TeamWork #31",
+    "scheduled": "2024-12-07T22:30:00-05:00",
+    "started": "2024-12-07T22:41:55-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706A",
+      },
+      {
+        "color": "red",
+        "number": "13205A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200598,
+    "name": "TeamWork #32",
+    "scheduled": "2024-12-07T22:32:00-05:00",
+    "started": "2024-12-07T22:45:20-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706F",
+      },
+      {
+        "color": "red",
+        "number": "2706E",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200599,
+    "name": "TeamWork #33",
+    "scheduled": "2024-12-07T22:34:00-05:00",
+    "started": "2024-12-07T22:46:34-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "5354B",
+      },
+      {
+        "color": "red",
+        "number": "6626A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200600,
+    "name": "TeamWork #34",
+    "scheduled": "2024-12-07T22:36:00-05:00",
+    "started": "2024-12-07T22:48:42-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "4815A",
+      },
+      {
+        "color": "red",
+        "number": "2706C",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200601,
+    "name": "TeamWork #35",
+    "scheduled": "2024-12-07T22:38:00-05:00",
+    "started": "2024-12-07T22:50:15-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "26054B",
+      },
+      {
+        "color": "red",
+        "number": "20230A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200602,
+    "name": "TeamWork #36",
+    "scheduled": "2024-12-07T22:40:00-05:00",
+    "started": "2024-12-07T22:51:43-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230D",
+      },
+      {
+        "color": "red",
+        "number": "13520A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200603,
+    "name": "TeamWork #37",
+    "scheduled": "2024-12-07T22:42:00-05:00",
+    "started": "2024-12-07T22:53:59-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "4815B",
+      },
+      {
+        "color": "red",
+        "number": "3415B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200604,
+    "name": "TeamWork #38",
+    "scheduled": "2024-12-07T22:44:00-05:00",
+    "started": "2024-12-07T22:57:11-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "21169E",
+      },
+      {
+        "color": "red",
+        "number": "20230C",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200605,
+    "name": "TeamWork #39",
+    "scheduled": "2024-12-07T22:46:00-05:00",
+    "started": "2024-12-07T22:59:20-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13205B",
+      },
+      {
+        "color": "red",
+        "number": "10863D",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200606,
+    "name": "TeamWork #40",
+    "scheduled": "2024-12-07T22:48:00-05:00",
+    "started": "2024-12-07T23:01:28-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "26054A",
+      },
+      {
+        "color": "red",
+        "number": "21119A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200607,
+    "name": "TeamWork #41",
+    "scheduled": "2024-12-07T22:50:00-05:00",
+    "started": "2024-12-07T23:02:59-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "4206A",
+      },
+      {
+        "color": "red",
+        "number": "3415A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200608,
+    "name": "TeamWork #42",
+    "scheduled": "2024-12-07T22:52:00-05:00",
+    "started": "2024-12-07T23:04:21-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13520B",
+      },
+      {
+        "color": "red",
+        "number": "5354A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200609,
+    "name": "TeamWork #43",
+    "scheduled": "2024-12-07T22:54:00-05:00",
+    "started": "2024-12-07T23:06:29-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "21119B",
+      },
+      {
+        "color": "red",
+        "number": "70909S",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200610,
+    "name": "TeamWork #44",
+    "scheduled": "2024-12-07T22:56:00-05:00",
+    "started": "2024-12-07T23:10:07-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230B",
+      },
+      {
+        "color": "red",
+        "number": "10863B",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200611,
+    "name": "TeamWork #45",
+    "scheduled": "2024-12-07T22:58:00-05:00",
+    "started": "2024-12-07T23:11:16-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "70909C",
+      },
+      {
+        "color": "red",
+        "number": "10863A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200612,
+    "name": "TeamWork #46",
+    "scheduled": "2024-12-07T23:00:00-05:00",
+    "started": "2024-12-07T23:12:30-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13205A",
+      },
+      {
+        "color": "red",
+        "number": "5354B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200613,
+    "name": "TeamWork #47",
+    "scheduled": "2024-12-07T23:02:00-05:00",
+    "started": "2024-12-07T23:15:03-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706C",
+      },
+      {
+        "color": "red",
+        "number": "2706E",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200614,
+    "name": "TeamWork #48",
+    "scheduled": "2024-12-07T23:04:00-05:00",
+    "started": "2024-12-07T23:16:24-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "26054A",
+      },
+      {
+        "color": "red",
+        "number": "2706F",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200615,
+    "name": "TeamWork #49",
+    "scheduled": "2024-12-07T23:06:00-05:00",
+    "started": "2024-12-07T23:19:15-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "6626A",
+      },
+      {
+        "color": "red",
+        "number": "21169E",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200616,
+    "name": "TeamWork #50",
+    "scheduled": "2024-12-07T23:08:00-05:00",
+    "started": "2024-12-07T23:20:41-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230A",
+      },
+      {
+        "color": "red",
+        "number": "13520B",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200617,
+    "name": "TeamWork #51",
+    "scheduled": "2024-12-07T23:10:00-05:00",
+    "started": "2024-12-07T23:21:49-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706A",
+      },
+      {
+        "color": "red",
+        "number": "4815B",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200618,
+    "name": "TeamWork #52",
+    "scheduled": "2024-12-07T23:12:00-05:00",
+    "started": "2024-12-07T23:24:31-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "3415A",
+      },
+      {
+        "color": "red",
+        "number": "26054B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200619,
+    "name": "TeamWork #53",
+    "scheduled": "2024-12-07T23:14:00-05:00",
+    "started": "2024-12-07T23:25:43-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230C",
+      },
+      {
+        "color": "red",
+        "number": "13520A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200620,
+    "name": "TeamWork #54",
+    "scheduled": "2024-12-07T23:16:00-05:00",
+    "started": "2024-12-07T23:26:51-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "21119B",
+      },
+      {
+        "color": "red",
+        "number": "4815A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200621,
+    "name": "TeamWork #55",
+    "scheduled": "2024-12-07T23:18:00-05:00",
+    "started": "2024-12-07T23:30:32-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "70909S",
+      },
+      {
+        "color": "red",
+        "number": "4206A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200622,
+    "name": "TeamWork #56",
+    "scheduled": "2024-12-07T23:20:00-05:00",
+    "started": "2024-12-07T23:31:44-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "70909C",
+      },
+      {
+        "color": "red",
+        "number": "20230B",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200623,
+    "name": "TeamWork #57",
+    "scheduled": "2024-12-07T23:22:00-05:00",
+    "started": "2024-12-07T23:32:55-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "10863D",
+      },
+      {
+        "color": "red",
+        "number": "21119A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200624,
+    "name": "TeamWork #58",
+    "scheduled": "2024-12-07T23:24:00-05:00",
+    "started": "2024-12-07T23:35:45-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13205B",
+      },
+      {
+        "color": "red",
+        "number": "5354A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200625,
+    "name": "TeamWork #59",
+    "scheduled": "2024-12-07T23:26:00-05:00",
+    "started": "2024-12-08T00:24:54-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "10863B",
+      },
+      {
+        "color": "red",
+        "number": "20230D",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200626,
+    "name": "TeamWork #60",
+    "scheduled": "2024-12-07T23:28:00-05:00",
+    "started": "2024-12-07T23:39:15-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "3415B",
+      },
+      {
+        "color": "red",
+        "number": "10863A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200627,
+    "name": "TeamWork #61",
+    "scheduled": "2024-12-08T00:30:00-05:00",
+    "started": "2024-12-08T01:29:53-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230C",
+      },
+      {
+        "color": "red",
+        "number": "2706C",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200628,
+    "name": "TeamWork #62",
+    "scheduled": "2024-12-08T00:32:00-05:00",
+    "started": "2024-12-08T00:34:23-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13205A",
+      },
+      {
+        "color": "red",
+        "number": "70909S",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200629,
+    "name": "TeamWork #63",
+    "scheduled": "2024-12-08T00:34:00-05:00",
+    "started": "2024-12-08T00:35:46-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "4815A",
+      },
+      {
+        "color": "red",
+        "number": "4206A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200630,
+    "name": "TeamWork #64",
+    "scheduled": "2024-12-08T00:36:00-05:00",
+    "started": "2024-12-08T00:37:02-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "6626A",
+      },
+      {
+        "color": "red",
+        "number": "3415A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200631,
+    "name": "TeamWork #65",
+    "scheduled": "2024-12-08T00:38:00-05:00",
+    "started": "2024-12-08T00:40:12-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "21119A",
+      },
+      {
+        "color": "red",
+        "number": "20230B",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200632,
+    "name": "TeamWork #66",
+    "scheduled": "2024-12-08T00:40:00-05:00",
+    "started": "2024-12-08T00:41:26-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "26054B",
+      },
+      {
+        "color": "red",
+        "number": "13205B",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200633,
+    "name": "TeamWork #67",
+    "scheduled": "2024-12-08T00:42:00-05:00",
+    "started": "2024-12-08T00:42:42-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706E",
+      },
+      {
+        "color": "red",
+        "number": "10863A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200634,
+    "name": "TeamWork #68",
+    "scheduled": "2024-12-08T00:44:00-05:00",
+    "started": "2024-12-08T00:47:20-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230A",
+      },
+      {
+        "color": "red",
+        "number": "13520A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200635,
+    "name": "TeamWork #69",
+    "scheduled": "2024-12-08T00:46:00-05:00",
+    "started": "2024-12-08T00:48:29-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "5354B",
+      },
+      {
+        "color": "red",
+        "number": "2706F",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200636,
+    "name": "TeamWork #70",
+    "scheduled": "2024-12-08T00:48:00-05:00",
+    "started": "2024-12-08T00:49:40-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "26054A",
+      },
+      {
+        "color": "red",
+        "number": "4815B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200637,
+    "name": "TeamWork #71",
+    "scheduled": "2024-12-08T00:50:00-05:00",
+    "started": "2024-12-08T00:51:07-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230D",
+      },
+      {
+        "color": "red",
+        "number": "70909C",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200638,
+    "name": "TeamWork #72",
+    "scheduled": "2024-12-08T00:52:00-05:00",
+    "started": "2024-12-08T00:52:18-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "21169E",
+      },
+      {
+        "color": "red",
+        "number": "10863D",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200639,
+    "name": "TeamWork #73",
+    "scheduled": "2024-12-08T00:54:00-05:00",
+    "started": "2024-12-08T00:53:31-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706A",
+      },
+      {
+        "color": "red",
+        "number": "13520B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200640,
+    "name": "TeamWork #74",
+    "scheduled": "2024-12-08T00:56:00-05:00",
+    "started": "2024-12-08T00:55:31-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "10863B",
+      },
+      {
+        "color": "red",
+        "number": "5354A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200641,
+    "name": "TeamWork #75",
+    "scheduled": "2024-12-08T00:58:00-05:00",
+    "started": "2024-12-08T00:58:47-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "3415B",
+      },
+      {
+        "color": "red",
+        "number": "21119B",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200642,
+    "name": "TeamWork #76",
+    "scheduled": "2024-12-08T01:00:00-05:00",
+    "started": "2024-12-08T00:59:58-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "21119A",
+      },
+      {
+        "color": "red",
+        "number": "26054B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200643,
+    "name": "TeamWork #77",
+    "scheduled": "2024-12-08T01:02:00-05:00",
+    "started": "2024-12-08T01:01:21-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13520A",
+      },
+      {
+        "color": "red",
+        "number": "4815B",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200644,
+    "name": "TeamWork #78",
+    "scheduled": "2024-12-08T01:04:00-05:00",
+    "started": "2024-12-08T01:02:28-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706C",
+      },
+      {
+        "color": "red",
+        "number": "4206A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200645,
+    "name": "TeamWork #79",
+    "scheduled": "2024-12-08T01:06:00-05:00",
+    "started": "2024-12-08T01:05:54-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "10863D",
+      },
+      {
+        "color": "red",
+        "number": "20230A",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200646,
+    "name": "TeamWork #80",
+    "scheduled": "2024-12-08T01:08:00-05:00",
+    "started": "2024-12-08T01:08:17-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "20230C",
+      },
+      {
+        "color": "red",
+        "number": "26054A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200647,
+    "name": "TeamWork #81",
+    "scheduled": "2024-12-08T01:10:00-05:00",
+    "started": "2024-12-08T01:09:28-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706E",
+      },
+      {
+        "color": "red",
+        "number": "20230B",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200648,
+    "name": "TeamWork #82",
+    "scheduled": "2024-12-08T01:12:00-05:00",
+    "started": "2024-12-08T01:11:29-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "3415A",
+      },
+      {
+        "color": "red",
+        "number": "3415B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200649,
+    "name": "TeamWork #83",
+    "scheduled": "2024-12-08T01:14:00-05:00",
+    "started": "2024-12-08T01:14:01-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "5354A",
+      },
+      {
+        "color": "red",
+        "number": "6626A",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200650,
+    "name": "TeamWork #84",
+    "scheduled": "2024-12-08T01:16:00-05:00",
+    "started": "2024-12-08T01:16:08-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13205A",
+      },
+      {
+        "color": "red",
+        "number": "20230D",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200651,
+    "name": "TeamWork #85",
+    "scheduled": "2024-12-08T01:18:00-05:00",
+    "started": "2024-12-08T01:18:51-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "70909S",
+      },
+      {
+        "color": "red",
+        "number": "10863B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200652,
+    "name": "TeamWork #86",
+    "scheduled": "2024-12-08T01:20:00-05:00",
+    "started": "2024-12-08T01:20:07-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "70909C",
+      },
+      {
+        "color": "red",
+        "number": "13520B",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200653,
+    "name": "TeamWork #87",
+    "scheduled": "2024-12-08T01:22:00-05:00",
+    "started": "2024-12-08T01:21:19-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "13205B",
+      },
+      {
+        "color": "red",
+        "number": "4815A",
+      },
+    ],
+  },
+  {
+    "field": "Field 1",
+    "id": 92200654,
+    "name": "TeamWork #88",
+    "scheduled": "2024-12-08T01:24:00-05:00",
+    "started": "2024-12-08T01:23:21-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "2706F",
+      },
+      {
+        "color": "red",
+        "number": "21119B",
+      },
+    ],
+  },
+  {
+    "field": "Field 2",
+    "id": 92200655,
+    "name": "TeamWork #89",
+    "scheduled": "2024-12-08T01:26:00-05:00",
+    "started": "2024-12-08T01:25:53-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "10863A",
+      },
+      {
+        "color": "red",
+        "number": "21169E",
+      },
+    ],
+  },
+  {
+    "field": "Field 3",
+    "id": 92200656,
+    "name": "TeamWork #90",
+    "scheduled": "2024-12-08T01:28:00-05:00",
+    "started": "2024-12-08T01:27:03-05:00",
+    "teamNumbers": [
+      {
+        "color": "blue",
+        "number": "5354B",
+      },
+      {
+        "color": "red",
+        "number": "2706A",
+      },
+    ],
+  },
+]
+`;
+
+exports[`VEX Events download > lists rankings for one division 1`] = `
+[
+  {
+    "divisionId": 1,
+    "rank": 1,
+    "teamNumber": "6626A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 2,
+    "teamNumber": "4815A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 3,
+    "teamNumber": "4815B",
+  },
+  {
+    "divisionId": 1,
+    "rank": 4,
+    "teamNumber": "10863A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 5,
+    "teamNumber": "2706E",
+  },
+  {
+    "divisionId": 1,
+    "rank": 6,
+    "teamNumber": "21119B",
+  },
+  {
+    "divisionId": 1,
+    "rank": 7,
+    "teamNumber": "3415A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 8,
+    "teamNumber": "2706C",
+  },
+  {
+    "divisionId": 1,
+    "rank": 9,
+    "teamNumber": "13205A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 10,
+    "teamNumber": "3415B",
+  },
+  {
+    "divisionId": 1,
+    "rank": 11,
+    "teamNumber": "13205B",
+  },
+  {
+    "divisionId": 1,
+    "rank": 12,
+    "teamNumber": "21169E",
+  },
+  {
+    "divisionId": 1,
+    "rank": 13,
+    "teamNumber": "26054B",
+  },
+  {
+    "divisionId": 1,
+    "rank": 14,
+    "teamNumber": "10863B",
+  },
+  {
+    "divisionId": 1,
+    "rank": 15,
+    "teamNumber": "5354A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 16,
+    "teamNumber": "20230D",
+  },
+  {
+    "divisionId": 1,
+    "rank": 17,
+    "teamNumber": "5354B",
+  },
+  {
+    "divisionId": 1,
+    "rank": 18,
+    "teamNumber": "2706A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 19,
+    "teamNumber": "26054A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 20,
+    "teamNumber": "21119A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 21,
+    "teamNumber": "2706F",
+  },
+  {
+    "divisionId": 1,
+    "rank": 22,
+    "teamNumber": "4206A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 23,
+    "teamNumber": "20230A",
+  },
+  {
+    "divisionId": 1,
+    "rank": 24,
+    "teamNumber": "70909S",
+  },
+  {
+    "divisionId": 1,
+    "rank": 25,
+    "teamNumber": "13520B",
+  },
+  {
+    "divisionId": 1,
+    "rank": 26,
+    "teamNumber": "20230C",
+  },
+  {
+    "divisionId": 1,
+    "rank": 27,
+    "teamNumber": "10863D",
+  },
+  {
+    "divisionId": 1,
+    "rank": 28,
+    "teamNumber": "20230B",
+  },
+  {
+    "divisionId": 1,
+    "rank": 29,
+    "teamNumber": "70909C",
+  },
+  {
+    "divisionId": 1,
+    "rank": 30,
+    "teamNumber": "13520A",
+  },
+]
+`;
+
+exports[`VEX Events download > lists skills 1`] = `
+[
+  {
+    "driverScore": 100,
+    "overallScore": 200,
+    "programmingScore": 100,
+    "rank": 1,
+    "teamId": 105118,
+    "teamNumber": "4815B",
+  },
+  {
+    "driverScore": 100,
+    "overallScore": 113,
+    "programmingScore": 13,
+    "rank": 2,
+    "teamId": 160887,
+    "teamNumber": "6626A",
+  },
+  {
+    "driverScore": 100,
+    "overallScore": 105,
+    "programmingScore": 5,
+    "rank": 3,
+    "teamId": 175243,
+    "teamNumber": "2706E",
+  },
+  {
+    "driverScore": 64,
+    "overallScore": 104,
+    "programmingScore": 40,
+    "rank": 4,
+    "teamId": 163901,
+    "teamNumber": "70909S",
+  },
+  {
+    "driverScore": 100,
+    "overallScore": 100,
+    "programmingScore": 0,
+    "rank": 5,
+    "teamId": 103059,
+    "teamNumber": "4815A",
+  },
+  {
+    "driverScore": 88,
+    "overallScore": 89,
+    "programmingScore": 1,
+    "rank": 6,
+    "teamId": 126532,
+    "teamNumber": "13205B",
+  },
+  {
+    "driverScore": 88,
+    "overallScore": 88,
+    "programmingScore": 0,
+    "rank": 7,
+    "teamId": 126531,
+    "teamNumber": "13205A",
+  },
+  {
+    "driverScore": 88,
+    "overallScore": 88,
+    "programmingScore": 0,
+    "rank": 8,
+    "teamId": 62270,
+    "teamNumber": "10863A",
+  },
+  {
+    "driverScore": 76,
+    "overallScore": 76,
+    "programmingScore": 0,
+    "rank": 9,
+    "teamId": 175244,
+    "teamNumber": "2706F",
+  },
+  {
+    "driverScore": 64,
+    "overallScore": 64,
+    "programmingScore": 0,
+    "rank": 10,
+    "teamId": 129461,
+    "teamNumber": "3415A",
+  },
+  {
+    "driverScore": 64,
+    "overallScore": 64,
+    "programmingScore": 0,
+    "rank": 11,
+    "teamId": 175105,
+    "teamNumber": "13520B",
+  },
+  {
+    "driverScore": 52,
+    "overallScore": 52,
+    "programmingScore": 0,
+    "rank": 12,
+    "teamId": 79721,
+    "teamNumber": "10863B",
+  },
+  {
+    "driverScore": 43,
+    "overallScore": 43,
+    "programmingScore": 0,
+    "rank": 13,
+    "teamId": 104028,
+    "teamNumber": "2706C",
+  },
+  {
+    "driverScore": 33,
+    "overallScore": 33,
+    "programmingScore": 0,
+    "rank": 14,
+    "teamId": 181592,
+    "teamNumber": "26054B",
+  },
+  {
+    "driverScore": 26,
+    "overallScore": 31,
+    "programmingScore": 5,
+    "rank": 15,
+    "teamId": 181990,
+    "teamNumber": "10863D",
+  },
+  {
+    "driverScore": 26,
+    "overallScore": 26,
+    "programmingScore": 0,
+    "rank": 16,
+    "teamId": 129462,
+    "teamNumber": "3415B",
+  },
+  {
+    "driverScore": 18,
+    "overallScore": 18,
+    "programmingScore": 0,
+    "rank": 17,
+    "teamId": 167515,
+    "teamNumber": "20230A",
+  },
+  {
+    "driverScore": 18,
+    "overallScore": 18,
+    "programmingScore": 0,
+    "rank": 18,
+    "teamId": 102496,
+    "teamNumber": "2706A",
+  },
+  {
+    "driverScore": 18,
+    "overallScore": 18,
+    "programmingScore": 0,
+    "rank": 19,
+    "teamId": 163783,
+    "teamNumber": "70909C",
+  },
+  {
+    "driverScore": 5,
+    "overallScore": 5,
+    "programmingScore": 0,
+    "rank": 20,
+    "teamId": 182306,
+    "teamNumber": "4206A",
+  },
+  {
+    "driverScore": 5,
+    "overallScore": 5,
+    "programmingScore": 0,
+    "rank": 21,
+    "teamId": 178754,
+    "teamNumber": "20230D",
+  },
+  {
+    "driverScore": 1,
+    "overallScore": 1,
+    "programmingScore": 0,
+    "rank": 22,
+    "teamId": 136716,
+    "teamNumber": "5354B",
+  },
+  {
+    "driverScore": 0,
+    "overallScore": 0,
+    "programmingScore": 0,
+    "rank": 23,
+    "teamId": 167516,
+    "teamNumber": "20230B",
+  },
+  {
+    "driverScore": 0,
+    "overallScore": 0,
+    "programmingScore": 0,
+    "rank": 24,
+    "teamId": 136715,
+    "teamNumber": "5354A",
+  },
+]
+`;

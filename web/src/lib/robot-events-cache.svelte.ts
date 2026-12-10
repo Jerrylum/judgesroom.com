@@ -8,7 +8,8 @@ import {
 	type RobotEventsCacheUpdate,
 	type RobotEventsResource
 } from '@judgesroom.com/protocol/src/robotevents-insight';
-import { downloadRobotEventsResources, getRobotEventsClient } from './robotevents-source';
+import { downloadRobotEventsResources } from '@judgesroom.com/robotevents/src/download';
+import { getRobotEventsClient } from './robotevents-source';
 import { app } from './index.svelte';
 import { errorToString } from './utils.svelte';
 

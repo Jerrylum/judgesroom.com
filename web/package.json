@@ -50,6 +50,7 @@
 	"dependencies": {
 		"@jerrylum/wrpc": "^2.0.0",
 		"@judgesroom.com/protocol": "workspace:*",
+		"@judgesroom.com/robotevents": "workspace:*",
 		"crypto-js": "^4.2.0",
 		"dompurify": "^3.3.1",
 		"events": "^3.3.0",

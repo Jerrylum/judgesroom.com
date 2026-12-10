@@ -36,6 +36,7 @@
 		"@hono/zod-openapi": "^1.6.3",
 		"@jerrylum/wrpc": "^2.0.0",
 		"@judgesroom.com/protocol": "workspace:*",
+		"@judgesroom.com/robotevents": "workspace:*",
 		"@judgesroom.com/web": "workspace:*",
 		"@scalar/hono-api-reference": "^0.12.26",
 		"drizzle-orm": "^0.45.2",

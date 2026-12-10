@@ -1,0 +1,19 @@
+{
+	"name": "@judgesroom.com/robotevents",
+	"version": "0.0.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"check": "tsc --noEmit",
+		"test:unit": "vitest",
+		"test": "bun run test:unit -- --run"
+	},
+	"dependencies": {
+		"@judgesroom.com/protocol": "workspace:*",
+		"events.vex": "^7.0.1"
+	},
+	"devDependencies": {
+		"typescript": "^5.5.2",
+		"vitest": "^4.1.12"
+	}
+}
