@@ -284,6 +284,15 @@ export const robotEventsCache = sqliteTable('RobotEventsCache', {
 });
 
 /**
+ * Room secrets. One row per kind. Event setup does not read or write this table, and its rows are not sent to clients.
+ * `content` stays recoverable: the Worker has to present a VEX Events API Token upstream.
+ */
+export const secretVault = sqliteTable('SecretVault', {
+	type: text('type', { enum: ['robot_events_api_token'] }).primaryKey(),
+	content: text('content').notNull()
+});
+
+/**
  * Bearer API keys. `id` is SHA-256 of the key id. The key id itself is not stored.
  * The list shows the first 8 hex characters of this hash. A tool hashes the key id from its token to get the same characters.
  */

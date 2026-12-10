@@ -35,12 +35,16 @@ import {
 import type { RoomApiStub } from './dispatch';
 import initializeJudgesRoomSkill from '../../../docs/skills/initialize-judges-room.md';
 import { ROOM_API_DESCRIPTION, withRequestOrigin } from './description';
+import { handleRobotEventsFetch, ROBOT_EVENTS_FETCH_CORS_METHODS, type RobotEventsFetchStub } from './robotevents-fetch';
+import { RobotEventsFetchRequestSchema } from '@judgesroom.com/protocol/src/robotevents-fetch';
 
 export type { RoomApiCall, RoomApiStub } from './dispatch';
 
 type RoomApiEnv = {
 	Bindings: {
-		WEBSOCKET_HIBERNATION_SERVER: RoomApiNamespace<RoomApiStub>;
+		WEBSOCKET_HIBERNATION_SERVER: RoomApiNamespace<RoomApiStub & RobotEventsFetchStub>;
+		/** Blank means this process accepts authMethod `room` and rejects `seal`. */
+		ROOM_API_TOKEN_SEAL_KEY?: string;
 	};
 };
 
@@ -577,6 +581,80 @@ roomApi.openapi(
 );
 roomApi.all(issueApiKeyRoute.path, (c) => rejectRoomApiMethod(c.req.raw, ISSUE_API_KEY_CORS_METHODS));
 
+const robotEventsFetchError = z
+	.object({
+		error: z.enum([
+			'invalid_request',
+			'seal_required',
+			'room_required',
+			'invalid_seal',
+			'seal_key_invalid',
+			'unauthorized',
+			'not_implemented'
+		])
+	})
+	.meta({ ref: 'RobotEventsFetchError' });
+
+const robotEventsFetchRoute = createRoute({
+	method: 'post',
+	path: '/api/v1/robotevents/fetch',
+	operationId: 'fetchRobotEvents',
+	tags: ['VEX Events'],
+	summary: 'Fetch VEX Events lists',
+	description:
+		'Fetches VEX Events lists for one event and division. This call does not use a room API key. Send `authMethod: "seal"` with `sealToken` when the server has a seal key. The seal is checked on the worker and the room is not called. Send `authMethod: "room"` with `roomId` when the server has no seal key. The room may store a different `eventId` or `divisionId`. When access control is off, `authToken` is ignored. When access control is on, `authToken` must be a judge or Judge Advisor token. A missing room is unauthorized. The upstream VEX Events request is not implemented, so a request that passes these checks returns `not_implemented`.',
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: RobotEventsFetchRequestSchema
+				}
+			}
+		}
+	},
+	responses: {
+		400: {
+			description: 'The body is not a fetch request.',
+			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'invalid_request' } } }
+		},
+		401: {
+			description: 'The seal does not open, the room does not exist, or access control is on and the auth token is missing or unknown.',
+			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'invalid_seal' } } }
+		},
+		409: {
+			description: 'The auth method does not match the server. A seal key requires `seal`. No seal key requires `room`.',
+			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'seal_required' } } }
+		},
+		405: text('This endpoint only accepts POST.', 'Method not allowed'),
+		500: {
+			description: 'The server seal key is set and is not 32 bytes of base64.',
+			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'seal_key_invalid' } } }
+		},
+		501: {
+			description: 'The request is allowed, and the upstream VEX Events fetch is not implemented.',
+			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'not_implemented' } } }
+		}
+	}
+});
+
+roomApi.openapi(
+	robotEventsFetchRoute,
+	((c: Context<RoomApiEnv>) =>
+		handleRobotEventsFetch(
+			c.req.raw,
+			c.env,
+			c.env.WEBSOCKET_HIBERNATION_SERVER,
+			(c.req as { valid: (target: 'json') => unknown }).valid('json')
+		)) as never,
+	((_result: { success: boolean }, c: Context<RoomApiEnv>) => {
+		if (!_result.success) {
+			return withApiCors(c.req.raw, Response.json({ error: 'invalid_request' }, { status: 400 }), ROBOT_EVENTS_FETCH_CORS_METHODS);
+		}
+	}) as never
+);
+roomApi.all(robotEventsFetchRoute.path, (c) => rejectRoomApiMethod(c.req.raw, ROBOT_EVENTS_FETCH_CORS_METHODS));
+
 roomApi.doc('/api/v1/openapi.json', (c) => ({
 	openapi: '3.0.0',
 	info: {
@@ -598,6 +676,10 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 		{
 			name: 'API keys',
 			description: 'Create a room API key from a join link. Later calls use the key this returns.'
+		},
+		{
+			name: 'VEX Events',
+			description: 'VEX Events lists for one event and division. This call does not use a room API key.'
 		}
 	]
 }));

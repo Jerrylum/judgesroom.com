@@ -6,7 +6,7 @@ import { addJudgeGroupForApi, readJudgeGroups, reassignJudgeGroupTeamsForApi, re
 import { createApiKeyFromJoin } from './issue-api-key';
 import type { ServerContext } from '../server-router';
 
-/** One Durable Object call for every `/api/v1` route. Add an operation here when a route is added. */
+/** One Durable Object call for a bearer `/api/v1` route. Add an operation here when a bearer route is added. */
 export type RoomApiCall =
 	| { operation: 'getEvent'; keyIdHex: string }
 	| { operation: 'getTeams'; keyIdHex: string }

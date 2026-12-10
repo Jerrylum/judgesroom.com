@@ -34,6 +34,8 @@ import { createJudgesRoomRecord } from './routes/handshake';
 import { consumeReadBudget, consumeWriteBudget } from './rate-limit';
 import { roomApi } from './api/app';
 import { dispatchRoomApi, type RoomApiCall } from './api/dispatch';
+import { readRobotEventsApiToken } from './secret-vault';
+import { resolveClientAuthentication } from './access/tokens';
 
 export { CachedMedia } from './media/cached-media';
 
@@ -209,7 +211,22 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		};
 	}
 
-	async getMetadata() {
+	async isAuthenticated(auth: string): Promise<boolean> {
+		const meta = await this.getMetadata();
+		if (!meta) {
+			return false;
+		}
+		if (!meta.accessControlEnabled) {
+			return true;
+		}
+		return (await resolveClientAuthentication(this.db, auth)) !== null;
+	}
+
+	async getRoomRobotEventsApiToken(): Promise<string> {
+		return readRobotEventsApiToken(this.db);
+	}
+
+	async getMetadata(): Promise<typeof metadata.$inferSelect | null> {
 		if (!this.network.isRunning()) {
 			return null;
 		}

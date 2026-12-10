@@ -4,6 +4,7 @@ import type { RoomApiNamespace } from './room-api';
 import { roomApi } from './app';
 import type { RoomApiCall, RoomApiStub } from './dispatch';
 import { ROOM_API_DESCRIPTION, withRequestOrigin } from './description';
+import type { RobotEventsFetchStub } from './robotevents-fetch';
 
 const roomId = '11'.repeat(32);
 
@@ -22,7 +23,7 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 			return { name };
 		},
 		get() {
-			const stub: RoomApiStub = {
+			const stub: RoomApiStub & RobotEventsFetchStub = {
 				handleApiRequest: async (call: RoomApiCall) => {
 					calls.push(call.operation);
 					switch (call.operation) {
@@ -63,6 +64,14 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 								key: { id: 'ab'.repeat(32), name: 'Roster setup', scopes: ['event:read'], createdAt: 0, lastUsedAt: null }
 							});
 					}
+				},
+				isAuthenticated: async () => {
+					calls.push('isAuthenticated');
+					return false;
+				},
+				getRoomRobotEventsApiToken: async () => {
+					calls.push('getRoomRobotEventsApiToken');
+					return '';
 				}
 			};
 			return stub;
@@ -223,7 +232,8 @@ describe('room API app', () => {
 			'/api/v1/judge-groups',
 			'/api/v1/judge-groups/assignments',
 			'/api/v1/award-winners',
-			'/api/v1/rooms/{roomId}/api-keys'
+			'/api/v1/rooms/{roomId}/api-keys',
+			'/api/v1/robotevents/fetch'
 		]);
 		const issuePath = spec.paths['/api/v1/rooms/{roomId}/api-keys'] as { post?: { requestBody?: unknown } };
 		expect(issuePath.post?.requestBody).toBeTruthy();
@@ -242,6 +252,9 @@ describe('room API app', () => {
 		expect(spec.paths['/api/v1/event']?.get?.security).toEqual([{ bearerAuth: [] }]);
 		expect(spec.paths['/api/v1/teams']?.get?.security).toEqual([{ bearerAuth: [] }]);
 		expect(spec.paths['/api/v1/award-winners']?.get?.security).toEqual([{ bearerAuth: [] }]);
+		const fetchPath = spec.paths['/api/v1/robotevents/fetch'] as { post?: { security?: unknown; description?: string } };
+		expect(fetchPath.post?.security).toBeUndefined();
+		expect(fetchPath.post?.description).toContain('does not use a room API key');
 
 		const docs = await roomApi.request('https://judgesroom.com/api/docs');
 		expect(docs.status).toBe(200);
@@ -264,6 +277,33 @@ describe('room API app', () => {
 		const betaSpecResponse = await roomApi.request('https://beta.judgesroom.com/api/v1/openapi.json');
 		const betaSpec = (await betaSpecResponse.json()) as { info: { description: string } };
 		expect(betaSpec.info.description).toContain('https://beta.judgesroom.com/api/skills/initialize-judges-room.md');
+	});
+
+	it('fetches VEX Events without a room API key', async () => {
+		const rooms = namespace();
+		const env = { WEBSOCKET_HIBERNATION_SERVER: rooms };
+		const roomId = 'Ab3-_xY9QRstuvW012';
+		const response = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/robotevents/fetch', {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify({ authMethod: 'room', roomId, eventId: 58288, divisionId: 1 })
+			}),
+			undefined,
+			env
+		);
+		expect(response.status).toBe(401);
+		await expect(response.json()).resolves.toEqual({ error: 'unauthorized' });
+		expect(rooms.calls).toEqual([`name:${roomId}`, 'isAuthenticated']);
+
+		rooms.calls.length = 0;
+		const rejected = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/robotevents/fetch', { method: 'GET' }),
+			undefined,
+			env
+		);
+		expect(rejected.status).toBe(405);
+		expect(rooms.calls).toEqual([]);
 	});
 
 	it('opens a room by join-link id and rejects a room id before opening one', async () => {
