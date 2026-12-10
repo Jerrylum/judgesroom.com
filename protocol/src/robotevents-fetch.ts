@@ -1,14 +1,16 @@
 import { z } from 'zod';
 import { AuthTokenSchema } from './access';
 import { DivisionIdSchema, RobotEventsEventIdSchema } from './event';
+import { RobotEventsResourceSchema } from './robotevents-insight';
 import { RoomIdSchema } from './room-id';
 
 const shared = {
 	eventId: RobotEventsEventIdSchema,
-	divisionId: DivisionIdSchema
+	divisionId: DivisionIdSchema,
+	resources: z.array(RobotEventsResourceSchema).min(1)
 };
 
-/** `eventId` and `divisionId` sit outside the seal. Both auth methods send them. */
+/** `eventId`, `divisionId`, and `resources` sit outside the seal. Both auth methods send them. */
 export const RobotEventsFetchRequestSchema = z.discriminatedUnion('authMethod', [
 	z.object({
 		...shared,

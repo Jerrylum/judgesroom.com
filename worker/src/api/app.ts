@@ -598,7 +598,7 @@ const robotEventsFetchRoute = createRoute({
 	tags: ['VEX Events'],
 	summary: 'Fetch VEX Events lists',
 	description:
-		'Fetches VEX Events lists for one event and division. This call does not use a room API key. Send `authMethod: "seal"` with `sealToken` when the server has a seal key. The seal is checked on the worker and the room is not called. Send `authMethod: "room"` with `roomId` when the server has no seal key. The room may store a different `eventId` or `divisionId`. When access control is off, `authToken` is ignored. When access control is on, `authToken` must be a judge or Judge Advisor token. A missing room is unauthorized. The upstream VEX Events request is not implemented, so a request that passes these checks returns `not_implemented`.',
+		'Fetches the `resources` lists for one event and division. `resources` is `teams`, `rankings`, `skills`, or `matches`. This call does not use a room API key. Send `authMethod: "seal"` with `sealToken` when the server has a seal key. The seal is checked on the worker and the room is not called. Send `authMethod: "room"` with `roomId` when the server has no seal key. The room may store a different `eventId` or `divisionId`. When access control is off, `authToken` is ignored. When access control is on, `authToken` must be a judge or Judge Advisor token. A missing room is unauthorized. The upstream VEX Events request is not implemented, so a request that passes these checks returns `not_implemented`.',
 	request: {
 		body: {
 			required: true,

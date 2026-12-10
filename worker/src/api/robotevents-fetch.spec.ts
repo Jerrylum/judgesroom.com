@@ -9,13 +9,13 @@ const DIVISION_ID = 1;
 const SEAL_KEY = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
 const ROOM_TOKEN = 'room-vex-events-api-token';
 
-function post(body: unknown, origin?: string): Request {
+function post(body: Record<string, unknown>, origin?: string): Request {
 	const headers = new Headers({ 'content-type': 'application/json' });
 	if (origin) headers.set('Origin', origin);
 	return new Request('https://judgesroom.com/api/v1/robotevents/fetch', {
 		method: 'POST',
 		headers,
-		body: JSON.stringify(body)
+		body: JSON.stringify({ resources: ['teams'], ...body })
 	});
 }
 
@@ -139,10 +139,19 @@ describe('POST /api/v1/robotevents/fetch', () => {
 
 	it('rejects a body that is not a fetch request', async () => {
 		const response = await handleRobotEventsFetch(
-			post({ authMethod: 'seal' }),
+			post({ authMethod: 'seal', resources: undefined }),
 			{ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY },
 			namespace(true, { calls: [] })
 		);
 		expect(response.status).toBe(400);
+	});
+
+	it('rejects an empty or unknown resource list', async () => {
+		const rooms = namespace(true, { calls: [] });
+		const base = { authMethod: 'seal', sealToken: 'token', eventId: EVENT_ID, divisionId: DIVISION_ID };
+		const empty = await handleRobotEventsFetch(post({ ...base, resources: [] }), { ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }, rooms);
+		expect(empty.status).toBe(400);
+		const unknown = await handleRobotEventsFetch(post({ ...base, resources: ['awards'] }), { ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }, rooms);
+		expect(unknown.status).toBe(400);
 	});
 });

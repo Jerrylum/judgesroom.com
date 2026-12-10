@@ -12,7 +12,7 @@ export const ROBOT_EVENTS_FETCH_CORS_METHODS = 'POST, OPTIONS';
 /**
  * POST /api/v1/robotevents/fetch.
  * A seal key accepts only authMethod `seal` and does not call the room. No seal key accepts only authMethod `room`.
- * Either path stops here: the upstream VEX Events request is not implemented.
+ * `resources` names the lists to fetch. Either path stops here: the upstream VEX Events request is not implemented.
  * `parsedBody` is set when OpenAPI already read the request body.
  */
 export async function handleRobotEventsFetch(

@@ -287,7 +287,7 @@ describe('room API app', () => {
 			new Request('https://judgesroom.com/api/v1/robotevents/fetch', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify({ authMethod: 'room', roomId, eventId: 58288, divisionId: 1 })
+				body: JSON.stringify({ authMethod: 'room', roomId, eventId: 58288, divisionId: 1, resources: ['teams'] })
 			}),
 			undefined,
 			env
