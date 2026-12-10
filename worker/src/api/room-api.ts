@@ -50,17 +50,8 @@ export async function handleRoomApiRequest<TStub>(
 	request: Request,
 	namespace: RoomApiNamespace<TStub>,
 	invoke: (stub: NoInfer<TStub>, keyIdHex: string) => Promise<Response>,
-	options?: { method?: string; corsMethods?: string }
+	corsMethods = READ_CORS_METHODS
 ): Promise<Response> {
-	const method = options?.method ?? 'GET';
-	const corsMethods = options?.corsMethods ?? READ_CORS_METHODS;
-	if (request.method === 'OPTIONS') {
-		return withApiCors(request, new Response(null, { status: 204 }), corsMethods);
-	}
-	if (request.method !== method) {
-		return withApiCors(request, new Response('Method not allowed', { status: 405 }), corsMethods);
-	}
-
 	const header = request.headers.get('Authorization');
 	const bearer = header?.match(/^Bearer\s+(\S+)\s*$/i)?.[1];
 	const decoded = bearer ? decodeApiToken(bearer) : null;
@@ -92,13 +83,6 @@ function issueApiKeyInvalid(request: Request): Response {
 export async function handleIssueApiKeyRequest<
 	TStub extends { handleApiRequest(call: { operation: 'createApiKeyFromJoin'; body: unknown }): Promise<Response> }
 >(request: Request, namespace: RoomApiNamespace<TStub>, roomIdParam: string, body: unknown): Promise<Response> {
-	if (request.method === 'OPTIONS') {
-		return withApiCors(request, new Response(null, { status: 204 }), ISSUE_API_KEY_CORS_METHODS);
-	}
-	if (request.method !== 'POST') {
-		return withApiCors(request, new Response('Method not allowed', { status: 405 }), ISSUE_API_KEY_CORS_METHODS);
-	}
-
 	const roomId = parseRoomId(roomIdParam);
 	if (!roomId) {
 		return issueApiKeyInvalid(request);

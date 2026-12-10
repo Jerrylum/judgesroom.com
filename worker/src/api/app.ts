@@ -451,11 +451,7 @@ function mount(
 	// Hono's typed handler wants to rebuild it from the route schema.
 	roomApi.openapi(
 		route as never,
-		((c: Context<RoomApiEnv>) =>
-			handleRoomApiRequest(c.req.raw, c.env.WEBSOCKET_HIBERNATION_SERVER, invoke, {
-				method: route.method.toUpperCase(),
-				corsMethods
-			})) as never
+		((c: Context<RoomApiEnv>) => handleRoomApiRequest(c.req.raw, c.env.WEBSOCKET_HIBERNATION_SERVER, invoke, corsMethods)) as never
 	);
 }
 
@@ -472,7 +468,7 @@ function mountJson(
 				c.req.raw,
 				c.env.WEBSOCKET_HIBERNATION_SERVER,
 				(stub, keyIdHex) => invoke(stub, keyIdHex, (c.req as { valid: (target: 'json') => unknown }).valid('json')),
-				{ method: route.method.toUpperCase(), corsMethods }
+				corsMethods
 			)) as never,
 		((_result: { success: boolean }, c: Context<RoomApiEnv>) => {
 			if (!_result.success) {
