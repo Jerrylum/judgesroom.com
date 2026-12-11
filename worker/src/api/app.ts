@@ -51,9 +51,9 @@ type RoomApiEnv = {
 		WEBSOCKET_HIBERNATION_SERVER: RoomApiNamespace<RoomApiStub & RobotEventsFetchStub>;
 		/** Blank means this process accepts authMethod `room` and rejects `seal`. */
 		ROOM_API_TOKEN_SEAL_KEY?: string;
-		/** Private VEX Events API Token. A room without BYOT uses this. Blank tells the client to fetch itself. */
-		PRIVATE_ROBOTEVENTS_TOKEN?: string;
-		/** 300 per minute, one count per upstream page that uses the private token. */
+		/** Comma-separated private VEX Events API Tokens. A room without BYOT uses one of them. Blank tells the client to fetch itself. */
+		PRIVATE_ROBOTEVENTS_TOKENS?: string;
+		/** 300 per minute for the whole pool, one count per upstream page. */
 		ROBOTEVENTS_LIMITER: RateLimit;
 		/** 50 per minute for one room, one count per upstream page. Applies with BYOT and without it. */
 		ROBOTEVENTS_ROOM_LIMITER: RateLimit;
@@ -613,7 +613,7 @@ const robotEventsFetchRoute = createRoute({
 	tags: ['VEX Events'],
 	summary: 'Fetch VEX Events lists',
 	description:
-		'Fetches the `resources` lists for one event and division. `resources` is `teams`, `rankings`, `skills`, or `matches`. This call does not use a room API key. Send `authMethod: "seal"` with `sealToken` when the server has a seal key. The seal is checked on the worker and the room is not called. Send `authMethod: "room"` with `roomId` when the server has no seal key. The room may store a different `eventId` or `divisionId`. When access control is off, `authToken` is ignored. When access control is on, `authToken` must be a judge or Judge Advisor token. A missing room is unauthorized. A room may bring its own VEX Events API Token (BYOT). A room without BYOT uses the private server token. Each upstream page counts against that room, 50 per minute. A page that uses the private token also counts against a shared limit of 300 per minute. When neither token is set, the response is `use_client_pool`.',
+		'Fetches the `resources` lists for one event and division. `resources` is `teams`, `rankings`, `skills`, or `matches`. This call does not use a room API key. Send `authMethod: "seal"` with `sealToken` when the server has a seal key. The seal is checked on the worker and the room is not called. Send `authMethod: "room"` with `roomId` when the server has no seal key. The room may store a different `eventId` or `divisionId`. When access control is off, `authToken` is ignored. When access control is on, `authToken` must be a judge or Judge Advisor token. A missing room is unauthorized. A room may bring its own VEX Events API Token (BYOT). A room without BYOT uses one token from the private pool, chosen from the room id. Each upstream page counts against that room, 50 per minute. A page that uses the pool also counts against the shared pool limit, 300 per minute. When the room has no token and the pool is empty, the response is `use_client_pool`.',
 	request: {
 		body: {
 			required: true,
@@ -654,8 +654,7 @@ const robotEventsFetchRoute = createRoute({
 		},
 		405: text('This endpoint only accepts POST.', 'Method not allowed'),
 		429: {
-			description:
-				'The room has used its 50 upstream pages this minute, or the private VEX Events API Token has used its 300 pages this minute.',
+			description: 'The room has used its 50 upstream pages this minute, or the private token pool has used its 300 pages this minute.',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'rate_limited' } } }
 		},
 		500: {

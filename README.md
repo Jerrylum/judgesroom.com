@@ -156,10 +156,10 @@ Copy the printed value into `VALUE`, then store it. Run this from `worker/`:
 printf %s "$VALUE" | bunx wrangler secret put ROOM_API_TOKEN_SEAL_KEY --env production
 ```
 
-`PRIVATE_ROBOTEVENTS_TOKEN` is the private VEX Events API Token. A room may bring its own token (BYOT). A room without BYOT uses this secret. Each upstream page counts against that room, 50 per minute, with BYOT or without it. A page that uses this private token also counts against a shared limit of 300 per minute. Leave the secret unset and a room without BYOT is told to fetch from the browser. Copy the token from your VEX Events account into `VALUE`, then store it from `worker/`:
+`PRIVATE_ROBOTEVENTS_TOKENS` is the private VEX Events API Token pool. Separate tokens with commas. A room may bring its own token (BYOT). A room without BYOT uses one token from this pool, and the same room keeps the same token. Each upstream page counts against that room, 50 per minute, with BYOT or without it. A page that uses the pool also counts against a shared limit of 300 per minute. Leave the secret unset and a room without BYOT is told to fetch from the browser. Copy the tokens into `VALUE`, then store them from `worker/`:
 
 ```bash
-printf %s "$VALUE" | bunx wrangler secret put PRIVATE_ROBOTEVENTS_TOKEN --env production
+printf %s "$VALUE" | bunx wrangler secret put PRIVATE_ROBOTEVENTS_TOKENS --env production
 ```
 
 R2 bucket for interview photos:

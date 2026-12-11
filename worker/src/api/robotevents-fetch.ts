@@ -4,7 +4,7 @@ import { Client } from 'events.vex';
 import { openRoomApiTokenSealFromEnv } from '../room-api-token-seal';
 import type { RoomApiNamespace } from './room-api';
 
-/** One count per upstream page that uses the private VEX Events API Token. */
+/** One count per upstream page that uses any token in the private pool. */
 const ROBOTEVENTS_LIMIT_KEY = 'robotevents';
 
 export class RobotEventsRateLimitError extends Error {
@@ -16,9 +16,9 @@ export class RobotEventsRateLimitError extends Error {
 
 export type RobotEventsFetchEnv = {
 	ROOM_API_TOKEN_SEAL_KEY?: string;
-	/** Private VEX Events API Token. A room without BYOT uses this. Blank tells the client to fetch itself. */
-	PRIVATE_ROBOTEVENTS_TOKEN?: string;
-	/** 300 per minute, one count per upstream page that uses the private token. */
+	/** Comma-separated private VEX Events API Tokens. A room without BYOT uses one of them. Blank tells the client to fetch itself. */
+	PRIVATE_ROBOTEVENTS_TOKENS?: string;
+	/** 300 per minute for the whole pool, one count per upstream page. */
 	ROBOTEVENTS_LIMITER: RateLimit;
 	/** 50 per minute for one room, one count per upstream page. Applies with BYOT and without it. */
 	ROBOTEVENTS_ROOM_LIMITER: RateLimit;
@@ -26,7 +26,7 @@ export type RobotEventsFetchEnv = {
 
 /**
  * Counts key usage for one upstream page, then performs the request.
- * A page counts against the room. A page that uses the private token counts again on that shared limit.
+ * A page counts against the room. A page that uses the pool counts again on one shared limit, 300 per minute.
  */
 export function serverTokenFetch(options: { roomId: string; roomLimiter: RateLimit; privateLimiter?: RateLimit }): typeof fetch {
 	return async (input, init) => {
@@ -40,6 +40,24 @@ export function serverTokenFetch(options: { roomId: string; roomLimiter: RateLim
 	};
 }
 
+/** Splits a comma-separated pool and drops blank entries. */
+export function privateTokenPool(value: string | undefined): string[] {
+	return (value ?? '')
+		.split(',')
+		.map((token) => token.trim())
+		.filter((token) => token.length > 0);
+}
+
+/** The same room id always selects the same token. */
+export function selectPrivateToken(roomId: string, pool: readonly string[]): string | undefined {
+	if (pool.length === 0) return undefined;
+	let hash = 0;
+	for (let i = 0; i < roomId.length; i++) {
+		hash = Math.imul(hash, 31) + roomId.charCodeAt(i);
+	}
+	return pool[(hash >>> 0) % pool.length];
+}
+
 export interface RobotEventsFetchStub {
 	isAuthenticated(auth: string): Promise<boolean>;
 	getRoomRobotEventsApiToken(): Promise<string>;
@@ -50,8 +68,8 @@ export const ROBOT_EVENTS_FETCH_CORS_METHODS = 'POST, OPTIONS';
 /**
  * POST /api/v1/robotevents/fetch.
  * A seal key accepts only authMethod `seal` and does not call the room. No seal key accepts only authMethod `room`.
- * `resources` names the lists to fetch. A room may bring its own VEX Events API Token (BYOT). A room without BYOT uses `PRIVATE_ROBOTEVENTS_TOKEN`.
- * Each upstream page counts against that room, 50 per minute. A page that uses the private token also counts against the shared limit, 300 per minute.
+ * `resources` names the lists to fetch. A room may bring its own VEX Events API Token (BYOT). A room without BYOT uses one token from `PRIVATE_ROBOTEVENTS_TOKENS`, chosen from the room id.
+ * Each upstream page counts against that room, 50 per minute. A page that uses the pool also counts against the shared pool limit, 300 per minute.
  * When neither token is set, the response tells the client to fetch itself.
  * `parsedBody` is set when OpenAPI already read the request body.
  */
@@ -130,8 +148,8 @@ async function fetchRobotEventsFetches(
 	body: RobotEventsFetchRequest
 ): Promise<Response> {
 	const roomToken = roomApiToken.trim();
-	const privateToken = env.PRIVATE_ROBOTEVENTS_TOKEN?.trim() ?? '';
-	const token = roomToken || privateToken;
+	const selected = roomToken ? undefined : selectPrivateToken(roomId, privateTokenPool(env.PRIVATE_ROBOTEVENTS_TOKENS));
+	const token = roomToken || selected || '';
 	if (!token) {
 		return json(request, { error: 'use_client_pool', useClientPool: true }, 409);
 	}
@@ -142,7 +160,7 @@ async function fetchRobotEventsFetches(
 			fetch: serverTokenFetch({
 				roomId,
 				roomLimiter: env.ROBOTEVENTS_ROOM_LIMITER,
-				privateLimiter: roomToken ? undefined : env.ROBOTEVENTS_LIMITER
+				privateLimiter: selected ? env.ROBOTEVENTS_LIMITER : undefined
 			})
 		}
 	});

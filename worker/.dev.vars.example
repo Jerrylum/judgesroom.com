@@ -6,5 +6,5 @@ TURNSTILE_SECRET_KEY=
 # Set this to mint room API token seals in local dev. Leave empty to skip sealing.
 ROOM_API_TOKEN_SEAL_KEY=
 
-# Private VEX Events API Token. A room without BYOT (bring your own token) uses this. Leave empty and the fetch tells the client to fetch itself.
-PRIVATE_ROBOTEVENTS_TOKEN=
+# Comma-separated private VEX Events API Tokens. A room without BYOT (bring your own token) uses one, chosen from the room id. Leave empty and the fetch tells the client to fetch itself.
+PRIVATE_ROBOTEVENTS_TOKENS=

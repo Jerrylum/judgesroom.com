@@ -5,7 +5,9 @@ import { importRoomApiTokenSealKey, mintRoomApiTokenSeal } from '../room-api-tok
 import type { RoomApiNamespace } from './room-api';
 import {
 	handleRobotEventsFetch,
+	privateTokenPool,
 	RobotEventsRateLimitError,
+	selectPrivateToken,
 	serverTokenFetch,
 	type RobotEventsFetchEnv,
 	type RobotEventsFetchStub
@@ -125,7 +127,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 			post({ authMethod: 'seal', sealToken, eventId: EVENT_ID, divisionId: DIVISION_ID, resources: ['teams', 'rankings'] }),
 			fetchEnv({
 				ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY,
-				PRIVATE_ROBOTEVENTS_TOKEN: SERVER_TOKEN
+				PRIVATE_ROBOTEVENTS_TOKENS: SERVER_TOKEN
 			}),
 			namespace(true, calls)
 		);
@@ -177,7 +179,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 		const calls: { roomId?: string; calls: string[] } = { calls: [] };
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'room', roomId, eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKEN: SERVER_TOKEN }),
+			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKENS: SERVER_TOKEN }),
 			namespace(true, calls)
 		);
 		expect(response.status).toBe(200);
@@ -193,7 +195,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 	it('uses the private token for a room without BYOT, and counts pages', async () => {
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'room', roomId: generateRoomId(), eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKEN: SERVER_TOKEN }),
+			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKENS: SERVER_TOKEN }),
 			namespace(true, { calls: [] }, '')
 		);
 		expect(response.status).toBe(200);
@@ -206,7 +208,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 	it('tells the client to fetch when neither token is set', async () => {
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'room', roomId: generateRoomId(), eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKEN: '   ' }),
+			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKENS: '   ' }),
 			namespace(true, { calls: [] }, '')
 		);
 		expect(response.status).toBe(409);
@@ -219,7 +221,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 		vi.mocked(downloadRobotEventsResources).mockRejectedValueOnce(new RobotEventsRateLimitError());
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'room', roomId: generateRoomId(), eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKEN: SERVER_TOKEN, ROBOTEVENTS_LIMITER: limiter(false) }),
+			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKENS: SERVER_TOKEN, ROBOTEVENTS_LIMITER: limiter(false) }),
 			namespace(true, { calls: [] }, '')
 		);
 		expect(response.status).toBe(429);
@@ -312,6 +314,25 @@ describe('POST /api/v1/robotevents/fetch', () => {
 		}
 		expect(privateKeys).toEqual([]);
 		expect(upstream).not.toHaveBeenCalled();
+	});
+
+	it('splits the private token pool and keeps one token for a room', async () => {
+		expect(privateTokenPool(' token-a, ,token-b ')).toEqual(['token-a', 'token-b']);
+		expect(privateTokenPool(' , ')).toEqual([]);
+
+		const pool = ['token-a', 'token-b'];
+		const roomId = generateRoomId();
+		const selected = selectPrivateToken(roomId, pool);
+		expect(selected).toBeDefined();
+		expect(selectPrivateToken(roomId, pool)).toEqual(selected);
+
+		const response = await handleRobotEventsFetch(
+			post({ authMethod: 'room', roomId, eventId: EVENT_ID, divisionId: DIVISION_ID }),
+			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKENS: ' token-a, ,token-b ' }),
+			namespace(true, { calls: [] }, '')
+		);
+		expect(response.status).toBe(200);
+		expect(seen.tokens).toEqual([selected]);
 	});
 
 	it('rejects an empty or unknown resource list', async () => {
