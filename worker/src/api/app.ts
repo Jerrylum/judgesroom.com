@@ -37,6 +37,12 @@ import initializeJudgesRoomSkill from '../../../docs/skills/initialize-judges-ro
 import { ROOM_API_DESCRIPTION, withRequestOrigin } from './description';
 import { handleRobotEventsFetch, ROBOT_EVENTS_FETCH_CORS_METHODS, type RobotEventsFetchStub } from './robotevents-fetch';
 import { RobotEventsFetchRequestSchema } from '@judgesroom.com/protocol/src/robotevents-fetch';
+import {
+	RobotEventsMatchSchema,
+	RobotEventsRankingSchema,
+	RobotEventsSkillsSchema,
+	RobotEventsTeamSchema
+} from '@judgesroom.com/protocol/src/robotevents-insight';
 
 export type { RoomApiCall, RoomApiStub } from './dispatch';
 
@@ -45,6 +51,12 @@ type RoomApiEnv = {
 		WEBSOCKET_HIBERNATION_SERVER: RoomApiNamespace<RoomApiStub & RobotEventsFetchStub>;
 		/** Blank means this process accepts authMethod `room` and rejects `seal`. */
 		ROOM_API_TOKEN_SEAL_KEY?: string;
+		/** Private VEX Events API Token. A room without BYOT uses this. Blank tells the client to fetch itself. */
+		PRIVATE_ROBOTEVENTS_TOKEN?: string;
+		/** 300 per minute, one count per upstream page that uses the private token. */
+		ROBOTEVENTS_LIMITER: RateLimit;
+		/** 50 per minute for one room, one count per upstream page. Applies with BYOT and without it. */
+		ROBOTEVENTS_ROOM_LIMITER: RateLimit;
 	};
 };
 
@@ -586,8 +598,11 @@ const robotEventsFetchError = z
 			'invalid_seal',
 			'seal_key_invalid',
 			'unauthorized',
-			'not_implemented'
-		])
+			'use_client_pool',
+			'rate_limited',
+			'upstream_failed'
+		]),
+		useClientPool: z.literal(true).optional()
 	})
 	.meta({ ref: 'RobotEventsFetchError' });
 
@@ -598,7 +613,7 @@ const robotEventsFetchRoute = createRoute({
 	tags: ['VEX Events'],
 	summary: 'Fetch VEX Events lists',
 	description:
-		'Fetches the `resources` lists for one event and division. `resources` is `teams`, `rankings`, `skills`, or `matches`. This call does not use a room API key. Send `authMethod: "seal"` with `sealToken` when the server has a seal key. The seal is checked on the worker and the room is not called. Send `authMethod: "room"` with `roomId` when the server has no seal key. The room may store a different `eventId` or `divisionId`. When access control is off, `authToken` is ignored. When access control is on, `authToken` must be a judge or Judge Advisor token. A missing room is unauthorized. The upstream VEX Events request is not implemented, so a request that passes these checks returns `not_implemented`.',
+		'Fetches the `resources` lists for one event and division. `resources` is `teams`, `rankings`, `skills`, or `matches`. This call does not use a room API key. Send `authMethod: "seal"` with `sealToken` when the server has a seal key. The seal is checked on the worker and the room is not called. Send `authMethod: "room"` with `roomId` when the server has no seal key. The room may store a different `eventId` or `divisionId`. When access control is off, `authToken` is ignored. When access control is on, `authToken` must be a judge or Judge Advisor token. A missing room is unauthorized. A room may bring its own VEX Events API Token (BYOT). A room without BYOT uses the private server token. Each upstream page counts against that room, 50 per minute. A page that uses the private token also counts against a shared limit of 300 per minute. When neither token is set, the response is `use_client_pool`.',
 	request: {
 		body: {
 			required: true,
@@ -618,18 +633,38 @@ const robotEventsFetchRoute = createRoute({
 			description: 'The seal does not open, the room does not exist, or access control is on and the auth token is missing or unknown.',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'invalid_seal' } } }
 		},
+		200: {
+			description: 'The requested lists. Only the named resources are present.',
+			content: {
+				'application/json': {
+					schema: z.object({
+						teams: z.array(RobotEventsTeamSchema).optional(),
+						rankings: z.array(RobotEventsRankingSchema).optional(),
+						skills: z.array(RobotEventsSkillsSchema).optional(),
+						matches: z.array(RobotEventsMatchSchema).optional()
+					}),
+					example: { teams: [{ number: '1A', grade: 'Middle School' }] }
+				}
+			}
+		},
 		409: {
-			description: 'The auth method does not match the server. A seal key requires `seal`. No seal key requires `room`.',
+			description:
+				'The auth method does not match the server, or neither the room nor the server has a VEX Events API Token. A seal key requires `seal`. No seal key requires `room`. `use_client_pool` means the client should fetch the lists itself.',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'seal_required' } } }
 		},
 		405: text('This endpoint only accepts POST.', 'Method not allowed'),
+		429: {
+			description:
+				'The room has used its 50 upstream pages this minute, or the private VEX Events API Token has used its 300 pages this minute.',
+			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'rate_limited' } } }
+		},
 		500: {
 			description: 'The server seal key is set and is not 32 bytes of base64.',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'seal_key_invalid' } } }
 		},
-		501: {
-			description: 'The request is allowed, and the upstream VEX Events fetch is not implemented.',
-			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'not_implemented' } } }
+		502: {
+			description: 'VEX Events rejected or failed the upstream request.',
+			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'upstream_failed' } } }
 		}
 	}
 });

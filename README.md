@@ -141,20 +141,26 @@ Or, after `web` is already built:
 cd worker && bun run deploy
 ```
 
-Create a `ROOM_API_TOKEN_SEAL_KEY` for that deployment. The hosted Worker uses it to seal a room's VEX Events API Token. The script prints a new 32-byte key and does not save it.
+Set two Worker secrets for that deployment. For a beta deployment, use `--env beta` on both commands. For local `wrangler dev`, add the same names to `worker/.dev.vars`.
+
+`ROOM_API_TOKEN_SEAL_KEY` seals a room's VEX Events API Token. The script prints a new 32-byte key and does not save it.
 
 ```bash
 # From repo root
 bun run room-api-token-seal-key
 ```
 
-Copy the printed value into `VALUE`, then store it as a Worker secret. Run this from `worker/`:
+Copy the printed value into `VALUE`, then store it. Run this from `worker/`:
 
 ```bash
 printf %s "$VALUE" | bunx wrangler secret put ROOM_API_TOKEN_SEAL_KEY --env production
 ```
 
-For a beta deployment, use `--env beta`. For local `wrangler dev`, add the printed `ROOM_API_TOKEN_SEAL_KEY=` line to `worker/.dev.vars`.
+`PRIVATE_ROBOTEVENTS_TOKEN` is the private VEX Events API Token. A room may bring its own token (BYOT). A room without BYOT uses this secret. Each upstream page counts against that room, 50 per minute, with BYOT or without it. A page that uses this private token also counts against a shared limit of 300 per minute. Leave the secret unset and a room without BYOT is told to fetch from the browser. Copy the token from your VEX Events account into `VALUE`, then store it from `worker/`:
+
+```bash
+printf %s "$VALUE" | bunx wrangler secret put PRIVATE_ROBOTEVENTS_TOKEN --env production
+```
 
 R2 bucket for interview photos:
 

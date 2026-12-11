@@ -70,6 +70,22 @@
 						"limit": 500,
 						"period": 60
 					}
+				},
+				{
+					"name": "ROBOTEVENTS_LIMITER",
+					"namespace_id": "31003",
+					"simple": {
+						"limit": 300,
+						"period": 60
+					}
+				},
+				{
+					"name": "ROBOTEVENTS_ROOM_LIMITER",
+					"namespace_id": "31004",
+					"simple": {
+						"limit": 50,
+						"period": 60
+					}
 				}
 			]
 		},
@@ -123,6 +139,22 @@
 					"namespace_id": "31002",
 					"simple": {
 						"limit": 500,
+						"period": 60
+					}
+				},
+				{
+					"name": "ROBOTEVENTS_LIMITER",
+					"namespace_id": "31003",
+					"simple": {
+						"limit": 300,
+						"period": 60
+					}
+				},
+				{
+					"name": "ROBOTEVENTS_ROOM_LIMITER",
+					"namespace_id": "31004",
+					"simple": {
+						"limit": 50,
 						"period": 60
 					}
 				}
@@ -179,6 +211,22 @@
 						"limit": 500,
 						"period": 60
 					}
+				},
+				{
+					"name": "ROBOTEVENTS_LIMITER",
+					"namespace_id": "31003",
+					"simple": {
+						"limit": 300,
+						"period": 60
+					}
+				},
+				{
+					"name": "ROBOTEVENTS_ROOM_LIMITER",
+					"namespace_id": "31004",
+					"simple": {
+						"limit": 50,
+						"period": 60
+					}
 				}
 			]
 		}
@@ -231,6 +279,22 @@
 			"namespace_id": "31002",
 			"simple": {
 				"limit": 500,
+				"period": 60
+			}
+		},
+		{
+			"name": "ROBOTEVENTS_LIMITER",
+			"namespace_id": "31003",
+			"simple": {
+				"limit": 300,
+				"period": 60
+			}
+		},
+		{
+			"name": "ROBOTEVENTS_ROOM_LIMITER",
+			"namespace_id": "31004",
+			"simple": {
+				"limit": 50,
 				"period": 60
 			}
 		}

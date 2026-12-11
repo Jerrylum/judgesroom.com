@@ -1,8 +1,53 @@
+import { downloadRobotEventsResources } from '@judgesroom.com/robotevents/src/download';
 import { generateRoomId } from '@judgesroom.com/protocol/src/room-id';
-import { describe, expect, it } from 'vitest';
-import type { RoomApiNamespace } from './room-api';
-import { handleRobotEventsFetch, type RobotEventsFetchStub } from './robotevents-fetch';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { importRoomApiTokenSealKey, mintRoomApiTokenSeal } from '../room-api-token-seal';
+import type { RoomApiNamespace } from './room-api';
+import {
+	handleRobotEventsFetch,
+	RobotEventsRateLimitError,
+	serverTokenFetch,
+	type RobotEventsFetchEnv,
+	type RobotEventsFetchStub
+} from './robotevents-fetch';
+
+const seen = vi.hoisted(() => ({ tokens: [] as string[], limited: [] as boolean[] }));
+
+vi.mock('events.vex', () => ({
+	Client(options: { authorization: { token: string }; request?: { fetch?: unknown } }) {
+		seen.tokens.push(options.authorization.token);
+		seen.limited.push(Boolean(options.request?.fetch));
+		return {};
+	}
+}));
+
+vi.mock('@judgesroom.com/robotevents/src/download', () => ({
+	downloadRobotEventsResources: vi.fn(async () => ({ teams: [{ number: '1A', grade: 'Middle School' }] }))
+}));
+
+const LISTS = { teams: [{ number: '1A', grade: 'Middle School' as const }] };
+const SERVER_TOKEN = 'server-vex-events-api-token';
+
+function limiter(success: boolean): RobotEventsFetchEnv['ROBOTEVENTS_LIMITER'] {
+	return {
+		async limit() {
+			return { success };
+		}
+	};
+}
+
+function fetchEnv(env: Partial<RobotEventsFetchEnv> = {}): RobotEventsFetchEnv {
+	return {
+		ROBOTEVENTS_LIMITER: limiter(true),
+		ROBOTEVENTS_ROOM_LIMITER: limiter(true),
+		...env
+	};
+}
+
+async function sealWith(roomApiToken: string) {
+	const key = (await importRoomApiTokenSealKey(SEAL_KEY))!;
+	return mintRoomApiTokenSeal(key, { roomId: generateRoomId(), roomApiToken, issuedAt: Date.now() });
+}
 
 const EVENT_ID = 58288;
 const DIVISION_ID = 1;
@@ -48,12 +93,19 @@ function namespace(
 }
 
 describe('POST /api/v1/robotevents/fetch', () => {
+	beforeEach(() => {
+		seen.tokens.length = 0;
+		seen.limited.length = 0;
+		vi.mocked(downloadRobotEventsResources).mockReset();
+		vi.mocked(downloadRobotEventsResources).mockResolvedValue(LISTS);
+	});
+
 	it('rejects the room auth method while a seal key is set, and does not call the room', async () => {
 		const seen = { calls: [] as string[] };
 		const roomId = generateRoomId();
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'room', roomId, eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			{ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY },
+			fetchEnv({ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }),
 			namespace(true, seen)
 		);
 		expect(response.status).toBe(409);
@@ -61,26 +113,37 @@ describe('POST /api/v1/robotevents/fetch', () => {
 		expect(seen.calls).toEqual([]);
 	});
 
-	it('opens a seal and stops before fetching, without returning the token', async () => {
+	it('opens a seal and returns the lists without returning the token or calling the room', async () => {
 		const key = (await importRoomApiTokenSealKey(SEAL_KEY))!;
-		const sealToken = await mintRoomApiTokenSeal(key, { roomId: generateRoomId(), roomApiToken: ROOM_TOKEN, issuedAt: Date.now() });
-		const seen = { calls: [] as string[] };
+		const sealToken = await mintRoomApiTokenSeal(key, {
+			roomId: generateRoomId(),
+			roomApiToken: ROOM_TOKEN,
+			issuedAt: Date.now()
+		});
+		const calls = { calls: [] as string[] };
 		const response = await handleRobotEventsFetch(
-			post({ authMethod: 'seal', sealToken, eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			{ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY },
-			namespace(true, seen)
+			post({ authMethod: 'seal', sealToken, eventId: EVENT_ID, divisionId: DIVISION_ID, resources: ['teams', 'rankings'] }),
+			fetchEnv({
+				ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY,
+				PRIVATE_ROBOTEVENTS_TOKEN: SERVER_TOKEN
+			}),
+			namespace(true, calls)
 		);
-		expect(response.status).toBe(501);
+		expect(response.status).toBe(200);
 		const text = await response.text();
-		expect(JSON.parse(text)).toEqual({ error: 'not_implemented' });
+		expect(JSON.parse(text)).toEqual(LISTS);
 		expect(text.includes(ROOM_TOKEN)).toBe(false);
-		expect(seen.calls).toEqual([]);
+		expect(text.includes(SERVER_TOKEN)).toBe(false);
+		expect(calls.calls).toEqual([]);
+		expect(seen.tokens).toEqual([ROOM_TOKEN]);
+		expect(seen.limited).toEqual([true]);
+		expect(vi.mocked(downloadRobotEventsResources).mock.calls[0]?.[3]).toEqual(['teams', 'rankings']);
 	});
 
 	it('rejects a seal that does not open', async () => {
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'seal', sealToken: 'not-a-seal', eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			{ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY },
+			fetchEnv({ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }),
 			namespace(true, { calls: [] })
 		);
 		expect(response.status).toBe(401);
@@ -90,7 +153,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 	it('rejects a seal key that is not 32 bytes', async () => {
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'seal', sealToken: 'token', eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			{ ROOM_API_TOKEN_SEAL_KEY: 'not-a-key' },
+			fetchEnv({ ROOM_API_TOKEN_SEAL_KEY: 'not-a-key' }),
 			namespace(true, { calls: [] })
 		);
 		expect(response.status).toBe(500);
@@ -101,7 +164,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 		const seen = { calls: [] as string[] };
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'seal', sealToken: 'token', eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			{},
+			fetchEnv(),
 			namespace(true, seen)
 		);
 		expect(response.status).toBe(409);
@@ -109,27 +172,78 @@ describe('POST /api/v1/robotevents/fetch', () => {
 		expect(seen.calls).toEqual([]);
 	});
 
-	it('asks the room and stops before fetching, without returning the token', async () => {
+	it('asks the room and returns the lists without returning the token', async () => {
 		const roomId = generateRoomId();
-		const seen: { roomId?: string; calls: string[] } = { calls: [] };
+		const calls: { roomId?: string; calls: string[] } = { calls: [] };
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'room', roomId, eventId: EVENT_ID, divisionId: DIVISION_ID }),
-			{},
-			namespace(true, seen)
+			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKEN: SERVER_TOKEN }),
+			namespace(true, calls)
 		);
-		expect(response.status).toBe(501);
+		expect(response.status).toBe(200);
 		const text = await response.text();
-		expect(JSON.parse(text)).toEqual({ error: 'not_implemented' });
+		expect(JSON.parse(text)).toEqual(LISTS);
 		expect(text.includes(ROOM_TOKEN)).toBe(false);
-		expect(seen.roomId).toBe(roomId);
-		expect(seen.calls).toEqual(['isAuthenticated:', 'getRoomRobotEventsApiToken']);
+		expect(calls.roomId).toBe(roomId);
+		expect(calls.calls).toEqual(['isAuthenticated:', 'getRoomRobotEventsApiToken']);
+		expect(seen.tokens).toEqual([ROOM_TOKEN]);
+		expect(seen.limited).toEqual([true]);
+	});
+
+	it('uses the private token for a room without BYOT, and counts pages', async () => {
+		const response = await handleRobotEventsFetch(
+			post({ authMethod: 'room', roomId: generateRoomId(), eventId: EVENT_ID, divisionId: DIVISION_ID }),
+			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKEN: SERVER_TOKEN }),
+			namespace(true, { calls: [] }, '')
+		);
+		expect(response.status).toBe(200);
+		const text = await response.text();
+		expect(text.includes(SERVER_TOKEN)).toBe(false);
+		expect(seen.tokens).toEqual([SERVER_TOKEN]);
+		expect(seen.limited).toEqual([true]);
+	});
+
+	it('tells the client to fetch when neither token is set', async () => {
+		const response = await handleRobotEventsFetch(
+			post({ authMethod: 'room', roomId: generateRoomId(), eventId: EVENT_ID, divisionId: DIVISION_ID }),
+			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKEN: '   ' }),
+			namespace(true, { calls: [] }, '')
+		);
+		expect(response.status).toBe(409);
+		await expect(response.json()).resolves.toEqual({ error: 'use_client_pool', useClientPool: true });
+		expect(seen.tokens).toEqual([]);
+		expect(downloadRobotEventsResources).not.toHaveBeenCalled();
+	});
+
+	it('returns rate_limited when the server token budget is spent', async () => {
+		vi.mocked(downloadRobotEventsResources).mockRejectedValueOnce(new RobotEventsRateLimitError());
+		const response = await handleRobotEventsFetch(
+			post({ authMethod: 'room', roomId: generateRoomId(), eventId: EVENT_ID, divisionId: DIVISION_ID }),
+			fetchEnv({ PRIVATE_ROBOTEVENTS_TOKEN: SERVER_TOKEN, ROBOTEVENTS_LIMITER: limiter(false) }),
+			namespace(true, { calls: [] }, '')
+		);
+		expect(response.status).toBe(429);
+		await expect(response.json()).resolves.toEqual({ error: 'rate_limited' });
+	});
+
+	it('returns upstream_failed without the token when VEX Events fails', async () => {
+		vi.mocked(downloadRobotEventsResources).mockRejectedValueOnce(new Error(`Failed to get event joined teams ${ROOM_TOKEN}`));
+		const response = await handleRobotEventsFetch(
+			post({ authMethod: 'seal', sealToken: await sealWith(ROOM_TOKEN), eventId: EVENT_ID, divisionId: DIVISION_ID }),
+			fetchEnv({ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }),
+			namespace(true, { calls: [] })
+		);
+		expect(response.status).toBe(502);
+		const text = await response.text();
+		expect(JSON.parse(text)).toEqual({ error: 'upstream_failed' });
+		expect(text.includes(ROOM_TOKEN)).toBe(false);
 	});
 
 	it('rejects a room that is not authenticated and does not read the token', async () => {
 		const seen = { calls: [] as string[] };
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'room', roomId: generateRoomId(), eventId: EVENT_ID, divisionId: DIVISION_ID, authToken: 'not-a-tokenx' }),
-			{ ROOM_API_TOKEN_SEAL_KEY: '   ' },
+			fetchEnv({ ROOM_API_TOKEN_SEAL_KEY: '   ' }),
 			namespace(false, seen)
 		);
 		expect(response.status).toBe(401);
@@ -140,18 +254,76 @@ describe('POST /api/v1/robotevents/fetch', () => {
 	it('rejects a body that is not a fetch request', async () => {
 		const response = await handleRobotEventsFetch(
 			post({ authMethod: 'seal', resources: undefined }),
-			{ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY },
+			fetchEnv({ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }),
 			namespace(true, { calls: [] })
 		);
 		expect(response.status).toBe(400);
 	});
 
+	it('counts each upstream page against the room, and against the private token when that token is used', async () => {
+		const roomId = generateRoomId();
+		const keys: string[] = [];
+		const recording = {
+			async limit(options: { key: string }) {
+				keys.push(options.key);
+				return { success: true };
+			}
+		};
+		const upstream = vi.fn(async () => new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', upstream);
+		try {
+			const byot = serverTokenFetch({ roomId, roomLimiter: recording });
+			await byot('https://events.vex.com/api/v2/events/1/teams');
+			const shared = serverTokenFetch({ roomId, roomLimiter: recording, privateLimiter: recording });
+			await shared('https://events.vex.com/api/v2/events/1/teams');
+		} finally {
+			vi.unstubAllGlobals();
+		}
+		expect(keys).toEqual([roomId, roomId, 'robotevents']);
+		expect(upstream).toHaveBeenCalledTimes(2);
+	});
+
+	it('stops an upstream page when the room or the private token is over its limit', async () => {
+		const roomId = generateRoomId();
+		const privateKeys: string[] = [];
+		const upstream = vi.fn(async () => new Response(null, { status: 204 }));
+		vi.stubGlobal('fetch', upstream);
+		try {
+			const roomSpent = serverTokenFetch({
+				roomId,
+				roomLimiter: limiter(false),
+				privateLimiter: {
+					async limit(options) {
+						privateKeys.push(options.key);
+						return { success: true };
+					}
+				}
+			});
+			await expect(roomSpent('https://events.vex.com/api/v2/events/1/teams')).rejects.toBeInstanceOf(RobotEventsRateLimitError);
+
+			const privateSpent = serverTokenFetch({
+				roomId,
+				roomLimiter: limiter(true),
+				privateLimiter: limiter(false)
+			});
+			await expect(privateSpent('https://events.vex.com/api/v2/events/1/teams')).rejects.toBeInstanceOf(RobotEventsRateLimitError);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+		expect(privateKeys).toEqual([]);
+		expect(upstream).not.toHaveBeenCalled();
+	});
+
 	it('rejects an empty or unknown resource list', async () => {
 		const rooms = namespace(true, { calls: [] });
 		const base = { authMethod: 'seal', sealToken: 'token', eventId: EVENT_ID, divisionId: DIVISION_ID };
-		const empty = await handleRobotEventsFetch(post({ ...base, resources: [] }), { ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }, rooms);
+		const empty = await handleRobotEventsFetch(post({ ...base, resources: [] }), fetchEnv({ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }), rooms);
 		expect(empty.status).toBe(400);
-		const unknown = await handleRobotEventsFetch(post({ ...base, resources: ['awards'] }), { ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }, rooms);
+		const unknown = await handleRobotEventsFetch(
+			post({ ...base, resources: ['awards'] }),
+			fetchEnv({ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }),
+			rooms
+		);
 		expect(unknown.status).toBe(400);
 	});
 });
