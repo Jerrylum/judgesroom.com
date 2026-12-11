@@ -612,8 +612,17 @@ const robotEventsFetchRoute = createRoute({
 	operationId: 'fetchRobotEvents',
 	tags: ['VEX Events'],
 	summary: 'Fetch VEX Events resources',
-	description:
-		'Fetches the resources for one event and division. `resources` is `teams`, `rankings`, `skills`, or `matches`. This call does not use a room API key. Send `authMethod: "seal"` with `sealToken` when the server has a seal key. The seal is checked on the worker and the room is not called. Send `authMethod: "room"` with `roomId` when the server has no seal key. The room may store a different `eventId` or `divisionId`. When access control is off, `authToken` is ignored. When access control is on, `authToken` must be a judge or Judge Advisor token. A missing room is unauthorized. A room may bring its own VEX Events API Token (BYOT). A room without BYOT uses one token from the private pool, chosen from the room id. Each upstream page counts against that room, 50 per minute. A page that uses the pool also counts against the shared pool limit, 300 per minute. When the room has no token and the pool is empty, the response is `use_client_pool`.',
+	description: [
+		'Fetches one or more public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) for an event and division. This endpoint does not use a room API key.',
+		'**Authentication** — the server accepts one mode depending on whether a seal key is configured:',
+		'- `authMethod: "seal"` (deployments with a seal key): send `sealToken`. The server decrypts and verifies the seal directly without contacting the room.',
+		'- `authMethod: "room"` (self-hosted or local deployments without a seal key): send `roomId`, plus `authToken` (a judge or Judge Advisor token) when room access control is enabled. When access control is off, `authToken` is ignored. An unknown room returns `401`.',
+		'**Token selection & rate limits:**',
+		"- **BYOT (Bring Your Own Token):** if the room has its own VEX Events API Token, the server uses it directly. Requests still count toward the room's limit of 50 upstream pages per minute.",
+		'- **Server private token pool:** if the room has no token of its own, the server picks one token from its private pool consistently based on the room ID. Each upstream page counts toward both the room limit (50 pages/min) and the shared pool limit (300 pages/min across the pool).',
+		'- **Client fallback:** if the room has no token and the server has no private pool configured, the endpoint returns `409` (`use_client_pool`) so the browser can fetch directly.',
+		'The requested `eventId` and `divisionId` do not need to match what is currently saved in the room.'
+	].join('\n\n'),
 	request: {
 		body: {
 			required: true,
@@ -626,15 +635,16 @@ const robotEventsFetchRoute = createRoute({
 	},
 	responses: {
 		400: {
-			description: 'The body is not a fetch request.',
+			description: 'The request body is missing required fields or contains invalid values.',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'invalid_request' } } }
 		},
 		401: {
-			description: 'The seal does not open, the room does not exist, or access control is on and the auth token is missing or unknown.',
+			description:
+				'Authentication failed: the seal is invalid or expired, the room does not exist, or access control is enabled and `authToken` is missing or invalid.',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'invalid_seal' } } }
 		},
 		200: {
-			description: 'The requested resources. Only the named resources are present.',
+			description: 'The requested VEX Events resources. Only the resources named in the request are included in the response.',
 			content: {
 				'application/json': {
 					schema: z.object({
@@ -649,16 +659,17 @@ const robotEventsFetchRoute = createRoute({
 		},
 		409: {
 			description:
-				'The auth method does not match the server, or neither the room nor the server has a VEX Events API Token. A seal key requires `seal`. No seal key requires `room`. `use_client_pool` means the client should fetch the resources itself.',
+				'Wrong `authMethod` for this server (`seal_required` or `room_required`), or no VEX Events API Token is available on the room or server (`use_client_pool`, telling the client to fetch directly).',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'seal_required' } } }
 		},
 		405: text('This endpoint only accepts POST.', 'Method not allowed'),
 		429: {
-			description: 'The room has used its 50 upstream pages this minute, or the private token pool has used its 300 pages this minute.',
+			description:
+				'Rate limit exceeded: the room has used its 50 upstream pages per minute, or the server private token pool has used its 300 pages per minute.',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'rate_limited' } } }
 		},
 		500: {
-			description: 'The server seal key is set and is not 32 bytes of base64.',
+			description: 'Server misconfiguration: `ROOM_API_TOKEN_SEAL_KEY` is set but is not a valid 32-byte base64 key.',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'seal_key_invalid' } } }
 		},
 		502: {
@@ -709,7 +720,10 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 		},
 		{
 			name: 'VEX Events',
-			description: 'VEX Events resources for one event and division. This call does not use a room API key.'
+			description: [
+				"Fetch public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) on behalf of a Judges' Room. This endpoint does not use a room API key.",
+				"**What is a seal?** A seal is a short-lived, encrypted token issued by the server for a room (valid for 5 minutes). It carries the room ID and, if configured, the room's own VEX Events API Token. Using a seal lets the server authenticate the request and use the room's token directly without contacting the room or exposing the API token to browsers. The `eventId`, `divisionId`, and `resources` stay outside the seal in the request body."
+			].join('\n\n')
 		}
 	]
 }));
