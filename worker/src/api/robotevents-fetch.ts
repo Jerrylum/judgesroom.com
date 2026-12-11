@@ -1,7 +1,8 @@
 import { downloadRobotEventsResources } from '@judgesroom.com/robotevents/src/download';
+import type { RobotEventsRefetchInstruction } from '@judgesroom.com/protocol/src/robotevents-cache';
 import { RobotEventsFetchRequestSchema, type RobotEventsFetchRequest } from '@judgesroom.com/protocol/src/robotevents-fetch';
 import { Client } from 'events.vex';
-import { openRoomApiTokenSealFromEnv } from '../room-api-token-seal';
+import { mintRoomApiTokenSealFromEnv, openRoomApiTokenSealFromEnv } from '../room-api-token-seal';
 import type { RoomApiNamespace } from './room-api';
 
 /** One count per upstream page that uses any token in the private pool. */
@@ -46,6 +47,33 @@ export function privateTokenPool(value: string | undefined): string[] {
 		.split(',')
 		.map((token) => token.trim())
 		.filter((token) => token.length > 0);
+}
+
+export type RobotEventsRefetchEnv = {
+	ROOM_API_TOKEN_SEAL_KEY?: string;
+	PRIVATE_ROBOTEVENTS_TOKENS?: string;
+};
+
+/**
+ * How a browser should perform a refetch.
+ * A room with BYOT, or a private pool, uses the server. A seal is minted when this process has a seal key.
+ * Otherwise the browser uses its own token pool.
+ */
+export async function decideRobotEventsRefetch(
+	env: RobotEventsRefetchEnv,
+	roomId: string,
+	roomApiToken: string
+): Promise<RobotEventsRefetchInstruction> {
+	const roomToken = roomApiToken.trim();
+	const poolToken = roomToken ? undefined : selectPrivateToken(roomId, privateTokenPool(env.PRIVATE_ROBOTEVENTS_TOKENS));
+	if (!roomToken && !poolToken) {
+		return { method: 'client' };
+	}
+	const sealToken = await mintRoomApiTokenSealFromEnv(env, { roomId, roomApiToken: roomToken, issuedAt: Date.now() });
+	if (sealToken) {
+		return { method: 'server', authMethod: 'seal', sealToken };
+	}
+	return { method: 'server', authMethod: 'room' };
 }
 
 /** The same room id always selects the same token. */

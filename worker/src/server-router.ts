@@ -13,6 +13,7 @@ import { buildAccessRoute } from './routes/access';
 import { buildRobotEventsRoute } from './routes/robotevents';
 import { buildApiKeysRoute } from './routes/api-keys';
 import type { PhotosBucket } from './media/types';
+import type { RobotEventsRefetchEnv } from './api/robotevents-fetch';
 
 export interface ServerLimits {
 	/** Charge the room write budget before a SQLite write. Weight 1 is one write statement. */
@@ -27,6 +28,7 @@ export interface ServerContext {
 	photos: PhotosBucket;
 	auth: Authentication;
 	limits: ServerLimits;
+	robotEvents: RobotEventsRefetchEnv;
 }
 
 export type Transaction = Parameters<Parameters<DrizzleSqliteDODatabase['transaction']>[0]>[0];

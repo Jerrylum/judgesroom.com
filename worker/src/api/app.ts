@@ -672,6 +672,11 @@ const robotEventsFetchRoute = createRoute({
 	summary: 'Fetch VEX Events resources',
 	description: [
 		'Fetches one or more public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) for an event and division. This endpoint does not use a room API key.',
+		'**Refetch flow** — when a room asks a browser to refetch cached resources, it includes instructions for how to download them:',
+		[
+			'- **Room token (BYOT) or server private pool available:** the room instructs the browser to call this endpoint, supplying a `sealToken` (`authMethod: "seal"`) on deployments with a seal key or `authMethod: "room"` on deployments without one.',
+			"- **Neither token available:** the room instructs the browser to fetch directly using the client's public token pool, bypassing this endpoint."
+		].join('\n'),
 		'**Authentication** — the server accepts one mode depending on whether a seal key is configured:',
 		[
 			'- `authMethod: "seal"` (deployments with a seal key): send `sealToken`. The server decrypts and verifies the seal directly without contacting the room.',
@@ -681,7 +686,7 @@ const robotEventsFetchRoute = createRoute({
 		[
 			"- **BYOT (Bring Your Own Token):** if the room has its own VEX Events API Token, the server uses it directly. Requests still count toward the room's limit of 50 upstream pages per minute.",
 			'- **Server private token pool:** if the room has no token of its own, the server picks one token from its private pool consistently based on the room ID. Each upstream page counts toward both the room limit (50 pages/min) and the shared pool limit (300 pages/min across the pool).',
-			'- **Client fallback:** if the room has no token and the server has no private pool configured, the endpoint returns `409` (`use_client_pool`) so the browser can fetch directly.'
+			'- **Fallback (`409 use_client_pool`):** if this endpoint is called when neither the room nor the server has a token, it returns `409` with `useClientPool: true` so the client can fall back to its public token pool.'
 		].join('\n'),
 		'The requested `eventId` and `divisionId` do not need to match what is currently saved in the room.'
 	].join('\n\n'),
@@ -721,7 +726,7 @@ const robotEventsFetchRoute = createRoute({
 		},
 		409: {
 			description:
-				'Wrong `authMethod` for this server (`seal_required` or `room_required`), or no VEX Events API Token is available on the room or server (`use_client_pool`, telling the client to fetch directly).',
+				'Wrong `authMethod` for this server (`seal_required` or `room_required`), or no VEX Events API Token is available on the room or server (`use_client_pool`, telling the client to fetch with its public token pool).',
 			content: { 'application/json': { schema: robotEventsFetchError, example: { error: 'seal_required' } } }
 		},
 		405: text('This endpoint only accepts POST.', 'Method not allowed'),
@@ -787,7 +792,7 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 			name: 'VEX Events',
 			description: [
 				"Fetch public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) on behalf of a Judges' Room. This endpoint does not use a room API key.",
-				"**What is a seal?** A seal is a short-lived, encrypted token issued by the server for a room (valid for 5 minutes). It carries the room ID and, if configured, the room's own VEX Events API Token. Using a seal lets the server authenticate the request and use the room's token directly without contacting the room or exposing the API token to browsers. The `eventId`, `divisionId`, and `resources` stay outside the seal in the request body."
+				"**What is a seal?** A seal is a short-lived, encrypted token (valid for 5 minutes) issued by a room when it instructs a browser to refetch on a deployment with a seal key. It carries the room ID and, if configured, the room's own VEX Events API Token. Passing the seal to this endpoint lets the server authenticate the request and use the room's token directly without contacting the room or exposing the API token to browsers. The `eventId`, `divisionId`, and `resources` stay outside the seal in the request body."
 			].join('\n\n')
 		}
 	]

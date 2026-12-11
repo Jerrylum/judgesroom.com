@@ -20,7 +20,7 @@ export const RobotEventsFetchRequestSchema = z.discriminatedUnion('authMethod', 
 		authMethod: z.literal('seal').meta({ description: 'Use when the server is configured with a seal key.' }),
 		sealToken: z.string().min(1).meta({
 			description:
-				"Encrypted, short-lived seal issued by the server for a room (expires after 5 minutes). Carries the room ID and the room's optional VEX Events API Token; `eventId`, `divisionId`, and `resources` are sent separately in the body."
+				"Encrypted, short-lived seal issued by the room in a refetch instruction (expires after 5 minutes). Carries the room ID and the room's optional VEX Events API Token; `eventId`, `divisionId`, and `resources` are sent separately in the body."
 		})
 	}),
 	z.object({

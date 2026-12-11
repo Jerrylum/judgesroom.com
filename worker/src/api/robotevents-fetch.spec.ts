@@ -1,9 +1,10 @@
 import { downloadRobotEventsResources } from '@judgesroom.com/robotevents/src/download';
 import { generateRoomId } from '@judgesroom.com/protocol/src/room-id';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { importRoomApiTokenSealKey, mintRoomApiTokenSeal } from '../room-api-token-seal';
+import { importRoomApiTokenSealKey, mintRoomApiTokenSeal, openRoomApiTokenSealFromEnv } from '../room-api-token-seal';
 import type { RoomApiNamespace } from './room-api';
 import {
+	decideRobotEventsRefetch,
 	handleRobotEventsFetch,
 	privateTokenPool,
 	RobotEventsRateLimitError,
@@ -93,6 +94,44 @@ function namespace(
 		}
 	};
 }
+
+describe('decideRobotEventsRefetch', () => {
+	it('uses the client pool when the room has no token and the private pool is empty', async () => {
+		await expect(decideRobotEventsRefetch({ PRIVATE_ROBOTEVENTS_TOKENS: ' , ' }, generateRoomId(), '  ')).resolves.toEqual({
+			method: 'client'
+		});
+	});
+
+	it('uses room auth when a private pool is set and this process has no seal key', async () => {
+		await expect(decideRobotEventsRefetch({ PRIVATE_ROBOTEVENTS_TOKENS: ' token-a, token-b ' }, generateRoomId(), '')).resolves.toEqual({
+			method: 'server',
+			authMethod: 'room'
+		});
+	});
+
+	it('seals the room token and ignores the private pool when the room has BYOT', async () => {
+		const roomId = generateRoomId();
+		const env = { ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY, PRIVATE_ROBOTEVENTS_TOKENS: 'pool-token' };
+		const instruction = await decideRobotEventsRefetch(env, roomId, ' room-token ');
+		expect(instruction.method).toBe('server');
+		if (instruction.method !== 'server' || instruction.authMethod !== 'seal') throw new Error('expected a seal');
+		await expect(openRoomApiTokenSealFromEnv(env, instruction.sealToken, Date.now())).resolves.toMatchObject({
+			roomId,
+			roomApiToken: 'room-token'
+		});
+	});
+
+	it('seals a room without BYOT when that room uses the private pool', async () => {
+		const roomId = generateRoomId();
+		const env = { ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY, PRIVATE_ROBOTEVENTS_TOKENS: 'pool-token' };
+		const instruction = await decideRobotEventsRefetch(env, roomId, '');
+		if (instruction.method !== 'server' || instruction.authMethod !== 'seal') throw new Error('expected a seal');
+		await expect(openRoomApiTokenSealFromEnv(env, instruction.sealToken, Date.now())).resolves.toMatchObject({
+			roomId,
+			roomApiToken: ''
+		});
+	});
+});
 
 describe('POST /api/v1/robotevents/fetch', () => {
 	beforeEach(() => {

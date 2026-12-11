@@ -9,6 +9,7 @@ import {
 	SubscribeRobotEventsCacheInputSchema,
 	SubscribeRobotEventsCacheResultSchema,
 	UnsubscribeRobotEventsCacheInputSchema,
+	type RobotEventsRefetchInstruction,
 	type ProvideRobotEventsCacheInput,
 	type RobotEventsCacheUpdate,
 	type RobotEventsMatch,
@@ -18,7 +19,9 @@ import {
 	type RobotEventsSkills,
 	type RobotEventsTeam
 } from '@judgesroom.com/protocol/src/robotevents-cache';
+import { decideRobotEventsRefetch } from '../api/robotevents-fetch';
 import { robotEventsCache, subscriptions as subscriptionRows } from '../db/schema';
+import { readRobotEventsApiToken } from '../secret-vault';
 import type { ServerContext, DatabaseOrTransaction } from '../server-router';
 import { transaction } from '../utils';
 import { broadcastTopic, subscribeTopic, type ClientSource } from './subscriptions';
@@ -133,6 +136,10 @@ export async function provideRobotEventsCache(
 	});
 }
 
+async function refetchInstruction(ctx: ServerContext, roomId: string): Promise<RobotEventsRefetchInstruction> {
+	return decideRobotEventsRefetch(ctx.robotEvents, roomId, await readRobotEventsApiToken(ctx.db));
+}
+
 function broadcastUpdate(db: DatabaseOrTransaction, source: ClientSource, update: RobotEventsCacheUpdate) {
 	return broadcastTopic(db, robotEventsCacheTopic(update.resource), source, (client) => {
 		client.onRobotEventsCache.notify(update);
@@ -148,7 +155,8 @@ export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, R
 				await ctx.limits.consumeWriteBudget(Math.max(1, 3 * input.resources.length));
 				const { result, updates } = await subscribeRobotEventsCache(ctx.db, session.currentClient.clientId, input.resources, input.refresh);
 				for (const update of updates) await broadcastUpdate(ctx.db, session, update);
-				return result;
+				const refetch = result.some((status) => status.requireRefetch) ? await refetchInstruction(ctx, session.roomId) : undefined;
+				return { resources: result, ...(refetch ? { refetch } : {}) };
 			}),
 
 		unsubscribeRobotEventsCache: w.procedure.input(UnsubscribeRobotEventsCacheInputSchema).notify(async ({ ctx, input, session }) => {

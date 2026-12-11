@@ -166,6 +166,13 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		return stored?.roomId || this.ctx.id.toString();
 	}
 
+	private robotEventsEnv() {
+		return {
+			ROOM_API_TOKEN_SEAL_KEY: this.env.ROOM_API_TOKEN_SEAL_KEY,
+			PRIVATE_ROBOTEVENTS_TOKENS: this.env.PRIVATE_ROBOTEVENTS_TOKENS
+		};
+	}
+
 	private serverLimits(budgetKey: string): ServerLimits {
 		return {
 			consumeReadBudget: (weight) => consumeReadBudget(this.env.DB_READ_LIMITER, budgetKey, weight),
@@ -179,7 +186,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			network: this.network,
 			photos: this.photos,
 			auth: Authentication.unauthenticated(),
-			limits: this.serverLimits(await this.roomBudgetKey())
+			limits: this.serverLimits(await this.roomBudgetKey()),
+			robotEvents: this.robotEventsEnv()
 		};
 	}
 
@@ -207,7 +215,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			limits: {
 				consumeWriteBudget: (weight) => consumeWriteBudget(this.env.DB_WRITE_LIMITER, attachment.roomId, weight),
 				consumeReadBudget: (weight) => consumeReadBudget(this.env.DB_READ_LIMITER, attachment.roomId, weight)
-			}
+			},
+			robotEvents: this.robotEventsEnv()
 		};
 	}
 

@@ -6,6 +6,7 @@ import {
 	parseRobotEventsResourcePayload,
 	type RobotEventsCachePayload,
 	type RobotEventsCacheUpdate,
+	type RobotEventsRefetchInstruction,
 	type RobotEventsResource
 } from '@judgesroom.com/protocol/src/robotevents-cache';
 import { downloadRobotEventsResources } from '@judgesroom.com/robotevents/src/download';
@@ -26,6 +27,36 @@ function blank<T>(): Slot<T> {
 	return { payload: null, fetchedAt: 0, fetchingStarted: 0, phase: 'idle' };
 }
 
+const RESOURCE_ORDER = ['teams', 'rankings', 'skills', 'matches'] as const;
+
+function resourceOrder(resources: readonly RobotEventsResource[]): RobotEventsResource[] {
+	return RESOURCE_ORDER.filter((resource) => resources.includes(resource));
+}
+
+function acceptResource(
+	fetched: Partial<RobotEventsCachePayload>,
+	resource: RobotEventsResource,
+	part: Partial<RobotEventsCachePayload>
+): void {
+	if (resource === 'teams') {
+		if (!part.teams) throw new Error('Missing teams');
+		fetched.teams = part.teams;
+	} else if (resource === 'rankings') {
+		if (!part.rankings) throw new Error('Missing rankings');
+		fetched.rankings = part.rankings;
+	} else if (resource === 'skills') {
+		if (!part.skills) throw new Error('Missing skills');
+		fetched.skills = part.skills;
+	} else {
+		if (!part.matches) throw new Error('Missing matches');
+		fetched.matches = part.matches;
+	}
+}
+
+function isUseClientPool(payload: unknown): boolean {
+	return Boolean(payload && typeof payload === 'object' && 'error' in payload && payload.error === 'use_client_pool');
+}
+
 class RobotEventsCacheStore {
 	teams = $state<Slot<RobotEventsCachePayload['teams']>>(blank());
 	rankings = $state<Slot<RobotEventsCachePayload['rankings']>>(blank());
@@ -37,6 +68,7 @@ class RobotEventsCacheStore {
 	private eventId: number | null = null;
 	private divisionId: number | null = null;
 	private wanted = new Set<RobotEventsResource>();
+	private refetch: RobotEventsRefetchInstruction | null = null;
 	private fetchPromise: Promise<boolean> | null = null;
 	private expiryTimers: Partial<Record<RobotEventsResource, ReturnType<typeof setTimeout>>> = {};
 
@@ -129,10 +161,15 @@ class RobotEventsCacheStore {
 			console.error('Failed to subscribe to VEX Events cache:', error);
 			return 'failed';
 		}
-		for (const status of result) this.applyStatus(status);
+		for (const status of result.resources) this.applyStatus(status);
 
-		const needed = result.filter((status) => status.requireRefetch).map((status) => status.resource);
+		const needed = result.resources.filter((status) => status.requireRefetch).map((status) => status.resource);
 		if (needed.length > 0) {
+			if (!result.refetch) {
+				this.lastError = 'Missing VEX Events refetch instruction';
+				return 'failed';
+			}
+			this.refetch = result.refetch;
 			const downloaded = await this.fetchResources(needed);
 			if (!downloaded) return 'failed';
 			return 'fetched';
@@ -194,9 +231,15 @@ class RobotEventsCacheStore {
 	}
 
 	private async download(resources: RobotEventsResource[]): Promise<boolean> {
+		if (this.eventId == null || this.divisionId == null || !this.refetch) return false;
+		if (this.refetch.method === 'client') return this.downloadFromClient(resources);
+		return this.downloadFromServer(this.refetch, resources);
+	}
+
+	private async downloadFromClient(resources: RobotEventsResource[]): Promise<boolean> {
 		if (this.eventId == null || this.divisionId == null) return false;
 		const client = getRobotEventsClient(app.getPermit()?.roomId ?? '');
-		const order = (['teams', 'rankings', 'skills', 'matches'] as const).filter((resource) => resources.includes(resource));
+		const order = resourceOrder(resources);
 		const fetched: Partial<RobotEventsCachePayload> = {};
 		const failed: RobotEventsResource[] = [];
 
@@ -204,19 +247,7 @@ class RobotEventsCacheStore {
 			const resource = order[index];
 			try {
 				const part = await downloadRobotEventsResources(client, this.eventId, this.divisionId, [resource]);
-				if (resource === 'teams') {
-					if (!part.teams) throw new Error('Missing teams');
-					fetched.teams = part.teams;
-				} else if (resource === 'rankings') {
-					if (!part.rankings) throw new Error('Missing rankings');
-					fetched.rankings = part.rankings;
-				} else if (resource === 'skills') {
-					if (!part.skills) throw new Error('Missing skills');
-					fetched.skills = part.skills;
-				} else {
-					if (!part.matches) throw new Error('Missing matches');
-					fetched.matches = part.matches;
-				}
+				acceptResource(fetched, resource, part);
 			} catch (error) {
 				this.lastError = error instanceof Error ? error.message : 'Unknown error';
 				console.error('Failed to get event from RobotEvents', error);
@@ -225,6 +256,78 @@ class RobotEventsCacheStore {
 			}
 		}
 
+		return this.report(fetched, failed);
+	}
+
+	private async downloadFromServer(
+		instruction: Extract<RobotEventsRefetchInstruction, { method: 'server' }>,
+		resources: RobotEventsResource[]
+	): Promise<boolean> {
+		if (this.eventId == null || this.divisionId == null) return false;
+		const permit = app.getPermit();
+		if (instruction.authMethod === 'room' && !permit?.roomId) {
+			this.lastError = 'Missing room id';
+			return this.report({}, resources);
+		}
+		const body =
+			instruction.authMethod === 'seal'
+				? {
+						authMethod: 'seal' as const,
+						sealToken: instruction.sealToken,
+						eventId: this.eventId,
+						divisionId: this.divisionId,
+						resources
+					}
+				: {
+						authMethod: 'room' as const,
+						roomId: permit!.roomId,
+						...(permit?.authToken ? { authToken: permit.authToken } : {}),
+						eventId: this.eventId,
+						divisionId: this.divisionId,
+						resources
+					};
+
+		let response: Response;
+		try {
+			response = await fetch(`${app.getWorkerOrigin()}/api/v1/robotevents/fetch`, {
+				method: 'POST',
+				headers: { 'content-type': 'application/json' },
+				body: JSON.stringify(body)
+			});
+		} catch (error) {
+			this.lastError = errorToString(error);
+			console.error('Failed to fetch VEX Events from the server', error);
+			return this.report({}, resources);
+		}
+
+		const payload = await response.json().catch(() => null);
+		if (response.status === 409 && isUseClientPool(payload)) {
+			return this.downloadFromClient(resources);
+		}
+		if (!response.ok || !payload || typeof payload !== 'object') {
+			const error = payload && typeof payload === 'object' && 'error' in payload ? String(payload.error) : `HTTP ${response.status}`;
+			this.lastError = error;
+			console.error('Failed to fetch VEX Events from the server', error);
+			return this.report({}, resources);
+		}
+
+		const order = resourceOrder(resources);
+		const fetched: Partial<RobotEventsCachePayload> = {};
+		const failed: RobotEventsResource[] = [];
+		for (let index = 0; index < order.length; index += 1) {
+			const resource = order[index];
+			try {
+				acceptResource(fetched, resource, payload as Partial<RobotEventsCachePayload>);
+			} catch (error) {
+				this.lastError = error instanceof Error ? error.message : 'Unknown error';
+				failed.push(...order.slice(index));
+				break;
+			}
+		}
+		return this.report(fetched, failed);
+	}
+
+	private async report(fetched: Partial<RobotEventsCachePayload>, failed: RobotEventsResource[]): Promise<boolean> {
 		try {
 			const robotevents = app.wrpcClient.robotevents;
 			if (fetched.teams || fetched.rankings || fetched.skills || fetched.matches) {

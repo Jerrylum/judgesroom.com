@@ -91,7 +91,31 @@ export const RobotEventsResourceStatusSchema = z.object({
 
 export type RobotEventsResourceStatus = z.infer<typeof RobotEventsResourceStatusSchema>;
 
-export const SubscribeRobotEventsCacheResultSchema = z.array(RobotEventsResourceStatusSchema);
+/** How the browser that owns a refetch should download. A seal is included when the server has a seal key. */
+export const RobotEventsRefetchInstructionSchema = z.union([
+	z.object({
+		method: z.literal('server'),
+		authMethod: z.literal('seal'),
+		sealToken: z.string().min(1)
+	}),
+	z.object({
+		method: z.literal('server'),
+		authMethod: z.literal('room')
+	}),
+	z.object({
+		method: z.literal('client')
+	})
+]);
+
+export type RobotEventsRefetchInstruction = z.infer<typeof RobotEventsRefetchInstructionSchema>;
+
+export const SubscribeRobotEventsCacheResultSchema = z.object({
+	resources: z.array(RobotEventsResourceStatusSchema),
+	/** Present when at least one resource has `requireRefetch`. */
+	refetch: RobotEventsRefetchInstructionSchema.optional()
+});
+
+export type SubscribeRobotEventsCacheResult = z.infer<typeof SubscribeRobotEventsCacheResultSchema>;
 
 export const ProvideRobotEventsCacheInputSchema = z.discriminatedUnion('state', [
 	z.object({

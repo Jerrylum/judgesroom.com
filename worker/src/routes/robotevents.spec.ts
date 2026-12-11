@@ -1,28 +1,31 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { AnyRouter, Session } from '@jerrylum/wrpc/server';
-import type {
-	RobotEventsCachePayload,
-	RobotEventsCacheUpdate,
-	RobotEventsResource
-} from '@judgesroom.com/protocol/src/robotevents-cache';
+import { generateRoomId } from '@judgesroom.com/protocol/src/room-id';
+import type { RobotEventsCachePayload, RobotEventsCacheUpdate, RobotEventsResource } from '@judgesroom.com/protocol/src/robotevents-cache';
 import { ROBOT_EVENTS_CACHE_FETCH_MS } from '@judgesroom.com/protocol/src/robotevents-cache';
+import { openRoomApiTokenSealFromEnv } from '../room-api-token-seal';
+import { writeRobotEventsApiToken } from '../secret-vault';
 import { serverRouter, type ServerContext } from '../server-router';
 import { createTestServerContext, seedTestDatabase } from '../test-utils';
 import { robotEventsCache, subscriptions } from '../db/schema';
+
+const SEAL_KEY = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
 
 const payload: RobotEventsCachePayload = {
 	teams: [{ number: '123A', grade: 'Middle School' }],
 	rankings: [{ teamNumber: '123A', divisionId: 1, rank: 1 }],
 	skills: [{ teamNumber: '123A', rank: 1, driverScore: 10, programmingScore: 20, overallScore: 30 }],
-	matches: [{ id: 1, name: 'Q1', scheduled: '2026-11-27T09:00:00-05:00', field: '1', started: '', teamNumbers: [{ number: '123A', color: 'red' }] }]
+	matches: [
+		{ id: 1, name: 'Q1', scheduled: '2026-11-27T09:00:00-05:00', field: '1', started: '', teamNumbers: [{ number: '123A', color: 'red' }] }
+	]
 };
 
 describe('VEX Events cache', () => {
 	let context: ServerContext & { cleanup: () => void };
 	let updates: { clientId: string; update: RobotEventsCacheUpdate }[];
 
-	function sessionFor(clientId: string): Session<AnyRouter> {
+	function sessionFor(clientId: string, roomId = 'test-room'): Session<AnyRouter> {
 		return {
 			getClient: (targetId: string) =>
 				({
@@ -38,15 +41,15 @@ describe('VEX Events cache', () => {
 			getServer: () => {
 				throw new Error('unused');
 			},
-			roomId: 'test-room',
+			roomId,
 			currentClient: { clientId, deviceId: clientId, deviceName: clientId }
 		};
 	}
 
-	async function subscribe(clientId: string, resources: RobotEventsResource[], refresh: boolean) {
+	async function subscribe(clientId: string, resources: RobotEventsResource[], refresh: boolean, roomId?: string) {
 		return serverRouter.robotevents.subscribeRobotEventsCache._def._resolver!({
 			input: { resources, refresh },
-			session: sessionFor(clientId),
+			session: sessionFor(clientId, roomId),
 			ctx: context
 		});
 	}
@@ -90,15 +93,19 @@ describe('VEX Events cache', () => {
 
 	it('lets attendance fetch rankings, then shares that resource with excellence', async () => {
 		const missed = await subscribe('judge-a', ['rankings'], false);
-		expect(missed).toEqual([{ resource: 'rankings', state: 'MISSED', requireRefetch: true }]);
+		expect(missed).toEqual({
+			resources: [{ resource: 'rankings', state: 'MISSED', requireRefetch: true }],
+			refetch: { method: 'client' }
+		});
 
 		await provide('judge-a', { state: 'RESULT', fetchedAt: Date.now(), rankings: payload.rankings });
 
 		updates = [];
 		const shared = await subscribe('judge-b', ['teams', 'rankings', 'skills'], false);
-		expect(shared.find((status) => status.resource === 'rankings')).toMatchObject({ state: 'HIT', requireRefetch: false });
-		expect(shared.find((status) => status.resource === 'teams')).toMatchObject({ state: 'MISSED', requireRefetch: true });
-		expect(shared.find((status) => status.resource === 'skills')).toMatchObject({ state: 'MISSED', requireRefetch: true });
+		expect(shared.resources.find((status) => status.resource === 'rankings')).toMatchObject({ state: 'HIT', requireRefetch: false });
+		expect(shared.resources.find((status) => status.resource === 'teams')).toMatchObject({ state: 'MISSED', requireRefetch: true });
+		expect(shared.resources.find((status) => status.resource === 'skills')).toMatchObject({ state: 'MISSED', requireRefetch: true });
+		expect(shared.refetch).toEqual({ method: 'client' });
 		expect(updates.map((entry) => entry.update)).toEqual([
 			expect.objectContaining({ state: 'FETCHING', resource: 'teams' }),
 			expect.objectContaining({ state: 'FETCHING', resource: 'skills' })
@@ -110,7 +117,7 @@ describe('VEX Events cache', () => {
 		updates = [];
 
 		const waiting = await subscribe('judge-b', ['rankings'], false);
-		expect(waiting).toEqual([{ resource: 'rankings', state: 'MISSED', requireRefetch: false }]);
+		expect(waiting).toEqual({ resources: [{ resource: 'rankings', state: 'MISSED', requireRefetch: false }] });
 		expect(updates).toEqual([]);
 	});
 
@@ -139,8 +146,11 @@ describe('VEX Events cache', () => {
 		});
 
 		const refreshed = await subscribe('judge-a', ['rankings'], true);
-		expect(refreshed[0]).toMatchObject({ resource: 'rankings', state: 'HIT', requireRefetch: true, payload: payload.rankings });
-		expect(updates).toEqual([{ clientId: 'judge-a', update: expect.objectContaining({ state: 'FETCHING', resource: 'rankings', payload: payload.rankings }) }]);
+		expect(refreshed.resources[0]).toMatchObject({ resource: 'rankings', state: 'HIT', requireRefetch: true, payload: payload.rankings });
+		expect(refreshed.refetch).toEqual({ method: 'client' });
+		expect(updates).toEqual([
+			{ clientId: 'judge-a', update: expect.objectContaining({ state: 'FETCHING', resource: 'rankings', payload: payload.rankings }) }
+		]);
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
 		expect(row[0].payload).toEqual(payload.rankings);
@@ -156,7 +166,8 @@ describe('VEX Events cache', () => {
 		});
 
 		const waiting = await subscribe('judge-a', ['rankings'], true);
-		expect(waiting[0]).toMatchObject({ requireRefetch: false, state: 'HIT' });
+		expect(waiting.resources[0]).toMatchObject({ requireRefetch: false, state: 'HIT' });
+		expect(waiting.refetch).toBeUndefined();
 		expect(updates).toEqual([]);
 	});
 
@@ -169,7 +180,8 @@ describe('VEX Events cache', () => {
 		});
 
 		const again = await subscribe('judge-b', ['rankings'], false);
-		expect(again[0]).toMatchObject({ state: 'MISSED', requireRefetch: true });
+		expect(again.resources[0]).toMatchObject({ state: 'MISSED', requireRefetch: true });
+		expect(again.refetch).toEqual({ method: 'client' });
 	});
 
 	it('broadcasts a rankings result and ignores an older copy', async () => {
@@ -229,5 +241,26 @@ describe('VEX Events cache', () => {
 		const skills = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'skills'));
 		expect(rankings[0].fetchingStarted).toBe(0);
 		expect(skills[0].fetchingStarted).not.toBe(0);
+	});
+
+	it('tells the browser to call the server with room auth when a private pool is set', async () => {
+		context.robotEvents = { PRIVATE_ROBOTEVENTS_TOKENS: 'private-token' };
+		const result = await subscribe('judge-a', ['rankings'], false);
+		expect(result.refetch).toEqual({ method: 'server', authMethod: 'room' });
+	});
+
+	it('includes a seal for the room token when a seal key is set', async () => {
+		const roomId = generateRoomId();
+		await writeRobotEventsApiToken(context.db, 'room-token');
+		context.robotEvents = { ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY, PRIVATE_ROBOTEVENTS_TOKENS: 'private-token' };
+		const result = await subscribe('judge-a', ['rankings'], false, roomId);
+		expect(result.refetch?.method).toBe('server');
+		if (result.refetch?.method !== 'server' || result.refetch.authMethod !== 'seal') {
+			throw new Error('expected a seal');
+		}
+		await expect(openRoomApiTokenSealFromEnv(context.robotEvents, result.refetch.sealToken, Date.now())).resolves.toMatchObject({
+			roomId,
+			roomApiToken: 'room-token'
+		});
 	});
 });
