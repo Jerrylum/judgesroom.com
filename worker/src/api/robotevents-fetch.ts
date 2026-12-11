@@ -68,7 +68,7 @@ export const ROBOT_EVENTS_FETCH_CORS_METHODS = 'POST, OPTIONS';
 /**
  * POST /api/v1/robotevents/fetch.
  * A seal key accepts only authMethod `seal` and does not call the room. No seal key accepts only authMethod `room`.
- * `resources` names the lists to fetch. A room may bring its own VEX Events API Token (BYOT). A room without BYOT uses one token from `PRIVATE_ROBOTEVENTS_TOKENS`, chosen from the room id.
+ * `resources` names which resources to fetch. A room may bring its own VEX Events API Token (BYOT). A room without BYOT uses one token from `PRIVATE_ROBOTEVENTS_TOKENS`, chosen from the room id.
  * Each upstream page counts against that room, 50 per minute. A page that uses the pool also counts against the shared pool limit, 300 per minute.
  * When neither token is set, the response tells the client to fetch itself.
  * `parsedBody` is set when OpenAPI already read the request body.

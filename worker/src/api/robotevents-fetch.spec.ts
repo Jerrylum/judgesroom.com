@@ -115,7 +115,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 		expect(seen.calls).toEqual([]);
 	});
 
-	it('opens a seal and returns the lists without returning the token or calling the room', async () => {
+	it('opens a seal and returns the resources without returning the token or calling the room', async () => {
 		const key = (await importRoomApiTokenSealKey(SEAL_KEY))!;
 		const sealToken = await mintRoomApiTokenSeal(key, {
 			roomId: generateRoomId(),
@@ -174,7 +174,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 		expect(seen.calls).toEqual([]);
 	});
 
-	it('asks the room and returns the lists without returning the token', async () => {
+	it('asks the room and returns the resources without returning the token', async () => {
 		const roomId = generateRoomId();
 		const calls: { roomId?: string; calls: string[] } = { calls: [] };
 		const response = await handleRobotEventsFetch(
@@ -335,7 +335,7 @@ describe('POST /api/v1/robotevents/fetch', () => {
 		expect(seen.tokens).toEqual([selected]);
 	});
 
-	it('rejects an empty or unknown resource list', async () => {
+	it('rejects empty or unknown resources', async () => {
 		const rooms = namespace(true, { calls: [] });
 		const base = { authMethod: 'seal', sealToken: 'token', eventId: EVENT_ID, divisionId: DIVISION_ID };
 		const empty = await handleRobotEventsFetch(post({ ...base, resources: [] }), fetchEnv({ ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY }), rooms);

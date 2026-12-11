@@ -180,7 +180,7 @@ export async function getEventSkills(client: VexEventsClient, evtId: number): Pr
 		.sort((a, b) => a.rank - b.rank);
 }
 
-/** Download the requested VEX lists for one division, in a fixed order, without calling the room. */
+/** Download the requested VEX resources for one division, in a fixed order, without calling the room. */
 export async function downloadRobotEventsResources(
 	client: VexEventsClient,
 	evtId: number,

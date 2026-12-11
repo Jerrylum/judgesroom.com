@@ -2,12 +2,12 @@
 
 ## Why the cache exists
 
-Several judges can open Team Attendance, Excellence Award Candidates, or Final Ranking at nearly the same time. If every browser downloads the same RobotEvents lists, the shared API token and venue IP can quickly receive `Too Many Requests` responses.
+Several judges can open Team Attendance, Excellence Award Candidates, or Final Ranking at nearly the same time. If every browser downloads the same RobotEvents resources, the shared API token and venue IP can quickly receive `Too Many Requests` responses.
 
 The Judges' Room Worker should coordinate those browsers, but it should not download RobotEvents data itself. Cloudflare egress addresses are shared and are more likely to encounter IP-based rate limits. Instead:
 
-1. Browsers ask the room for cached lists.
-2. The room selects one browser to download each missing or stale list.
+1. Browsers ask the room for cached resources.
+2. The room selects one browser to download each missing or stale resource.
 3. That browser calls RobotEvents directly.
 4. It returns the result to the room.
 5. The room stores and broadcasts the result to other subscribed browsers.
@@ -16,7 +16,7 @@ The result is a per-room, stale-while-revalidate cache with a short fetch lease.
 
 ## Cache resources
 
-The cache stores independently reusable RobotEvents lists:
+The cache stores independently reusable RobotEvents resources:
 
 | Resource | Scope | Used by |
 | --- | --- | --- |
@@ -24,7 +24,7 @@ The cache stores independently reusable RobotEvents lists:
 | `rankings` | Qualification rankings for the room's division | Team Attendance, Excellence Award Candidates, and Final Ranking |
 | `skills` | Skills results for all divisions at the event | Excellence Award Candidates and Final Ranking |
 
-Team Attendance requests only `rankings`. Excellence features request all three resources. If Attendance has already populated `rankings`, Excellence downloads only the missing `teams` and `skills` lists.
+Team Attendance requests only `rankings`. Excellence features request all three resources. If Attendance has already populated `rankings`, Excellence downloads only the missing `teams` and `skills` resources.
 
 ## Storage
 
@@ -33,7 +33,7 @@ Each room's Durable Object stores up to one row per resource in `RobotEventsCach
 | Column | Meaning |
 | --- | --- |
 | `resource` | Primary key: `teams`, `rankings`, or `skills` |
-| `payload` | The last validated JSON list, or `NULL` before the first result |
+| `payload` | The last validated JSON for that resource, or `NULL` before the first result |
 | `fetchedAt` | Time the browser fetched the stored result, or `NULL` before the first result |
 | `fetchingStarted` | Start time of the active lease, or `0` when idle |
 
@@ -82,7 +82,7 @@ Only the browser that receives `requireRefetch: true` calls RobotEvents. Other b
 
 ## Stale-while-revalidate
 
-When a stored resource is stale, the Worker returns it as a `HIT` and may also set `requireRefetch: true`. The selected browser can continue displaying the stale list while it downloads a replacement.
+When a stored resource is stale, the Worker returns it as a `HIT` and may also set `requireRefetch: true`. The selected browser can continue displaying the stale resource while it downloads a replacement.
 
 ```mermaid
 flowchart TD
@@ -124,7 +124,7 @@ The response contains one status per resource:
 
 `provideRobotEventsCache` accepts:
 
-- `RESULT`, with `fetchedAt` and one or more downloaded resource lists
+- `RESULT`, with `fetchedAt` and one or more downloaded resources
 - `FETCH_FAILED`, with the resources whose leases should be cleared
 
 It is a mutation rather than a notification so the fetching browser receives an acknowledgement that the room stored the result or cleared the lease. The browser updates its own local state only after that acknowledgement. If the mutation fails, the browser reports failure instead of assuming that other clients received the data.
@@ -159,13 +159,13 @@ When the store owns a lease, it downloads resources sequentially in this order:
 2. `rankings`
 3. `skills`
 
-Sequential downloads reduce request bursts against RobotEvents. Successfully downloaded lists can still be provided if a later list fails. The remaining resource leases are then cleared with `FETCH_FAILED`.
+Sequential downloads reduce request bursts against RobotEvents. Successfully downloaded resources can still be provided if a later resource fails. The remaining resource leases are then cleared with `FETCH_FAILED`.
 
 The singleton store also deduplicates overlapping requests in the same browser. For example, if Attendance and Excellence become active together, their common `rankings` request is not downloaded twice by that browser.
 
 ## Validation and trust
 
-The protocol validates every list with Zod before it is stored or applied by a client. This validates shape, not provenance. The room trusts the selected browser to provide the RobotEvents response and does not re-download the data to verify it.
+The protocol validates every resource with Zod before it is stored or applied by a client. This validates shape, not provenance. The room trusts the selected browser to provide the RobotEvents response and does not re-download the data to verify it.
 
 This is an intentional trade-off: preventing API request bursts is more important here than defending against a malicious room participant.
 

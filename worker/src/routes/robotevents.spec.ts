@@ -11,7 +11,7 @@ import { serverRouter, type ServerContext } from '../server-router';
 import { createTestServerContext, seedTestDatabase } from '../test-utils';
 import { robotEventsCache, subscriptions } from '../db/schema';
 
-const lists: RobotEventsCachePayload = {
+const payload: RobotEventsCachePayload = {
 	teams: [{ number: '123A', grade: 'Middle School' }],
 	rankings: [{ teamNumber: '123A', divisionId: 1, rank: 1 }],
 	skills: [{ teamNumber: '123A', rank: 1, driverScore: 10, programmingScore: 20, overallScore: 30 }],
@@ -88,11 +88,11 @@ describe('VEX Events cache', () => {
 		context.cleanup();
 	});
 
-	it('lets attendance fetch rankings, then shares that list with excellence', async () => {
+	it('lets attendance fetch rankings, then shares that resource with excellence', async () => {
 		const missed = await subscribe('judge-a', ['rankings'], false);
 		expect(missed).toEqual([{ resource: 'rankings', state: 'MISSED', requireRefetch: true }]);
 
-		await provide('judge-a', { state: 'RESULT', fetchedAt: Date.now(), rankings: lists.rankings });
+		await provide('judge-a', { state: 'RESULT', fetchedAt: Date.now(), rankings: payload.rankings });
 
 		updates = [];
 		const shared = await subscribe('judge-b', ['teams', 'rankings', 'skills'], false);
@@ -130,27 +130,27 @@ describe('VEX Events cache', () => {
 		expect(remaining.map((row) => row.topic)).toEqual(['robotEventsCache:rankings']);
 	});
 
-	it('refetches a fresh rankings list when refresh is requested', async () => {
+	it('refetches a fresh rankings resource when refresh is requested', async () => {
 		await context.db.insert(robotEventsCache).values({
 			resource: 'rankings',
-			payload: lists.rankings,
+			payload: payload.rankings,
 			fetchedAt: Date.now(),
 			fetchingStarted: 0
 		});
 
 		const refreshed = await subscribe('judge-a', ['rankings'], true);
-		expect(refreshed[0]).toMatchObject({ resource: 'rankings', state: 'HIT', requireRefetch: true, payload: lists.rankings });
-		expect(updates).toEqual([{ clientId: 'judge-a', update: expect.objectContaining({ state: 'FETCHING', resource: 'rankings', payload: lists.rankings }) }]);
+		expect(refreshed[0]).toMatchObject({ resource: 'rankings', state: 'HIT', requireRefetch: true, payload: payload.rankings });
+		expect(updates).toEqual([{ clientId: 'judge-a', update: expect.objectContaining({ state: 'FETCHING', resource: 'rankings', payload: payload.rankings }) }]);
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
-		expect(row[0].payload).toEqual(lists.rankings);
+		expect(row[0].payload).toEqual(payload.rankings);
 		expect(row[0].fetchingStarted).not.toBe(0);
 	});
 
 	it('does not start a second rankings download while one is in progress', async () => {
 		await context.db.insert(robotEventsCache).values({
 			resource: 'rankings',
-			payload: lists.rankings,
+			payload: payload.rankings,
 			fetchedAt: Date.now(),
 			fetchingStarted: Date.now()
 		});
@@ -177,11 +177,11 @@ describe('VEX Events cache', () => {
 		await subscribe('judge-b', ['rankings'], false);
 		updates = [];
 
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: lists.rankings });
+		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: payload.rankings });
 		expect(updates.map((entry) => entry.clientId).sort()).toEqual(['judge-a', 'judge-b']);
 
 		updates = [];
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 1_000, rankings: lists.rankings });
+		await provide('judge-a', { state: 'RESULT', fetchedAt: 1_000, rankings: payload.rankings });
 		expect(updates).toEqual([]);
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
@@ -189,13 +189,13 @@ describe('VEX Events cache', () => {
 	});
 
 	it('stores a rankings result when no row exists yet', async () => {
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: lists.rankings });
+		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: payload.rankings });
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
-		expect(row[0]).toMatchObject({ fetchedAt: 5_000, fetchingStarted: 0, payload: lists.rankings });
+		expect(row[0]).toMatchObject({ fetchedAt: 5_000, fetchingStarted: 0, payload: payload.rankings });
 	});
 
-	it('fills a rankings lease that has no list yet', async () => {
+	it('fills a rankings lease that has no resource yet', async () => {
 		await context.db.insert(robotEventsCache).values({
 			resource: 'rankings',
 			payload: null,
@@ -203,15 +203,15 @@ describe('VEX Events cache', () => {
 			fetchingStarted: 1_000
 		});
 
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 2_000, rankings: lists.rankings });
+		await provide('judge-a', { state: 'RESULT', fetchedAt: 2_000, rankings: payload.rankings });
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
-		expect(row[0]).toMatchObject({ fetchedAt: 2_000, fetchingStarted: 0, payload: lists.rankings });
+		expect(row[0]).toMatchObject({ fetchedAt: 2_000, fetchingStarted: 0, payload: payload.rankings });
 	});
 
-	it('replaces a rankings list fetched at the same time', async () => {
+	it('replaces a rankings resource fetched at the same time', async () => {
 		const replacement = [{ teamNumber: '999A', divisionId: 1, rank: 1 }];
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: lists.rankings });
+		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: payload.rankings });
 		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: replacement });
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));

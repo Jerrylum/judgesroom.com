@@ -275,7 +275,7 @@ export const teamPhotos = sqliteTable(
 	(table) => [index('team_photos_teamId').on(table.teamId)]
 );
 
-/** One row per VEX list. Rankings are shared by attendance and Excellence. */
+/** One row per VEX resource. Rankings are shared by attendance and Excellence. */
 export const robotEventsCache = sqliteTable('RobotEventsCache', {
 	resource: text('resource', { enum: ['teams', 'rankings', 'skills', 'matches'] }).primaryKey(),
 	payload: text('payload', { mode: 'json' }).$type<unknown[] | null>(),

@@ -313,7 +313,7 @@ export async function getEventDivisionExcellenceAwardCandidatesReport(
 	return rtn;
 }
 
-/** Rebuild the eligibility report from cached VEX lists. Rankings are this division only. */
+/** Rebuild the eligibility report from cached VEX resources. Rankings are this division only. */
 export function excellenceReportsFromCache(
 	payload: RobotEventsCachePayload,
 	excellenceAwards: Award[]

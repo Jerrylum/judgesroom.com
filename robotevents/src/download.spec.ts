@@ -41,12 +41,12 @@ describe('VEX Events download', () => {
 		expect(await getEventDivisionMatches(client, eventId, 1)).toMatchSnapshot();
 	});
 
-	it('downloads the requested lists', async () => {
+	it('downloads the requested resources', async () => {
 		const payload = await downloadRobotEventsResources(client, eventId, 1, ['teams', 'rankings', 'skills', 'matches']);
 		expect(payload).toMatchSnapshot();
 	});
 
-	it('downloads only the requested lists', async () => {
+	it('downloads only the requested resources', async () => {
 		const payload = await downloadRobotEventsResources(client, eventId, 1, ['rankings']);
 		expect(Object.keys(payload)).toEqual(['rankings']);
 		expect(payload.rankings).toEqual(await getEventDivisionRankings(client, eventId, 1));
