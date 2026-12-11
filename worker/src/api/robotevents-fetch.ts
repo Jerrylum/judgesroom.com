@@ -120,7 +120,7 @@ async function handleSealAuthenticatedFetch(
 	if (!seal) {
 		return json(request, { error: 'invalid_seal' }, 401);
 	}
-	return fetchRobotEventsFetches(request, env, seal.roomId, seal.roomApiToken, body);
+	return fetchRobotEventsResources(request, env, seal.roomId, seal.roomApiToken, body);
 }
 
 async function handleRoomAuthenticatedFetch(
@@ -137,10 +137,10 @@ async function handleRoomAuthenticatedFetch(
 	if (!(await room.isAuthenticated(body.authToken ?? ''))) {
 		return json(request, { error: 'unauthorized' }, 401);
 	}
-	return fetchRobotEventsFetches(request, env, body.roomId, await room.getRoomRobotEventsApiToken(), body);
+	return fetchRobotEventsResources(request, env, body.roomId, await room.getRoomRobotEventsApiToken(), body);
 }
 
-async function fetchRobotEventsFetches(
+async function fetchRobotEventsResources(
 	request: Request,
 	env: RobotEventsFetchEnv,
 	roomId: string,
