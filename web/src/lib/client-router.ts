@@ -1,6 +1,6 @@
 import { buildClientRouter } from './client-router-def';
 import { app, subscriptions } from './index.svelte';
-import { robotEventsCache } from './robot-events-cache.svelte';
+import { robotEventsCache } from './robotevents-cache.svelte';
 
 export type { ClientRouter } from './client-router-def';
 

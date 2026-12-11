@@ -7,7 +7,7 @@
 	import FinalRankingColumn from './FinalRankingColumn.svelte';
 	import { tick } from 'svelte';
 	import { getJudgedAwardWinners } from '#lib/award.svelte.ts';
-	import { EXCELLENCE_ROBOT_EVENTS_RESOURCES, robotEventsCache } from '#lib/robot-events-cache.svelte.ts';
+	import { EXCELLENCE_ROBOT_EVENTS_RESOURCES, robotEventsCache } from '#lib/robotevents-cache.svelte.ts';
 	import { excellenceReportsFromCache, type ExcellenceAwardTeamEligibility } from '#lib/robotevents-source.ts';
 	import RefreshIcon from '#lib/icon/RefreshIcon.svelte';
 	import EnlargeIcon from '#lib/icon/EnlargeIcon.svelte';

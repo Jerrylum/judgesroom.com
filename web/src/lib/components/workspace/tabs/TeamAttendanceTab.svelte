@@ -6,7 +6,7 @@
 	import CheckIcon from '#lib/icon/CheckIcon.svelte';
 	import RefreshIcon from '#lib/icon/RefreshIcon.svelte';
 	import { sortByTeamNumber } from '#lib/team.svelte.ts';
-	import { ATTENDANCE_ROBOT_EVENTS_RESOURCES, robotEventsCache } from '#lib/robot-events-cache.svelte.ts';
+	import { ATTENDANCE_ROBOT_EVENTS_RESOURCES, robotEventsCache } from '#lib/robotevents-cache.svelte.ts';
 	import { errorToString } from '#lib/utils.svelte.ts';
 
 	interface Props {

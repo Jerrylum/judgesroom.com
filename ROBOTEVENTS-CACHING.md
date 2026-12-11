@@ -182,6 +182,6 @@ This is an intentional trade-off: preventing API request bursts is more importan
 - `protocol/src/robotevents-cache.ts`: resource types, timings, protocol schemas, and topic names
 - `worker/src/db/schema.ts`: `RobotEventsCache` table
 - `worker/src/routes/robotevents.ts`: subscriptions, lease decisions, persistence, and broadcasts
-- `web/src/lib/robot-events-cache.svelte.ts`: reactive client cache and browser fetch coordination
+- `web/src/lib/robotevents-cache.svelte.ts`: reactive client cache and browser fetch coordination
 - `web/src/lib/robotevents-source.ts`: direct RobotEvents downloads and Excellence report reconstruction
 - `worker/src/routes/robotevents.spec.ts`: lease, refresh, sharing, expiry, ordering, and failure tests

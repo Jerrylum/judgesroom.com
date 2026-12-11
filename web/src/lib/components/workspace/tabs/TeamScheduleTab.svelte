@@ -6,7 +6,7 @@
 	import NotebookIcon from '#lib/icon/NotebookIcon.svelte';
 	import ChatIcon from '#lib/icon/ChatIcon.svelte';
 	import RefreshIcon from '#lib/icon/RefreshIcon.svelte';
-	import { TEAM_SCHEDULE_ROBOT_EVENTS_RESOURCES, robotEventsCache } from '#lib/robot-events-cache.svelte.ts';
+	import { TEAM_SCHEDULE_ROBOT_EVENTS_RESOURCES, robotEventsCache } from '#lib/robotevents-cache.svelte.ts';
 
 	interface Props {
 		isActive: boolean;
