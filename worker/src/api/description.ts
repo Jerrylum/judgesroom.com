@@ -1,22 +1,38 @@
 /** Overview shown at the top of the generated API reference. `{base}` is filled with the request origin when the document is served. */
 export const ROOM_API_DESCRIPTION = [
-	"Build displays, reports, and event tools using live data from one Judges' Room.",
-	'An agent setting up judges, groups, and team assignments from a volunteer roster should follow {base}/api/skills/initialize-judges-room.md',
+	"Build displays, reports, and event tools using live data from a Judges' Room.",
+	'Using an AI agent to set up judges, judge groups, and team assignments from a volunteer roster? Follow the setup guide at {base}/api/skills/initialize-judges-room.md.',
 	'## Authentication',
-	'A Judge Advisor creates an API key inside the room, or `POST /api/v1/rooms/{roomId}/api-keys` creates one from a join link. Select only the scopes the tool needs. Send the key on later requests:\n\n`Authorization: Bearer jr_...`\n\nThe key is shown only once. It is not a join link and does not contain the room id. Treat it like a password and revoke it from the room when it is no longer needed. A room holds at most 10 keys.',
-	'## Judges',
-	'`judges:read` lists judges. `judges:write` creates, updates, removes, and replaces judges. A write key does not grant the read call. Judge access tokens are never returned. A judge group must already exist; these calls do not create groups.',
-	'## Judge groups',
-	'`judge_groups:read` lists judge groups, the judges in each group, and the teams assigned to them. `judge_groups:write` adds a group, removes a group, and reassigns teams to groups that already exist. A write key does not grant the read call. Removing a group removes its judges and disconnects them. Rubrics scored by those judges are deleted with the judge. The room keeps at least one judge group and at most 20.',
+	'Most endpoints authenticate with a **room API key**. A Judge Advisor can create one inside the room, or you can generate one from a join link with `POST /api/v1/rooms/{roomId}/api-keys`. Send the key in the `Authorization` header:\n\n`Authorization: Bearer jr_...`',
+	[
+		'- **Least privilege:** select only the scopes your tool needs (`event:read`, `teams:read`, `award_winners:read`, `judges:read`, `judges:write`, `judge_groups:read`, `judge_groups:write`). Write scopes do not imply read scopes.',
+		'- **Shown once:** each key is displayed only when created and is bound to one room. It is not a join link and does not expose the room ID.',
+		'- **Key management:** treat keys like passwords and revoke them in the room when no longer needed. A room can hold up to **10 API keys**.',
+		'- **Endpoints without a room API key:** `POST /api/v1/rooms/{roomId}/api-keys` (uses a join link) and `POST /api/v1/robotevents/fetch` (uses a server-issued seal or room credentials).'
+	].join('\n'),
+	'## Judges & judge groups',
+	[
+		'- **Judges (`judges:read`, `judges:write`):** list, create, update, remove, or replace judges (up to **100 judges** per room). Judge access tokens are never returned. Every judge must belong to an existing judge group—judge endpoints do not create groups.',
+		"- **Judge groups (`judge_groups:read`, `judge_groups:write`):** inspect groups, their judges, and team assignments, add or remove groups, and reassign teams between existing groups. Removing a group also removes and disconnects its judges (deleting rubrics they scored), unassigns its teams, and deletes that group's rankings and final nominations. A room keeps at least **1** and at most **20** judge groups."
+	].join('\n'),
 	'## Award publication',
-	'`event:read` and `teams:read` work throughout judging. `award_winners:read` returns `awards: []` until a Judge Advisor publishes the winners. Unpublishing makes the list empty again. Check `judgingStep` to distinguish these states.',
-	'## Errors and limits',
-	'Each room allows 500 reads and 500 writes per 60 seconds. A fixed charge is taken before the key and the body are checked. A list is charged for its judges or teams only after the body is accepted. Excess requests receive `429`.',
-	'Every read uses 2 reads: `GET /api/v1/event`, `GET /api/v1/teams`, `GET /api/v1/judges`, `GET /api/v1/judge-groups`, and `GET /api/v1/award-winners`.',
-	'`POST /api/v1/judges` uses 2 writes. `DELETE /api/v1/judges` uses 4 writes. `PUT /api/v1/judges` uses 1 write before the body is checked, then 2 writes for each judge after the body is accepted.',
-	'`POST /api/v1/judge-groups` uses 2 writes. `DELETE /api/v1/judge-groups` uses 4 writes. `POST /api/v1/judge-groups/assignments` uses 1 write before the body is checked, then 4 writes for each team after the body is accepted.',
-	'`POST /api/v1/rooms/{roomId}/api-keys` uses 2 writes after the body is accepted, before auth and the key limit are checked. A body that fails validation is not charged. When access control is on, `auth` must be the Judge Advisor token from the join link.',
-	'`401` intentionally covers a missing, invalid, revoked, or out-of-scope key and an unknown room. Judge writes return `400` with `invalid_request`, `unknown_judge_group`, or `too_many_judges`. Judge group writes return `400` with `invalid_request`, `unknown_judge_group`, `unknown_team`, `judge_group_exists`, `last_judge_group`, or `too_many_judge_groups`. Use a modest polling interval and back off after `429`.'
+	'`event:read` and `teams:read` are available throughout judging. `award_winners:read` returns an empty `awards: []` list until a Judge Advisor publishes the winners, and returns `awards: []` again if they are unpublished. Check `judgingStep` to distinguish between these states.',
+	'## VEX Events',
+	'Use `POST /api/v1/robotevents/fetch` to fetch public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) on behalf of a room without a room API key. Hosted deployments authenticate with a short-lived, server-issued **seal** (`authMethod: "seal"`); self-hosted or local deployments without a seal key authenticate against the room directly (`authMethod: "room"`). Rooms with their own VEX Events API Token (BYOT) use it directly; rooms without one draw from the server\'s private token pool (or fall back to the client when no pool is configured). See the **VEX Events** section below for full details.',
+	'## Rate limits & errors',
+	'Each room allows **500 reads** and **500 writes** per 60-second window. Fixed charges on room API endpoints are deducted before the key and body are checked; bulk per-item charges apply only after the request body passes validation. Exceeding a limit returns `429 Too Many Requests`—use a modest polling interval and back off after `429`.',
+	[
+		'- **Reads (2 reads each):** `GET /api/v1/event`, `GET /api/v1/teams`, `GET /api/v1/judges`, `GET /api/v1/judge-groups`, and `GET /api/v1/award-winners`.',
+		'- **Single writes:** `POST /api/v1/judges` (2 writes), `DELETE /api/v1/judges` (4 writes), `POST /api/v1/judge-groups` (2 writes), and `DELETE /api/v1/judge-groups` (4 writes).',
+		'- **Bulk writes:** `PUT /api/v1/judges` (1 write up front + 2 writes per judge after validation) and `POST /api/v1/judge-groups/assignments` (1 write up front + 4 writes per team after validation).',
+		'- **API key creation:** `POST /api/v1/rooms/{roomId}/api-keys` (2 writes after body validation, before checking auth or the 10-key limit; invalid bodies are not charged).',
+		'- **VEX Events fetch:** 50 upstream pages per minute per room (with or without BYOT), plus 300 upstream pages per minute shared across the server private token pool.'
+	].join('\n'),
+	[
+		'- **`401 Unauthorized`:** intentionally covers a missing, invalid, revoked, or out-of-scope key, as well as an unknown room.',
+		'- **`400 Bad Request` (judges):** returns an `error` code of `invalid_request`, `unknown_judge_group`, or `too_many_judges`.',
+		'- **`400 Bad Request` (judge groups):** returns an `error` code of `invalid_request`, `unknown_judge_group`, `unknown_team`, `judge_group_exists`, `last_judge_group`, or `too_many_judge_groups`.'
+	].join('\n')
 ].join('\n\n');
 
 /** Replace `{base}` with the origin that served this response, such as `https://beta.judgesroom.com`. */

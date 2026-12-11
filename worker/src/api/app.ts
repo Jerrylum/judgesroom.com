@@ -67,17 +67,20 @@ const text = (description: string, body: string) => ({
 
 function errorResponses(method: string, limit: string) {
 	return {
-		401: text('The key is missing, invalid, revoked, or missing the required scope; or the room no longer exists.', 'Unauthorized'),
+		401: text(
+			'Authentication failed: the API key is missing, invalid, revoked, or lacks the required scope, or the room no longer exists.',
+			'Unauthorized'
+		),
 		405: text(`This endpoint only accepts ${method}.`, 'Method not allowed'),
 		429: text(limit, 'Too Many Requests')
 	};
 }
 
-const readLimit = 'The room has exceeded 500 API reads in the current 60-second window. Back off before retrying.';
-const writeLimit = 'The room has exceeded 500 API writes in the current 60-second window. Back off before retrying.';
+const readLimit = 'Rate limit exceeded: the room has used its 500 API reads in the current 60-second window. Back off before retrying.';
+const writeLimit = 'Rate limit exceeded: the room has used its 500 API writes in the current 60-second window. Back off before retrying.';
 const readErrors = errorResponses('GET', readLimit);
 const judgeWriteError = {
-	description: 'The body is invalid, the judge group does not exist, or the room already has 100 judges.',
+	description: 'The request body is invalid, the referenced judge group does not exist, or the room already has 100 judges.',
 	content: {
 		'application/json': {
 			schema: JudgeApiErrorSchema,
@@ -88,7 +91,7 @@ const judgeWriteError = {
 
 const judgeGroupWriteError = {
 	description:
-		"The body is invalid, the team or judge group does not exist, the group id is already used, this is the room's last judge group, or the room already has 20 judge groups.",
+		"The request body is invalid, the referenced team or judge group does not exist, the group ID is already in use, this is the room's last judge group, or the room already has 20 judge groups.",
 	content: {
 		'application/json': {
 			schema: JudgeGroupApiErrorSchema,
@@ -104,8 +107,10 @@ const eventRoute = createRoute({
 	tags: ['Event'],
 	security: [{ bearerAuth: [] }],
 	summary: 'Get event information',
-	description:
-		'Returns the public identity, current judging state, and notebook submission method of the event. Requires the `event:read` scope. Uses 2 reads.',
+	description: [
+		'Returns public event metadata, the current judging stage (`judgingStep`), and the notebook submission method.',
+		'**Scope:** `event:read` · **Cost:** 2 reads.'
+	].join('\n\n'),
 	responses: {
 		200: {
 			description: 'Event information.',
@@ -137,8 +142,10 @@ const teamsRoute = createRoute({
 	tags: ['Teams'],
 	security: [{ bearerAuth: [] }],
 	summary: 'List teams',
-	description:
-		'Returns the public team directory in team-number order. Requires the `teams:read` scope. Internal ids and notebook information are not exposed. Uses 2 reads.',
+	description: [
+		'Returns the public team directory sorted by team number. Internal IDs and engineering notebook details are omitted.',
+		'**Scope:** `teams:read` · **Cost:** 2 reads.'
+	].join('\n\n'),
 	responses: {
 		200: {
 			description: 'Public team directory.',
@@ -175,8 +182,10 @@ const awardWinnersRoute = createRoute({
 	tags: ['Award winners'],
 	security: [{ bearerAuth: [] }],
 	summary: 'List published award winners',
-	description:
-		'Returns the current award winners in room display order. Requires the `award_winners:read` scope. `awards` is empty until a Judge Advisor publishes the winners, and becomes empty again if they are unpublished. Uses 2 reads.',
+	description: [
+		'Returns award winners in room display order. `awards` is empty (`[]`) until a Judge Advisor publishes winners, and becomes empty again if they are unpublished.',
+		'**Scope:** `award_winners:read` · **Cost:** 2 reads.'
+	].join('\n\n'),
 	responses: {
 		200: {
 			description: 'Current publication state and award winners.',
@@ -223,7 +232,10 @@ const judgesRoute = createRoute({
 	tags: ['Judges'],
 	security: [{ bearerAuth: [] }],
 	summary: 'List judges',
-	description: 'Returns every judge in the room. Requires the `judges:read` scope. Access tokens are not included. Uses 2 reads.',
+	description: [
+		'Returns every judge in the room. Judge access tokens are never included.',
+		'**Scope:** `judges:read` · **Cost:** 2 reads.'
+	].join('\n\n'),
 	responses: {
 		200: {
 			description: 'Judge roster.',
@@ -245,8 +257,15 @@ const updateJudgeRoute = createRoute({
 	tags: ['Judges'],
 	security: [{ bearerAuth: [] }],
 	summary: 'Create or update a judge',
-	description:
-		'Creates a judge or updates the name and group of an existing judge. Requires the `judges:write` scope. A new id counts toward the room limit of 100 judges. An existing id keeps its access token. The token is never returned. Uses 2 writes.',
+	description: [
+		'Creates a new judge or updates the name and judge group of an existing judge.',
+		[
+			'- Creating a new judge counts toward the room limit of **100 judges**.',
+			'- Updating an existing judge preserves their access token. Access tokens are never returned.',
+			'- The referenced `groupId` must already exist.'
+		].join('\n'),
+		'**Scope:** `judges:write` · **Cost:** 2 writes.'
+	].join('\n\n'),
 	request: {
 		body: {
 			required: true,
@@ -270,8 +289,15 @@ const removeJudgeRoute = createRoute({
 	tags: ['Judges'],
 	security: [{ bearerAuth: [] }],
 	summary: 'Remove a judge',
-	description:
-		'Removes one judge and disconnects devices signed in as that judge. Requires the `judges:write` scope. Rubrics scored by the judge are deleted with the judge. Removing an unknown id still succeeds. Uses 4 writes.',
+	description: [
+		'Removes a single judge from the room.',
+		[
+			'- Any devices signed in as that judge are disconnected.',
+			'- Rubrics scored by the judge are permanently deleted.',
+			'- Removing an unknown `judgeId` succeeds with `204`.'
+		].join('\n'),
+		'**Scope:** `judges:write` · **Cost:** 4 writes.'
+	].join('\n\n'),
 	request: {
 		body: {
 			required: true,
@@ -297,8 +323,14 @@ const replaceJudgesRoute = createRoute({
 	tags: ['Judges'],
 	security: [{ bearerAuth: [] }],
 	summary: 'Replace the judge roster',
-	description:
-		'Replaces the whole roster. Requires the `judges:write` scope. Judges omitted from the list are removed and disconnected. Rubrics scored by the judge are deleted with the judge. The list cannot contain more than 100 judges. Uses 1 write before the body is checked, then 2 writes for each judge after the body is accepted.',
+	description: [
+		'Replaces the entire judge roster with the submitted list (up to **100 judges**).',
+		[
+			'- Judges omitted from the list are removed and disconnected, and rubrics they scored are permanently deleted.',
+			'- Existing judges kept in the list retain their access tokens.'
+		].join('\n'),
+		'**Scope:** `judges:write` · **Cost:** 1 write up front, plus 2 writes per judge after validation.'
+	].join('\n\n'),
 	request: {
 		body: {
 			required: true,
@@ -334,8 +366,10 @@ const judgeGroupsRoute = createRoute({
 	tags: ['Judge groups'],
 	security: [{ bearerAuth: [] }],
 	summary: 'List judge groups',
-	description:
-		'Returns every judge group, the judges in each group, and the teams assigned to them. Requires the `judge_groups:read` scope. Access tokens are not included. `unassignedTeams` lists teams that are not in a group. Uses 2 reads.',
+	description: [
+		'Returns every judge group along with its judges, its assigned teams, and any `unassignedTeams` not yet placed in a group. Judge access tokens are never included.',
+		'**Scope:** `judge_groups:read` · **Cost:** 2 reads.'
+	].join('\n\n'),
 	responses: {
 		200: {
 			description: 'Judge groups and unassigned teams.',
@@ -360,8 +394,11 @@ const addJudgeGroupRoute = createRoute({
 	tags: ['Judge groups'],
 	security: [{ bearerAuth: [] }],
 	summary: 'Add a judge group',
-	description:
-		'Creates an empty judge group. Requires the `judge_groups:write` scope. An id that already exists is rejected. A room holds at most 20 judge groups. This call does not rename a group or assign teams. Uses 2 writes.',
+	description: [
+		'Creates a new empty judge group (up to **20 judge groups** per room).',
+		['- Rejects an `id` that already exists.', '- Does not rename an existing group or assign teams.'].join('\n'),
+		'**Scope:** `judge_groups:write` · **Cost:** 2 writes.'
+	].join('\n\n'),
 	request: {
 		body: {
 			required: true,
@@ -390,8 +427,16 @@ const removeJudgeGroupRoute = createRoute({
 	tags: ['Judge groups'],
 	security: [{ bearerAuth: [] }],
 	summary: 'Remove a judge group',
-	description:
-		'Removes one judge group. Requires the `judge_groups:write` scope. Judges in the group are removed and disconnected. Rubrics scored by those judges are deleted with the judge. Teams assigned to the group become unassigned. Rankings and final nominations stored for that group are deleted with it. The room must keep at least one judge group. Removing an unknown id still succeeds. Uses 4 writes.',
+	description: [
+		'Removes a judge group from the room.',
+		[
+			'- Judges in the group are removed and disconnected, and rubrics they scored are permanently deleted.',
+			'- Teams assigned to the group become unassigned.',
+			'- Rankings and final nominations stored for that group are permanently deleted.',
+			'- The room must keep at least **1** judge group. Removing an unknown `judgeGroupId` succeeds with `204`.'
+		].join('\n'),
+		'**Scope:** `judge_groups:write` · **Cost:** 4 writes.'
+	].join('\n\n'),
 	request: {
 		body: {
 			required: true,
@@ -417,8 +462,14 @@ const reassignJudgeGroupTeamsRoute = createRoute({
 	tags: ['Judge groups'],
 	security: [{ bearerAuth: [] }],
 	summary: 'Reassign teams to judge groups',
-	description:
-		'Reassigns one or many teams to judge groups that already exist. Requires the `judge_groups:write` scope. Each team may move to a different group. A team id must come from this judge-groups response. Reviewed teams, award rankings, and final nominations stay with the previous group. Uses 1 write before the body is checked, then 4 writes for each team after the body is accepted.',
+	description: [
+		'Moves one or more teams to existing judge groups.',
+		[
+			'- Use `teamId` values returned by `GET /api/v1/judge-groups`.',
+			'- Reviewed teams, award rankings, and final nominations remain with the previous group.'
+		].join('\n'),
+		'**Scope:** `judge_groups:write` · **Cost:** 1 write up front, plus 4 writes per team after validation.'
+	].join('\n\n'),
 	request: {
 		body: {
 			required: true,
@@ -451,7 +502,7 @@ roomApi.openAPIRegistry.registerComponent('securitySchemes', 'bearerAuth', {
 	type: 'http',
 	scheme: 'bearer',
 	bearerFormat: 'jr',
-	description: 'Room API key created by a Judge Advisor. Send Authorization: Bearer jr_...'
+	description: 'Room API key created by a Judge Advisor. Pass as `Authorization: Bearer jr_...`.'
 });
 
 function mount(
@@ -529,11 +580,18 @@ const issueApiKeyRoute = createRoute({
 	operationId: 'createApiKeyFromJoin',
 	tags: ['API keys'],
 	summary: 'Create an API key from a join link',
-	description:
-		'Creates one API key for the room in the path. Include `auth` from the join link when access control is on. A judge token is rejected. When access control is off, `auth` is ignored. The response token is shown once. A room holds at most 10 keys. A body that fails validation is not charged. An accepted body uses 2 writes before auth and the key limit are checked. This call does not use a room API key.',
+	description: [
+		'Creates a new API key for the room specified in `roomId`. This endpoint does not use an existing room API key.',
+		[
+			'- **Access control on:** pass the Judge Advisor `auth` token from the join link. Judge tokens are rejected with `401`.',
+			'- **Access control off:** `auth` is ignored.',
+			'- The returned `token` is shown only once. A room can hold up to **10 API keys**.'
+		].join('\n'),
+		'**Cost:** 2 writes after the body passes validation (before checking auth or the key limit). Invalid bodies are not charged.'
+	].join('\n\n'),
 	request: {
 		params: z.object({
-			roomId: z.string().meta({ description: 'Room id from the join link query, `roomId`.' })
+			roomId: z.string().meta({ description: 'Room ID from the `roomId` query parameter of a join link.' })
 		}),
 		body: {
 			required: true,
@@ -615,12 +673,16 @@ const robotEventsFetchRoute = createRoute({
 	description: [
 		'Fetches one or more public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) for an event and division. This endpoint does not use a room API key.',
 		'**Authentication** — the server accepts one mode depending on whether a seal key is configured:',
-		'- `authMethod: "seal"` (deployments with a seal key): send `sealToken`. The server decrypts and verifies the seal directly without contacting the room.',
-		'- `authMethod: "room"` (self-hosted or local deployments without a seal key): send `roomId`, plus `authToken` (a judge or Judge Advisor token) when room access control is enabled. When access control is off, `authToken` is ignored. An unknown room returns `401`.',
+		[
+			'- `authMethod: "seal"` (deployments with a seal key): send `sealToken`. The server decrypts and verifies the seal directly without contacting the room.',
+			'- `authMethod: "room"` (self-hosted or local deployments without a seal key): send `roomId`, plus `authToken` (a judge or Judge Advisor token) when room access control is enabled. When access control is off, `authToken` is ignored. An unknown room returns `401`.'
+		].join('\n'),
 		'**Token selection & rate limits:**',
-		"- **BYOT (Bring Your Own Token):** if the room has its own VEX Events API Token, the server uses it directly. Requests still count toward the room's limit of 50 upstream pages per minute.",
-		'- **Server private token pool:** if the room has no token of its own, the server picks one token from its private pool consistently based on the room ID. Each upstream page counts toward both the room limit (50 pages/min) and the shared pool limit (300 pages/min across the pool).',
-		'- **Client fallback:** if the room has no token and the server has no private pool configured, the endpoint returns `409` (`use_client_pool`) so the browser can fetch directly.',
+		[
+			"- **BYOT (Bring Your Own Token):** if the room has its own VEX Events API Token, the server uses it directly. Requests still count toward the room's limit of 50 upstream pages per minute.",
+			'- **Server private token pool:** if the room has no token of its own, the server picks one token from its private pool consistently based on the room ID. Each upstream page counts toward both the room limit (50 pages/min) and the shared pool limit (300 pages/min across the pool).',
+			'- **Client fallback:** if the room has no token and the server has no private pool configured, the endpoint returns `409` (`use_client_pool`) so the browser can fetch directly.'
+		].join('\n'),
 		'The requested `eventId` and `divisionId` do not need to match what is currently saved in the room.'
 	].join('\n\n'),
 	request: {
@@ -709,14 +771,17 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 	},
 	servers: [{ url: '/', description: 'The same host serving this API reference' }],
 	tags: [
-		{ name: 'Event', description: 'Event identity and judging state.' },
-		{ name: 'Teams', description: 'Public team directory.' },
-		{ name: 'Judges', description: 'Judge roster. Reading and managing judges are separate scopes.' },
-		{ name: 'Judge groups', description: 'Judge groups, the judges in each group, and the teams assigned to them.' },
-		{ name: 'Award winners', description: 'Award results controlled by the Judge Advisor publication state.' },
+		{ name: 'Event', description: 'Public event metadata, judging progress, and notebook submission mode.' },
+		{ name: 'Teams', description: 'Public directory of teams competing in the room.' },
+		{ name: 'Judges', description: 'View or manage the judge roster. Reading and writing require separate scopes.' },
+		{
+			name: 'Judge groups',
+			description: 'View or manage judge groups, their judges, and team assignments. Reading and writing require separate scopes.'
+		},
+		{ name: 'Award winners', description: 'Published award winners, controlled by the Judge Advisor.' },
 		{
 			name: 'API keys',
-			description: 'Create a room API key from a join link. Later calls use the key this returns.'
+			description: 'Bootstrap a room API key from a join link without an existing key.'
 		},
 		{
 			name: 'VEX Events',
