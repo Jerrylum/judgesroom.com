@@ -9,9 +9,7 @@ import { extractGroupFromTeamNumber, type TeamInfoAndData } from './team.svelte'
 import { getOfficialAwardOptionsList, type AwardOptions } from './award.svelte';
 import { getEventGradeLevelOptions } from './event.svelte';
 import type { RobotEventsCachePayload } from '@judgesroom.com/protocol/src/robotevents-cache';
-
-// This is a public token
-const ROBOTEVENTS_TOKEN = `eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJhdWQiOiIzIiwianRpIjoiMTdmMzZkZTUyOGI1ODE4YzMzMWY0YTM4YWE3MGYyMjNkYzdlNTY0OWQxMWFjZmZkNGFiZmU1NDM4NWYwYmQzMmUzNzIyY2RjODAyMjU5ZWQiLCJpYXQiOjE3NjAwMzA1NjMuMzA1MzkzOSwibmJmIjoxNzYwMDMwNTYzLjMwNTM5NjEsImV4cCI6MjcwNjcxNTM2My4yOTYyNzYxLCJzdWIiOiIxNTIwNzAiLCJzY29wZXMiOltdfQ.fU2Yb5sGBwWWQuXSPxTM7U0hPqr02hVUJnFiQBhlxGX3s6vwIiD9g7SBMH1Wmyhpwqw4a-9pmYYrFQV6tMX4MY2Aq7jUvieyTm5Jj763ybV_du_5lPQRMhCjpsJnWJ1YEMszqaKsUBleahlOOtdIjmSz3c3v6eEC-52rmrKNNf2Oke1vlufaCxjYl42MZxg8EFSKr2KK8_6FQ9jI8loXx9I51KV927Na3exdca09t80qqfFtsTo9BLja7YYw7WAuVozM9fZWe39zc0R2W9VpJO8LYVsNCF72J2SzGmoj5mkpFd1L2cxCWSeAw3qHSxdwsYRwf5WS25bu5qlA_z9mpGzFW-hYhDLTdkLLiwRUTCr7MUEiKvZmi8O8qb1J1od_Mh6oyesrW11QYoXze1BCgt-aExgn70_shiCGxMfZMIV32CzEFxE32YnqZx5eMrTgTqrVjsZ9EvQ-oyCkxYUUwhyy_JZDeywKs-aZU9uhG2-D8LYvDgemTAZMzcn0groFYgG23OVYFfCkrRDsji5D8Jna7Tvm5ogFz6J2GhJ8kCfpSYrmBI6dYcs34XDFcBJO9tPtiG8aURzVHlB8WpukqIBU7a04UqaYi5yWl9_G6Y51phuy64KFKor3jB08b-Pg66P5eN6yqRPRXXwy5flXjCVPe2Xxw3GERUBdbgLDxDw`;
+import { ROBOTEVENTS_CLIENT_TOKENS, selectClientToken } from './robotevents-client-pool';
 
 export type TeamLike = { number: string };
 
@@ -58,9 +56,12 @@ export interface RobotEventsImportedData {
 	divisionInfos: DivisionInfo[];
 }
 
-export function getRobotEventsClient(): VexEventsClient {
+/** A room id selects one public token and keeps it. Callers outside a room download use the first token. */
+export function getRobotEventsClient(roomId?: string): VexEventsClient {
+	const token = roomId === undefined ? ROBOTEVENTS_CLIENT_TOKENS[0] : selectClientToken(roomId, ROBOTEVENTS_CLIENT_TOKENS);
+	if (!token) throw new Error('VEX Events client token pool is empty');
 	return Client({
-		authorization: { token: ROBOTEVENTS_TOKEN }
+		authorization: { token }
 	});
 }
 

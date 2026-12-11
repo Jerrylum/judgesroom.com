@@ -195,6 +195,7 @@ class RobotEventsCacheStore {
 
 	private async download(resources: RobotEventsResource[]): Promise<boolean> {
 		if (this.eventId == null || this.divisionId == null) return false;
+		const client = getRobotEventsClient(app.getPermit()?.roomId ?? '');
 		const order = (['teams', 'rankings', 'skills', 'matches'] as const).filter((resource) => resources.includes(resource));
 		const fetched: Partial<RobotEventsCachePayload> = {};
 		const failed: RobotEventsResource[] = [];
@@ -202,7 +203,7 @@ class RobotEventsCacheStore {
 		for (let index = 0; index < order.length; index += 1) {
 			const resource = order[index];
 			try {
-				const part = await downloadRobotEventsResources(getRobotEventsClient(), this.eventId, this.divisionId, [resource]);
+				const part = await downloadRobotEventsResources(client, this.eventId, this.divisionId, [resource]);
 				if (resource === 'teams') {
 					if (!part.teams) throw new Error('Missing teams');
 					fetched.teams = part.teams;
