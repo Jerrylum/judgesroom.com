@@ -1,6 +1,6 @@
 import type { TeamData, VexEventsClient } from 'events.vex';
 import { GradeSchema } from '@judgesroom.com/protocol/src/award';
-import type { RobotEventsCachePayload, RobotEventsResource } from '@judgesroom.com/protocol/src/robotevents-insight';
+import type { RobotEventsCachePayload, RobotEventsResource } from '@judgesroom.com/protocol/src/robotevents-cache';
 
 export interface TeamQualRanking {
 	teamNumber: string;

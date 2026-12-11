@@ -17,7 +17,7 @@ import {
 	type RobotEventsResourceStatus,
 	type RobotEventsSkills,
 	type RobotEventsTeam
-} from '@judgesroom.com/protocol/src/robotevents-insight';
+} from '@judgesroom.com/protocol/src/robotevents-cache';
 import { robotEventsCache, subscriptions as subscriptionRows } from '../db/schema';
 import type { ServerContext, DatabaseOrTransaction } from '../server-router';
 import { transaction } from '../utils';

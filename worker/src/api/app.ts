@@ -42,7 +42,7 @@ import {
 	RobotEventsRankingSchema,
 	RobotEventsSkillsSchema,
 	RobotEventsTeamSchema
-} from '@judgesroom.com/protocol/src/robotevents-insight';
+} from '@judgesroom.com/protocol/src/robotevents-cache';
 
 export type { RoomApiCall, RoomApiStub } from './dispatch';
 

@@ -7,13 +7,13 @@ import {
 	type RobotEventsCachePayload,
 	type RobotEventsCacheUpdate,
 	type RobotEventsResource
-} from '@judgesroom.com/protocol/src/robotevents-insight';
+} from '@judgesroom.com/protocol/src/robotevents-cache';
 import { downloadRobotEventsResources } from '@judgesroom.com/robotevents/src/download';
 import { getRobotEventsClient } from './robotevents-source';
 import { app } from './index.svelte';
 import { errorToString } from './utils.svelte';
 
-export type InsightSyncStatus = 'fetched' | 'cached' | 'waiting' | 'failed';
+export type RobotEventsCacheSyncStatus = 'fetched' | 'cached' | 'waiting' | 'failed';
 
 type Slot<T> = {
 	payload: T | null;
@@ -85,7 +85,7 @@ class RobotEventsCacheStore {
 		this.clearExpiry(update.resource);
 	}
 
-	async retain(eventId: number, divisionId: number, resources: readonly RobotEventsResource[]): Promise<InsightSyncStatus> {
+	async retain(eventId: number, divisionId: number, resources: readonly RobotEventsResource[]): Promise<RobotEventsCacheSyncStatus> {
 		this.rememberEvent(eventId, divisionId);
 		for (const resource of resources) this.holders[resource] += 1;
 		return this.sync(resources, false);
@@ -102,7 +102,7 @@ class RobotEventsCacheStore {
 		}
 	}
 
-	async refresh(resources: readonly RobotEventsResource[]): Promise<InsightSyncStatus> {
+	async refresh(resources: readonly RobotEventsResource[]): Promise<RobotEventsCacheSyncStatus> {
 		if (this.eventId == null || this.divisionId == null) return 'failed';
 		return this.sync(resources, true);
 	}
@@ -117,7 +117,7 @@ class RobotEventsCacheStore {
 		this.matches = blank();
 	}
 
-	private async sync(resources: readonly RobotEventsResource[], refresh: boolean): Promise<InsightSyncStatus> {
+	private async sync(resources: readonly RobotEventsResource[], refresh: boolean): Promise<RobotEventsCacheSyncStatus> {
 		let result;
 		try {
 			result = await app.wrpcClient.robotevents.subscribeRobotEventsCache.mutation({

@@ -8,7 +8,7 @@
 	import { tick } from 'svelte';
 	import { getJudgedAwardWinners } from '#lib/award.svelte.ts';
 	import { EXCELLENCE_ROBOT_EVENTS_RESOURCES, robotEventsCache } from '#lib/robot-events-cache.svelte.ts';
-	import { excellenceReportsFromInsight, type ExcellenceAwardTeamEligibility } from '#lib/robotevents-source.ts';
+	import { excellenceReportsFromCache, type ExcellenceAwardTeamEligibility } from '#lib/robotevents-source.ts';
 	import RefreshIcon from '#lib/icon/RefreshIcon.svelte';
 	import EnlargeIcon from '#lib/icon/EnlargeIcon.svelte';
 	import ReduceIcon from '#lib/icon/ReduceIcon.svelte';
@@ -45,7 +45,7 @@
 	const allExcellenceAwards = $derived(allAwards.filter((award) => isExcellenceAward(award.name)));
 	const teamEligibilities = $derived<ExcellenceAwardTeamEligibility[] | undefined>(
 		robotEventsCache.excellencePayload && allExcellenceAwards.length > 0
-			? Object.values(excellenceReportsFromInsight(robotEventsCache.excellencePayload, allExcellenceAwards)).flatMap(
+			? Object.values(excellenceReportsFromCache(robotEventsCache.excellencePayload, allExcellenceAwards)).flatMap(
 					(report) => report.teamsInGroup
 				)
 			: undefined

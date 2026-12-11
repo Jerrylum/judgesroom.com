@@ -179,7 +179,7 @@ This is an intentional trade-off: preventing API request bursts is more importan
 
 ## Main implementation files
 
-- `protocol/src/robotevents-insight.ts`: resource types, timings, protocol schemas, and topic names
+- `protocol/src/robotevents-cache.ts`: resource types, timings, protocol schemas, and topic names
 - `worker/src/db/schema.ts`: `RobotEventsCache` table
 - `worker/src/routes/robotevents.ts`: subscriptions, lease decisions, persistence, and broadcasts
 - `web/src/lib/robot-events-cache.svelte.ts`: reactive client cache and browser fetch coordination

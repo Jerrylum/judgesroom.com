@@ -5,8 +5,8 @@ import type {
 	RobotEventsCachePayload,
 	RobotEventsCacheUpdate,
 	RobotEventsResource
-} from '@judgesroom.com/protocol/src/robotevents-insight';
-import { ROBOT_EVENTS_CACHE_FETCH_MS } from '@judgesroom.com/protocol/src/robotevents-insight';
+} from '@judgesroom.com/protocol/src/robotevents-cache';
+import { ROBOT_EVENTS_CACHE_FETCH_MS } from '@judgesroom.com/protocol/src/robotevents-cache';
 import { serverRouter, type ServerContext } from '../server-router';
 import { createTestServerContext, seedTestDatabase } from '../test-utils';
 import { robotEventsCache, subscriptions } from '../db/schema';

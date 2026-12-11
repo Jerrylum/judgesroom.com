@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { AuthTokenSchema } from './access';
 import { DivisionIdSchema, RobotEventsEventIdSchema } from './event';
-import { RobotEventsResourceSchema } from './robotevents-insight';
+import { RobotEventsResourceSchema } from './robotevents-cache';
 import { RoomIdSchema } from './room-id';
 
 const shared = {

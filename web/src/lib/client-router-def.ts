@@ -8,7 +8,7 @@ import { AwardNominationSchema, AwardRankingsPartialUpdateSchema, SubmissionCach
 import { AwardNameSchema } from '@judgesroom.com/protocol/src/award';
 import { TeamPhotoUpdateSchema } from '@judgesroom.com/protocol/src/media';
 import { RoomStateSchema } from '@judgesroom.com/protocol/src/room';
-import { RobotEventsCacheUpdateSchema } from '@judgesroom.com/protocol/src/robotevents-insight';
+import { RobotEventsCacheUpdateSchema } from '@judgesroom.com/protocol/src/robotevents-cache';
 
 /**
  * Single client-router shape (procedure names + inputs).

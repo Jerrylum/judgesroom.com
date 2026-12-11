@@ -5,7 +5,7 @@
 	import { scrollSync } from '#lib/scroll-sync.svelte.ts';
 	import { app } from '#lib/index.svelte.ts';
 	import { EXCELLENCE_ROBOT_EVENTS_RESOURCES, robotEventsCache } from '#lib/robot-events-cache.svelte.ts';
-	import { excellenceReportsFromInsight, sortByTeamNumberAndEligibility } from '#lib/robotevents-source.ts';
+	import { excellenceReportsFromCache, sortByTeamNumberAndEligibility } from '#lib/robotevents-source.ts';
 	import { isExcellenceAward } from '@judgesroom.com/protocol/src/award';
 	import RefreshIcon from '#lib/icon/RefreshIcon.svelte';
 	import { sanitizeHTMLMessage } from '#lib/i18n.ts';
@@ -22,7 +22,7 @@
 	const excellenceAwards = $derived(app.getAllAwards().filter((a) => isExcellenceAward(a.name)));
 	const isFetching = $derived(robotEventsCache.isFetching(EXCELLENCE_ROBOT_EVENTS_RESOURCES));
 	const reports = $derived(
-		robotEventsCache.excellencePayload ? excellenceReportsFromInsight(robotEventsCache.excellencePayload, excellenceAwards) : {}
+		robotEventsCache.excellencePayload ? excellenceReportsFromCache(robotEventsCache.excellencePayload, excellenceAwards) : {}
 	);
 
 	function reportFailure(): void {
