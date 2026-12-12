@@ -12,14 +12,25 @@
 		teamId: string;
 		teamNumber: string;
 		teamName: string;
-		groupId: string;
+		groupId?: string;
 		notebookDone: boolean;
 		interviewDone: boolean;
 		notebookDevelopmentStatus: NotebookDevelopmentStatus;
 		canReassign: boolean;
+		canAssign?: boolean;
 	}
 
-	let { teamId, teamNumber, teamName, groupId, notebookDone, interviewDone, notebookDevelopmentStatus, canReassign }: Props = $props();
+	let {
+		teamId,
+		teamNumber,
+		teamName,
+		groupId,
+		notebookDone,
+		interviewDone,
+		notebookDevelopmentStatus,
+		canReassign,
+		canAssign = false
+	}: Props = $props();
 
 	const notebookStatus = $derived({
 		text: notebookDevelopmentStatusLabel(notebookDevelopmentStatus),
@@ -28,20 +39,18 @@
 
 	const teamLabel = $derived(`${teamNumber} · ${teamName}`);
 
-	async function reassignTeam() {
+	const showAssignmentMenu = $derived(canReassign || canAssign);
+
+	async function openAssignmentDialog() {
 		await dialogs.showCustom(ReassignTeamDialog, {
-			props: {
-				teamId,
-				teamLabel,
-				currentGroupId: groupId
-			},
+			props: canAssign || !groupId ? { teamId, teamLabel } : { teamId, teamLabel, currentGroupId: groupId },
 			maxWidth: 'max-w-md'
 		});
 	}
 </script>
 
 <div class="team-info relative min-h-19 rounded border border-gray-200 bg-white p-3 shadow-sm transition-all hover:shadow-md">
-	<div class={canReassign ? 'pr-8' : ''}>
+	<div class={showAssignmentMenu ? 'pr-8' : ''}>
 		<div class="text-sm font-medium text-gray-900">{teamNumber}</div>
 		<div class="truncate text-xs text-gray-600">{teamName}</div>
 		<div class="mt-2 flex items-center gap-2">
@@ -62,7 +71,7 @@
 			{notebookStatus.text}
 		</div>
 	</div>
-	{#if canReassign}
+	{#if showAssignmentMenu}
 		<div class="absolute top-1 right-1">
 			<RowOverflowMenu>
 				{#snippet children({ close })}
@@ -72,10 +81,10 @@
 						class="block text-gray-800"
 						onclick={() => {
 							close();
-							void reassignTeam();
+							void openAssignmentDialog();
 						}}
 					>
-						{m.reassign_team()}
+						{canAssign ? m.assign_team() : m.reassign_team()}
 					</button>
 				{/snippet}
 			</RowOverflowMenu>

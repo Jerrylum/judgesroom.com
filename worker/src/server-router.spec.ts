@@ -1,6 +1,8 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { eq } from 'drizzle-orm';
+import { MAX_JUDGE_GROUPS_PER_ROOM } from '@judgesroom.com/protocol/src/judging';
 import { serverRouter } from './server-router';
+import { judgeGroups } from './db/schema';
 import { createTestServerContext, seedTestDatabase, sampleTeamInfoAndData } from './test-utils';
 import { getAwards, getTeamInfos, getEssentialData } from './routes/essential';
 import { createJudgesRoomRecord } from './routes/handshake';
@@ -376,6 +378,34 @@ describe('ServerRouter', () => {
 
 			const essential = await getEssentialData(context.db);
 			expect(essential.judgeGroups.find((group) => group.id === 'group-1')?.name).toBe('Design');
+		});
+
+		it('creates an empty judge group', async () => {
+			await serverRouter.essential.createJudgeGroup._def._resolver!({
+				input: { id: '33333333-3333-4333-8333-333333333333', name: 'Design' },
+				session,
+				ctx: context
+			});
+
+			const essential = await getEssentialData(context.db);
+			const created = essential.judgeGroups.find((group) => group.id === '33333333-3333-4333-8333-333333333333');
+			expect(created?.name).toBe('Design');
+			expect(created?.assignedTeams).toEqual([]);
+		});
+
+		it('rejects a judge group past the room cap', async () => {
+			const existing = await context.db.select({ id: judgeGroups.id }).from(judgeGroups);
+			for (let index = existing.length; index < MAX_JUDGE_GROUPS_PER_ROOM; index++) {
+				await context.db.insert(judgeGroups).values({ id: `group-extra-${index}`, name: `Extra ${index}` });
+			}
+
+			await expect(
+				serverRouter.essential.createJudgeGroup._def._resolver!({
+					input: { id: '44444444-4444-4444-8444-444444444444', name: 'Overflow' },
+					session,
+					ctx: context
+				})
+			).rejects.toThrow(/at most 20/);
 		});
 	});
 

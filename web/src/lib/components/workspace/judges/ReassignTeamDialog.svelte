@@ -8,15 +8,18 @@
 	interface Props {
 		teamId: string;
 		teamLabel: string;
-		currentGroupId: string;
+		currentGroupId?: string;
 	}
 
 	let { teamId, teamLabel, currentGroupId }: Props = $props();
 
-	const otherGroups = $derived(app.getAllJudgeGroups().filter((group: JudgeGroup) => group.id !== currentGroupId));
+	const assigning = $derived(currentGroupId === undefined);
+	const destinationGroups = $derived(
+		assigning ? app.getAllJudgeGroups() : app.getAllJudgeGroups().filter((group: JudgeGroup) => group.id !== currentGroupId)
+	);
 	let selectedGroupId = $state<string | null>(null);
 	const effectiveGroupId = $derived(
-		selectedGroupId && otherGroups.some((group) => group.id === selectedGroupId) ? selectedGroupId : (otherGroups[0]?.id ?? '')
+		selectedGroupId && destinationGroups.some((group) => group.id === selectedGroupId) ? selectedGroupId : (destinationGroups[0]?.id ?? '')
 	);
 
 	async function handleConfirm() {
@@ -39,11 +42,15 @@
 </script>
 
 <Dialog open={true} onClose={handleCancel} innerContainerClass="max-w-md p-4!">
-	<h3 id="dialog-title" class="mb-4 text-lg font-semibold text-gray-900">{m.reassign_team_title()}</h3>
-	<p class="mb-4 text-sm text-gray-600">{m.reassign_team_message({ team: teamLabel })}</p>
+	<h3 id="dialog-title" class="mb-4 text-lg font-semibold text-gray-900">
+		{assigning ? m.assign_team_title() : m.reassign_team_title()}
+	</h3>
+	<p class="mb-4 text-sm text-gray-600">
+		{assigning ? m.assign_team_message({ team: teamLabel }) : m.reassign_team_message({ team: teamLabel })}
+	</p>
 
-	{#if otherGroups.length === 0}
-		<p class="mb-6 text-sm text-gray-500">{m.no_other_judge_groups()}</p>
+	{#if destinationGroups.length === 0}
+		<p class="mb-6 text-sm text-gray-500">{assigning ? m.no_judge_groups_to_assign() : m.no_other_judge_groups()}</p>
 	{:else}
 		<label class="mb-2 block text-sm font-medium text-gray-700" for="reassign-group">
 			{m.reassign_team_select_group()}
@@ -56,7 +63,7 @@
 				selectedGroupId = (event.currentTarget as HTMLSelectElement).value;
 			}}
 		>
-			{#each otherGroups as group (group.id)}
+			{#each destinationGroups as group (group.id)}
 				<option value={group.id}>{group.name}</option>
 			{/each}
 		</select>
@@ -64,8 +71,8 @@
 
 	<div class="flex justify-end space-x-3">
 		<button type="button" onclick={handleCancel} class="secondary">{m.cancel()}</button>
-		<button type="button" onclick={handleConfirm} class="primary" disabled={!effectiveGroupId || otherGroups.length === 0}>
-			{m.reassign_team()}
+		<button type="button" onclick={handleConfirm} class="primary" disabled={!effectiveGroupId || destinationGroups.length === 0}>
+			{assigning ? m.assign_team() : m.reassign_team()}
 		</button>
 	</div>
 </Dialog>

@@ -322,13 +322,15 @@
 		</div>
 	{/if}
 
+	{#if judgingMethod === 'assigned' && canProceed && unassignedTeams.length > 0}
+		<div class="rounded border border-slate-300 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+			{m.unassigned_teams_can_be_assigned_later()}
+		</div>
+	{/if}
+
 	{#if !canProceed}
 		<div class="rounded border border-yellow-400 bg-yellow-100 px-4 py-3 text-yellow-700">
-			{#if judgingMethod === 'walk_in'}
-				{m.please_create_at_least_one_judge_group()}
-			{:else}
-				{m.please_assign_all_active_teams()}
-			{/if}
+			{m.please_create_at_least_one_judge_group()}
 		</div>
 	{/if}
 

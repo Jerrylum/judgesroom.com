@@ -7,13 +7,29 @@ import {
 	parseJudgeNamesFromInput,
 	randomlyAssignTeamsToGroups,
 	getJudgesInGroup,
-	getJudgeGroupTeamIds
+	getJudgeGroupTeamIds,
+	isJudgeSetupReady
 } from './judging.svelte';
 import { type TeamInfoAndData } from './team.svelte';
 import { JudgeSchema, type Judge, type JudgeGroup } from '@judgesroom.com/protocol/src/judging';
 import { type Grade } from '@judgesroom.com/protocol/src/award';
 import { type NotebookDevelopmentStatus } from '@judgesroom.com/protocol/src/team';
 import type { SubmissionCache } from '@judgesroom.com/protocol/src/rubric';
+
+describe('isJudgeSetupReady', () => {
+	it('is ready for assigned judging when a group exists and an active team is unassigned', () => {
+		expect(isJudgeSetupReady('assigned', [{ assignedTeams: [] }], [{ id: 'team-1', absent: false }])).toBe(true);
+	});
+
+	it('is ready for walk-in judging when a group exists', () => {
+		expect(isJudgeSetupReady('walk_in', [{ assignedTeams: [] }], [])).toBe(true);
+	});
+
+	it('is not ready when there are no judge groups', () => {
+		expect(isJudgeSetupReady('assigned', [], [{ id: 'team-1', absent: false }])).toBe(false);
+		expect(isJudgeSetupReady('walk_in', [], [])).toBe(false);
+	});
+});
 
 describe('getJudgeGroupTeamIds', () => {
 	const makeCache = (overrides: Partial<SubmissionCache>): SubmissionCache => ({

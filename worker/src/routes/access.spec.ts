@@ -235,6 +235,14 @@ describe('access control', () => {
 			})
 		).rejects.toThrow(jaOnly);
 
+		await expect(
+			serverRouter.essential.createJudgeGroup._def._resolver!({
+				input: { id: '33333333-3333-4333-8333-333333333333', name: 'Hijacked' },
+				session: judgeSession,
+				ctx: judgeCtx
+			})
+		).rejects.toThrow(jaOnly);
+
 		const essential = await getEssentialData(context.db);
 		await expect(
 			serverRouter.essential.updateEssentialData._def._resolver!({
@@ -243,6 +251,21 @@ describe('access control', () => {
 				ctx: judgeCtx
 			})
 		).rejects.toThrow(jaOnly);
+	});
+
+	it('allows the Judge Advisor to create a judge group when access control is on', async () => {
+		const links = await enableAccessControl();
+		const jaCtx = await ctxWithAuth(links.judgeAdvisorAuthToken);
+		const groupId = '33333333-3333-4333-8333-333333333333';
+
+		await serverRouter.essential.createJudgeGroup._def._resolver!({
+			input: { id: groupId, name: 'Design' },
+			session: jaSession,
+			ctx: jaCtx
+		});
+
+		const essential = await getEssentialData(context.db);
+		expect(essential.judgeGroups.find((group) => group.id === groupId)?.name).toBe('Design');
 	});
 
 	it('allows a bound judge to write shared room data', async () => {

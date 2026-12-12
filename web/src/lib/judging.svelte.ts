@@ -28,14 +28,17 @@ export class EditingJudgeGroup {
 	}
 }
 
+/**
+ * A room can leave judge setup once it has a judge group.
+ * Active teams may stay unassigned and be placed later from the Judges tab.
+ * One assignment still covers notebooks and interviews.
+ */
 export function isJudgeSetupReady(
-	judgingMethod: JudgingMethod,
+	_judgingMethod: JudgingMethod,
 	judgeGroups: { assignedTeams: { id: string }[] }[],
-	teams: { id: string; absent: boolean }[]
+	_teams: { id: string; absent: boolean }[]
 ): boolean {
-	if (judgingMethod === 'walk_in') return judgeGroups.length > 0;
-	const assignedIds = new SvelteSet(judgeGroups.flatMap((group) => group.assignedTeams.map((team) => team.id)));
-	return teams.filter((team) => !team.absent).every((team) => assignedIds.has(team.id));
+	return judgeGroups.length > 0;
 }
 
 export function getJudgeGroupTeamIds(

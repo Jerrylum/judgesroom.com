@@ -12,6 +12,7 @@
 		TeamScheduleTab,
 		TeamInterviewRubricTab,
 		ExcellenceAwardCandidatesTab,
+		JudgesTab,
 		type OverviewTab
 	} from '#lib/tab.svelte.ts';
 	import TeamsRubricsList from './TeamsRubricsList.svelte';
@@ -32,6 +33,21 @@
 	const essentialData = $derived(app.getEssentialData());
 	const judgingStep = $derived(essentialData?.judgingStep || 'beginning');
 	const isAwardDeliberationStarted = $derived(judgingStep === 'award_deliberations' || judgingStep === 'winners_released');
+	const judgeGroups = $derived(app.getAllJudgeGroups());
+	const teamsById = $derived(app.getAllTeamInfoAndData());
+	const judgesByGroup = $derived(app.getExistingJudgesGroupedByGroup());
+	const unassignedPresentCount = $derived.by(() => {
+		if (essentialData?.judgingMethod !== 'assigned') return 0;
+		const assignedIds = new Set(judgeGroups.flatMap((group) => group.assignedTeams));
+		return Object.values(teamsById).filter((team) => !team.absent && !assignedIds.has(team.id)).length;
+	});
+	const groupsWithoutJudgesCount = $derived(
+		judgeGroups.filter((group) => group.assignedTeams.length > 0 && (judgesByGroup[group.id]?.length ?? 0) === 0).length
+	);
+
+	function openJudgesTab() {
+		tabs.addOrReuseTab(new JudgesTab());
+	}
 
 	function addTeamInterviewTab() {
 		tabs.addOrReuseTab(new TeamInterviewRubricTab({ teamId: '' }));
@@ -112,6 +128,28 @@
 		<div class="flex flex-col gap-2 md:gap-6 lg:flex-row">
 			<div class="min-w-0 flex-1 rounded-lg bg-white p-6 shadow-sm">
 				<h2 class="text-lg font-medium text-gray-900">{m.start()}</h2>
+				{#if isJudgeAdvisor && (unassignedPresentCount > 0 || groupsWithoutJudgesCount > 0)}
+					<div class="mt-4 space-y-2">
+						{#if unassignedPresentCount > 0}
+							<button
+								type="button"
+								class="block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm text-amber-900 hover:bg-amber-100"
+								onclick={openJudgesTab}
+							>
+								{m.overview_unassigned_teams_warning({ count: unassignedPresentCount })}
+							</button>
+						{/if}
+						{#if groupsWithoutJudgesCount > 0}
+							<button
+								type="button"
+								class="block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm text-amber-900 hover:bg-amber-100"
+								onclick={openJudgesTab}
+							>
+								{m.overview_judge_groups_without_judges_warning({ count: groupsWithoutJudgesCount })}
+							</button>
+						{/if}
+					</div>
+				{/if}
 				<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
 					<button
 						onclick={addTeamAttendanceTab}

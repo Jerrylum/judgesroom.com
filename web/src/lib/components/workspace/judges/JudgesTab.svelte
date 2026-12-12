@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { app } from '#lib/index.svelte.ts';
-	import { errorToString } from '#lib/utils.svelte.ts';
+	import { app, dialogs } from '#lib/index.svelte.ts';
+	import { errorToString, generateUUID } from '#lib/utils.svelte.ts';
 	import DenialIcon from '#lib/icon/DenialIcon.svelte';
 	import JudgeGroupSection from './JudgeGroupSection.svelte';
+	import UnassignedTeamsSection from './UnassignedTeamsSection.svelte';
 	import { buildAccessLinksCsv, downloadTextFile } from '#lib/judges-csv.ts';
 	import type { AccessLinks } from '@judgesroom.com/protocol/src/access';
+	import { JudgeGroupNameSchema, MAX_JUDGE_GROUPS_PER_ROOM } from '@judgesroom.com/protocol/src/judging';
 	import { onMount } from 'svelte';
 
 	interface Props {
@@ -18,6 +20,7 @@
 	let accessLinks = $state<AccessLinks | null>(null);
 	let loadingLinks = $state(false);
 	let selectedRowKey = $state<string | null>(null);
+	let creatingGroup = $state(false);
 
 	function selectRow(rowKey: string | null) {
 		selectedRowKey = rowKey;
@@ -50,6 +53,38 @@
 			app.addErrorNotice(errorToString(error));
 		} finally {
 			loadingLinks = false;
+		}
+	}
+
+	async function addJudgeGroup() {
+		if (judgeGroups.length >= MAX_JUDGE_GROUPS_PER_ROOM) {
+			app.addErrorNotice(m.too_many_judge_groups({ count: MAX_JUDGE_GROUPS_PER_ROOM }));
+			return;
+		}
+
+		const nextName = await dialogs.showPrompt({
+			title: m.add_group(),
+			message: m.add_judge_group_prompt(),
+			defaultValue: `Group ${judgeGroups.length + 1}`,
+			confirmText: m.add_group(),
+			cancelText: m.cancel()
+		});
+		if (nextName === null) return;
+
+		const parsed = JudgeGroupNameSchema.safeParse(nextName.trim());
+		if (!parsed.success) {
+			app.addErrorNotice(parsed.error.issues[0]?.message ?? 'Invalid name');
+			return;
+		}
+
+		creatingGroup = true;
+		try {
+			await app.wrpcClient.essential.createJudgeGroup.mutation({ id: generateUUID(), name: parsed.data });
+		} catch (error) {
+			console.error('Failed to create judge group:', error);
+			app.addErrorNotice(errorToString(error));
+		} finally {
+			creatingGroup = false;
 		}
 	}
 
@@ -98,11 +133,16 @@
 					<h2 class="text-lg font-medium text-gray-900">{m.judges_tab_title()}</h2>
 					<p class="mt-2 text-sm text-gray-600">{m.judges_tab_description()}</p>
 				</div>
-				{#if accessControlEnabled}
-					<button type="button" class="primary tiny shrink-0" onclick={downloadCsv} disabled={!accessLinks || loadingLinks}>
-						{m.download_access_links_csv()}
+				<div class="flex shrink-0 flex-wrap gap-2">
+					<button type="button" class="secondary tiny" onclick={() => void addJudgeGroup()} disabled={creatingGroup}>
+						{m.add_group()}
 					</button>
-				{/if}
+					{#if accessControlEnabled}
+						<button type="button" class="primary tiny" onclick={downloadCsv} disabled={!accessLinks || loadingLinks}>
+							{m.download_access_links_csv()}
+						</button>
+					{/if}
+				</div>
 			</div>
 
 			{#if isDisconnectedFromServer}
@@ -131,6 +171,8 @@
 				<p class="mt-2 text-xs text-gray-500">{m.download_access_links_csv_hint()}</p>
 			{/if}
 		</div>
+
+		<UnassignedTeamsSection {searchQuery} />
 
 		{#each judgeGroups as group (group.id)}
 			<JudgeGroupSection

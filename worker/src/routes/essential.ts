@@ -404,6 +404,19 @@ export function buildEssentialRoute(w: WRPCRootObject<object, ServerContext, Rec
 				session.broadcast<ClientRouter>().onEventSetupUpdate.notify(message);
 			});
 		}),
+		createJudgeGroup: w.procedure.input(RenameJudgeGroupInputSchema).mutation(async ({ ctx, input, session }) => {
+			if (ctx.auth.isAuthenticated()) {
+				assertAuthenticatedJudgeAdvisor(ctx.auth);
+			}
+
+			await ctx.limits.consumeWriteBudget(2);
+			await assertJudgeGroupCanBeSaved(ctx.db, input.id);
+			await upsertJudgeGroup(ctx.db, input.id, input.name);
+
+			getRoomState(ctx.db).then((message) => {
+				session.broadcast<ClientRouter>().onEventSetupUpdate.notify(message);
+			});
+		}),
 		updateEssentialData: w.procedure.input(EssentialDataSchema).mutation(async ({ ctx, input, session }) => {
 			const wasAccessControlEnabled = await ctx.network.isAccessControlEnabled();
 			if (wasAccessControlEnabled) {
