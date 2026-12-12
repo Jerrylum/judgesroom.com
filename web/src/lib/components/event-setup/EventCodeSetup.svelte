@@ -1,16 +1,17 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { AppUI, dialogs, gtag } from '#lib/index.svelte.ts';
-	import type { AwardOptions } from '#lib/award.svelte.ts';
+	import { getOfficialAwardOptionsList, type AwardOptions } from '#lib/award.svelte.ts';
 	import RefreshIcon from '#lib/icon/RefreshIcon.svelte';
 	import { Client } from 'events.vex';
 	import { getEventDivisionRankings } from '@judgesroom.com/robotevents/src/download';
 	import { getRobotEventsClient, importFromRobotEvents, type RobotEventsImportedData } from '#lib/robotevents-source.ts';
-	import type { TeamInfoAndData } from '#lib/team.svelte.ts';
-	import type { Program } from '@judgesroom.com/protocol/src/award';
+	import { parseTournamentManagerCSV, type TeamInfoAndData } from '#lib/team.svelte.ts';
+	import { type Program, ProgramSchema } from '@judgesroom.com/protocol/src/award';
 	import { RobotEventsSkuSchema, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
+	import { getEventGradeLevelOptions, isCompetitionSetupReady } from '#lib/event.svelte.ts';
 	import { initialNotebookDevelopmentStatus, type NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { v4 as uuidv4 } from 'uuid';
 	import RobotEventsImportDialog, { type ImportChoice } from './RobotEventsImportDialog.svelte';
 
@@ -30,6 +31,7 @@
 		robotEventsApiToken: string;
 		removeRobotEventsApiToken: boolean;
 		robotEventsApiTokenConfigured: boolean;
+		allowIncompleteNext?: boolean;
 		onNext: () => void;
 	}
 
@@ -47,8 +49,13 @@
 		robotEventsApiToken = $bindable(),
 		removeRobotEventsApiToken = $bindable(),
 		robotEventsApiTokenConfigured,
+		allowIncompleteNext = false,
 		onNext
 	}: Props = $props();
+
+	const originalSelectedProgram = selectedProgram;
+	const originalSelectedEventGradeLevel = selectedEventGradeLevel;
+	let tokenOpen = $state(untrack(() => robotEventsApiTokenConfigured));
 
 	let importMethod = $state<'robotevents' | 'manual'>(
 		untrack(() => (isEditingEventSetup ? (robotEventsSku && robotEventsEventId && divisionId ? 'robotevents' : 'manual') : 'robotevents'))
@@ -59,7 +66,23 @@
 	let importedData = $state<RobotEventsImportedData | null>(null);
 	let importChoice = $state<ImportChoice>(null);
 
-	const canProceed = $derived(importMethod === 'manual' || importedData || (robotEventsSku && robotEventsEventId && divisionId));
+	const gradeOptions = $derived(getEventGradeLevelOptions(selectedProgram));
+	const isEventNameValid = $derived(eventName.trim().length > 0);
+	const hasLeadingTrailingWhitespace = $derived(eventName.length > 0 && eventName !== eventName.trim());
+	const isEventNameTooLong = $derived(eventName.length > 200);
+	const isEditable = $derived(robotEventsEventId === null);
+	const eventSourceReady = $derived(
+		importMethod === 'manual' || importedData !== null || Boolean(robotEventsSku && robotEventsEventId && divisionId)
+	);
+	const competitionReady = $derived(isCompetitionSetupReady(eventName, robotEventsEventId, teams.length));
+	const canProceed = $derived(eventSourceReady && competitionReady);
+	const nextDisabled = $derived(!canProceed && !allowIncompleteNext);
+
+	let csvContent = $state('');
+	let isDragOver = $state(false);
+	let uploadError = $state('');
+	let uploadSuccess = $state('');
+	let fileInput: HTMLInputElement | undefined = $state();
 
 	function vexEventsClient() {
 		const token = robotEventsApiToken.trim();
@@ -167,6 +190,90 @@
 		AppUI.appPhase = 'begin';
 	}
 
+	function handleNext() {
+		if (nextDisabled) return;
+		onNext();
+	}
+
+	function commitProgramChange() {
+		if (originalSelectedEventGradeLevel === selectedEventGradeLevel && originalSelectedProgram === selectedProgram) return;
+		const possibleGrades = gradeOptions.find((option) => option.value === selectedEventGradeLevel)?.grades ?? [];
+		awardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+	}
+
+	function handleFileSelect(event: Event) {
+		const target = event.target as HTMLInputElement;
+		const file = target.files?.[0];
+		if (file) readFile(file);
+	}
+
+	function handleFileDrop(event: DragEvent) {
+		event.preventDefault();
+		isDragOver = false;
+		const file = event.dataTransfer?.files?.[0];
+		if (file) readFile(file);
+	}
+
+	function readFile(file: File) {
+		if (!file.name.endsWith('.csv')) {
+			uploadSuccess = '';
+			uploadError = m.upload_csv_again();
+			return;
+		}
+
+		const reader = new FileReader();
+		reader.onload = (event) => {
+			csvContent = event.target?.result as string;
+			uploadError = '';
+			processManualTeamData();
+		};
+		reader.onerror = () => {
+			uploadError = m.error_reading_file();
+		};
+		reader.readAsText(file);
+	}
+
+	function processManualTeamData() {
+		if (!csvContent.trim()) {
+			uploadSuccess = '';
+			uploadError = m.upload_csv_first();
+			return;
+		}
+
+		try {
+			const csvTeams = parseTournamentManagerCSV(csvContent);
+			const newTeams = csvTeams.map((team) => {
+				const teamNumber = team.number!;
+				const existingTeam = teams.find((existing) => existing.number === teamNumber);
+				return {
+					id: existingTeam?.id ?? uuidv4(),
+					number: teamNumber,
+					name: team.name || '',
+					city: team.city || '',
+					state: team.state || '',
+					country: team.country || '',
+					shortName: team.shortName || '',
+					school: team.school || '',
+					grade: team.grade || 'College',
+					group: existingTeam?.group ?? team.group ?? '',
+					notebookLink: existingTeam?.notebookLink ?? '',
+					hasInnovateAwardSubmissionForm: existingTeam?.hasInnovateAwardSubmissionForm ?? false,
+					notebookDevelopmentStatus:
+						existingTeam?.notebookDevelopmentStatus ?? initialNotebookDevelopmentStatus(notebookSubmissionMethod, ''),
+					absent: existingTeam?.absent ?? false
+				} satisfies TeamInfoAndData;
+			});
+			teams = newTeams;
+			uploadSuccess = m.successfully_imported_teams({ count: newTeams.length });
+			uploadError = '';
+		} catch (error) {
+			uploadError = m.error_processing_data({ error: (error as Error).message });
+			uploadSuccess = '';
+		}
+	}
+
+	onDestroy(commitProgramChange);
+
 	$effect(() => {
 		if (importedData && inputDivisionId) {
 			if (importedData.divisionInfos.length > 1) {
@@ -204,6 +311,12 @@
 	});
 
 	$effect(() => {
+		if (!gradeOptions.some((option) => option.value === selectedEventGradeLevel)) {
+			selectedEventGradeLevel = gradeOptions[gradeOptions.length - 1].value;
+		}
+	});
+
+	$effect(() => {
 		if (importMethod === 'manual') {
 			robotEventsSku = null;
 			robotEventsEventId = null;
@@ -214,7 +327,7 @@
 </script>
 
 <div class="space-y-6">
-	<h2 class="text-xl font-semibold text-gray-900">{m.event_code_setup()}</h2>
+	<h2 class="text-xl font-semibold text-gray-900">{m.event_and_teams()}</h2>
 	<div class="space-y-2">
 		<p class="text-sm text-gray-600">
 			{m.event_code_setup_description()}
@@ -269,28 +382,31 @@
 		</div>
 	</div>
 
-	<!-- TODO: Add back in later -->
-	<!-- <div class="max-w-xl space-y-2">
-		<label for="vex-events-api-token" class="block text-sm font-medium text-gray-700">{m.vex_events_api_token()}</label>
-		<p class="text-sm text-gray-600">{m.vex_events_api_token_description()}</p>
-		{#if robotEventsApiTokenConfigured}
-			<p class="text-sm text-gray-600">{m.vex_events_api_token_saved()}</p>
-			<label class="flex items-center gap-2 text-sm text-gray-700">
-				<input type="checkbox" bind:checked={removeRobotEventsApiToken} />
-				{m.remove_vex_events_api_token()}
-			</label>
+	<details class="max-w-xl rounded-lg border border-gray-200 p-4" bind:open={tokenOpen}>
+		<summary class="cursor-pointer text-sm font-medium text-gray-900">{m.vex_events_api_token()}</summary>
+		{#if tokenOpen}
+			<div class="mt-3 space-y-2">
+				<p class="text-sm text-gray-600">{m.vex_events_api_token_description()}</p>
+				{#if robotEventsApiTokenConfigured}
+					<p class="text-sm text-gray-600">{m.vex_events_api_token_saved()}</p>
+					<label class="flex items-center gap-2 text-sm text-gray-700">
+						<input type="checkbox" bind:checked={removeRobotEventsApiToken} />
+						{m.remove_vex_events_api_token()}
+					</label>
+				{/if}
+				<input
+					id="vex-events-api-token"
+					type="text"
+					autocomplete="off"
+					spellcheck="false"
+					maxlength="2048"
+					class="classic block w-full"
+					disabled={removeRobotEventsApiToken}
+					bind:value={robotEventsApiToken}
+				/>
+			</div>
 		{/if}
-		<input
-			id="vex-events-api-token"
-			type="text"
-			autocomplete="off"
-			spellcheck="false"
-			maxlength="2048"
-			class="classic block w-full"
-			disabled={removeRobotEventsApiToken}
-			bind:value={robotEventsApiToken}
-		/>
-	</div> -->
+	</details>
 
 	{#if importMethod === 'robotevents'}
 		{@const isRobotEventsSkuValid = RobotEventsSkuSchema.safeParse(inputRobotEventsSku).success}
@@ -344,6 +460,103 @@
 		{/if}
 	{/if}
 
+	<div class="space-y-4 border-t pt-6">
+		<h3 class="text-lg font-medium text-gray-800">{m.event_information()}</h3>
+
+		<div>
+			<label for="event-name" class="mb-2 block text-sm font-medium text-gray-700">{m.event_name()}</label>
+			<input
+				type="text"
+				id="event-name"
+				bind:value={eventName}
+				maxlength="200"
+				disabled={!isEditable}
+				class={[
+					'classic block w-full',
+					(!isEventNameValid || hasLeadingTrailingWhitespace || isEventNameTooLong) && 'border-red-500 focus:ring-red-500'
+				]}
+				placeholder={m.enter_event_name()}
+			/>
+			{#if !isEventNameValid}
+				<p class="mt-1 text-sm text-red-600">{m.event_name_is_required()}</p>
+			{:else if hasLeadingTrailingWhitespace}
+				<p class="mt-1 text-sm text-red-600">{m.event_name_whitespace_error_message()}</p>
+			{:else if isEventNameTooLong}
+				<p class="mt-1 text-sm text-red-600">{m.event_name_too_long_error_message()}</p>
+			{/if}
+		</div>
+
+		<div>
+			<label for="competition-type" class="mb-2 block text-sm font-medium text-gray-700">{m.program()}</label>
+			<select id="competition-type" bind:value={selectedProgram} class="classic block w-full" disabled={!isEditable}>
+				{#each ProgramSchema.options as type (type)}
+					<option value={type}>{type}</option>
+				{/each}
+			</select>
+		</div>
+
+		<div>
+			<label for="grade-level" class="mb-2 block text-sm font-medium text-gray-700">{m.grade_level()}</label>
+			<select id="grade-level" bind:value={selectedEventGradeLevel} class="classic block w-full" disabled={!isEditable}>
+				{#each gradeOptions as option (option.value)}
+					<option value={option.value}>{option.label}</option>
+				{/each}
+			</select>
+		</div>
+	</div>
+
+	{#if importMethod === 'manual'}
+		<div class="space-y-4">
+			<h3 class="text-lg font-medium text-gray-800">{m.team_import()}</h3>
+			<div class="space-y-2">
+				<p class="text-sm text-gray-600">{m.team_import_description()}</p>
+				<p class="text-sm text-gray-600">{m.download_csv_from_robotevents()}</p>
+				<p class="text-sm text-gray-600">{m.download_csv_from_tournament_manager()}</p>
+			</div>
+
+			<div
+				role="none"
+				tabindex="-1"
+				ondragover={(event) => {
+					event.preventDefault();
+					isDragOver = true;
+				}}
+				ondragleave={(event) => {
+					event.preventDefault();
+					isDragOver = false;
+				}}
+				ondrop={handleFileDrop}
+				class={[
+					'flex h-32 flex-col justify-center rounded-lg border-2 border-dashed p-4 text-center transition-colors',
+					isDragOver ? 'border-blue-400 bg-blue-50' : 'border-gray-300'
+				]}
+			>
+				<div>
+					<button type="button" onclick={() => fileInput?.click()} class="cursor-pointer font-medium text-blue-600 hover:text-blue-500">
+						{m.upload_csv()}
+					</button>
+					<p class="text-xs text-gray-500">{m.or_drag_and_drop()}</p>
+				</div>
+			</div>
+
+			<input bind:this={fileInput} type="file" accept=".csv" onchange={handleFileSelect} class="hidden" />
+
+			{#if uploadError}
+				<div class="rounded border border-red-400 bg-red-100 px-4 py-3 text-red-700">{uploadError}</div>
+			{/if}
+			{#if uploadSuccess}
+				<div class="rounded border border-green-400 bg-green-100 px-4 py-3 text-green-700">{uploadSuccess}</div>
+			{/if}
+		</div>
+	{/if}
+
+	{#if teams.length > 0}
+		<div class="rounded-lg bg-slate-50 p-4">
+			<h4 class="mb-2 font-medium text-slate-900">{m.team_summary()}</h4>
+			<p class="text-sm text-slate-800">{m.total_teams_count({ count: teams.length })}</p>
+		</div>
+	{/if}
+
 	<div class="flex justify-between pt-4">
 		<div class="flex space-x-3">
 			{#if !isEditingEventSetup}
@@ -356,8 +569,8 @@
 				</button>
 			{/if}
 		</div>
-		<button onclick={onNext} class="primary" class:opacity-50={!canProceed} class:cursor-not-allowed={!canProceed} disabled={!canProceed}>
-			{m.next_competition_setup()}
+		<button onclick={handleNext} class={['primary', nextDisabled && 'cursor-not-allowed opacity-50']} disabled={nextDisabled}>
+			{m.next_judging_settings()}
 		</button>
 	</div>
 </div>

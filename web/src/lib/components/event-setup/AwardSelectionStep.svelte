@@ -9,6 +9,8 @@
 	import ExcellenceAwardOptions from './ExcellenceAwardOptions.svelte';
 	import DesignAwardOptions from './DesignAwardOptions.svelte';
 	import AwardSelectionColumn from './AwardSelectionColumn.svelte';
+	import TeamGroupsStep from './TeamGroupsStep.svelte';
+	import type { TeamInfoAndData } from '#lib/team.svelte.ts';
 	import { onDestroy, tick, untrack } from 'svelte';
 	import { gtag } from '#lib/index.svelte.ts';
 
@@ -18,13 +20,14 @@
 		selectedProgram: Program;
 		selectedEventGradeLevel: EventGradeLevel;
 		allAwardOptions: AwardOptions[];
+		teams: TeamInfoAndData[];
 		onNext: () => void;
 		onPrev: () => void;
 	}
 
 	type DropEvent = CustomEvent<{ items: AwardOptions[] }>;
 
-	let { selectedProgram, selectedEventGradeLevel, allAwardOptions = $bindable(), onNext, onPrev }: Props = $props();
+	let { selectedProgram, selectedEventGradeLevel, allAwardOptions = $bindable(), teams = $bindable(), onNext, onPrev }: Props = $props();
 
 	const gradeOptions = $derived(getEventGradeLevelOptions(selectedProgram));
 	const possibleGrades = $derived(gradeOptions.find((g) => g.value === selectedEventGradeLevel)?.grades ?? []);
@@ -214,6 +217,10 @@
 		</div>
 	</div>
 
+	<div class="border-t pt-6">
+		<TeamGroupsStep bind:teams />
+	</div>
+
 	<div class="flex justify-between pt-4">
 		<button
 			onclick={() => {
@@ -227,7 +234,7 @@
 				submit();
 				onNext();
 			}}
-			class="primary">{m.next_other_settings()}</button
+			class="primary">{m.next_review()}</button
 		>
 	</div>
 </div>

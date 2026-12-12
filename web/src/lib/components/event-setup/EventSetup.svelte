@@ -1,14 +1,12 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import CompetitionSetupStep from './CompetitionSetupStep.svelte';
 	import AwardSelectionStep from './AwardSelectionStep.svelte';
-	import TeamGroupsStep from './TeamGroupsStep.svelte';
-	import JudgeSetupStep from './JudgeSetupStep.svelte';
+	import JudgingSettingsStep from './JudgingSettingsStep.svelte';
 	import ReviewStep from './ReviewStep.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { app, AppUI, dialogs, gtag } from '#lib/index.svelte.ts';
 	import { AwardOptions, getOfficialAwardOptionsList, restoreAwardOptions } from '#lib/award.svelte.ts';
-	import { EditingJudgeGroup, isJudgeSetupReady } from '#lib/judging.svelte.ts';
+	import { EditingJudgeGroup } from '#lib/judging.svelte.ts';
 	import { type TeamInfoAndData } from '#lib/team.svelte.ts';
 	import type { Program } from '@judgesroom.com/protocol/src/award';
 	import type { EssentialData, EventGradeLevel } from '@judgesroom.com/protocol/src/event';
@@ -34,7 +32,7 @@
 
 	// Step management
 	let currentStep = $state(0);
-	const totalSteps = 6;
+	const totalSteps = 4;
 
 	let isEditingEventSetup = $state(false);
 	let loaded = $state(false);
@@ -65,10 +63,6 @@
 	let judgingStep: JudgingStep = $state('beginning');
 	let judgeGuideVersion: JudgeGuideVersion = $state(LATEST_JUDGE_GUIDE_VERSION);
 	let judgeGroups: EditingJudgeGroup[] = $state([]);
-	let judges: Judge[] = $state([]);
-	let unassignedTeams: TeamInfoAndData[] = $state([]);
-
-	let originalJudges = app.getAllJudges();
 
 	// Award state - will be managed by the AwardSelectionStep
 	let awardOptions: AwardOptions[] = $state([]);
@@ -79,7 +73,6 @@
 	function loadCurrentData() {
 		const eventSetup = app.getEssentialData();
 		const allTeamData = app.getAllTeamData();
-		const allJudges = app.getAllJudges();
 
 		if (eventSetup) {
 			isEditingEventSetup = true;
@@ -130,41 +123,67 @@
 
 				return judgeGroup;
 			});
-
-			// Load judges
-			judges = [...allJudges];
-
-			const assignedTeamIds = new Set(judgeGroups.flatMap((group) => group.assignedTeams.map((team) => team.id)));
-			unassignedTeams = teams.filter((team) => !team.absent && !assignedTeamIds.has(team.id));
 		}
 	}
 
 	const canJumpSteps = $derived(isEditingEventSetup && app.isJudgesRoomJoined());
 	const competitionReady = $derived(isCompetitionSetupReady(eventName, robotEventsEventId, teams.length));
-	const judgesReady = $derived(isJudgeSetupReady(judgingMethod, judgeGroups, teams));
 	const setupBlockers = $derived.by(() => {
 		if (!canJumpSteps) return [];
 		const blockers: { step: number; label: string }[] = [];
-		if (!competitionReady) blockers.push({ step: 2, label: m.competition_setup() });
-		if (!judgesReady) blockers.push({ step: 4, label: m.judge_setup() });
+		if (!competitionReady) blockers.push({ step: 1, label: m.event_and_teams() });
 		return blockers;
 	});
 
 	function stepLabel(step: number): string {
 		switch (step) {
 			case 1:
-				return m.event_code();
+				return m.event_and_teams();
 			case 2:
-				return m.competition_setup();
+				return m.judging_settings();
 			case 3:
-				return m.team_groups();
-			case 4:
-				return m.judge_setup();
-			case 5:
 				return m.awards_setup();
 			default:
-				return m.other_settings();
+				return m.review();
 		}
+	}
+
+	function judgeRosterForSave(): {
+		groups: { id: string; name: string; assignedTeams: string[] }[];
+		judges: Judge[];
+	} {
+		const teamIds = new Set(teams.map((team) => team.id));
+		if (app.isJudgesRoomJoined()) {
+			const liveGroups = app.getAllJudgeGroups();
+			const source =
+				liveGroups.length > 0
+					? liveGroups
+					: judgeGroups.map((group) => ({
+							id: group.id,
+							name: group.name,
+							assignedTeams: group.assignedTeams.map((team) => team.id)
+						}));
+			const groups = source.map((group) => ({
+				id: group.id,
+				name: group.name,
+				assignedTeams: group.assignedTeams.filter((teamId) => teamIds.has(teamId))
+			}));
+			const groupIds = new Set(groups.map((group) => group.id));
+			return {
+				groups,
+				judges: app.getAllJudges().filter((judge) => groupIds.has(judge.groupId))
+			};
+		}
+
+		const source = judgeGroups.length > 0 ? judgeGroups : [new EditingJudgeGroup('Group 1')];
+		return {
+			groups: source.map((group) => ({
+				id: group.id,
+				name: group.name,
+				assignedTeams: []
+			})),
+			judges: []
+		};
 	}
 
 	function selectedAwardNames(options: { name: string; isSelected: boolean }[]): string[] {
@@ -215,11 +234,12 @@
 	}
 
 	async function completeSetup(turnstileToken?: string): Promise<boolean> {
-		if (judges.length > MAX_JUDGES_PER_ROOM) {
+		const roster = judgeRosterForSave();
+		if (roster.judges.length > MAX_JUDGES_PER_ROOM) {
 			app.addErrorNotice(m.too_many_judges({ count: MAX_JUDGES_PER_ROOM }));
 			return false;
 		}
-		if (judgeGroups.length > MAX_JUDGE_GROUPS_PER_ROOM) {
+		if (roster.groups.length > MAX_JUDGE_GROUPS_PER_ROOM) {
 			app.addErrorNotice(m.too_many_judge_groups({ count: MAX_JUDGE_GROUPS_PER_ROOM }));
 			return false;
 		}
@@ -236,7 +256,7 @@
 				judgingMethod,
 				judgingStep,
 				accessControlEnabled,
-				judgeGuideVersion,
+				judgeGuideVersion: app.isJudgesRoomJoined() ? judgeGuideVersion : LATEST_JUDGE_GUIDE_VERSION,
 				notebookRubricScoreStep,
 				interviewRubricScoreStep,
 				notebookSubmissionMethod,
@@ -252,11 +272,7 @@
 					grade: team.grade,
 					group: team.group
 				})),
-				judgeGroups: judgeGroups.map((group) => ({
-					id: group.id,
-					name: group.name,
-					assignedTeams: group.assignedTeams.map((team) => team.id)
-				})),
+				judgeGroups: roster.groups,
 				awards: awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward())
 			} satisfies EssentialData;
 
@@ -289,14 +305,7 @@
 			if (app.isJudgesRoomJoined()) {
 				await app.wrpcClient.essential.updateEssentialData.mutation(essentialData);
 				await app.wrpcClient.team.updateAllTeamData.mutation(teamData);
-
-				// Just in case: keep judges that are created during the event setup
-				const currentJudges = app.getAllJudges();
-				const newJudges = currentJudges
-					.filter((judge) => !originalJudges.some((originalJudge) => originalJudge.id === judge.id))
-					.filter((judge) => judgeGroups.some((group) => group.id === judge.groupId));
-
-				await app.wrpcClient.judge.updateAllJudges.mutation([...newJudges, ...judges]);
+				await app.wrpcClient.judge.updateAllJudges.mutation(roster.judges);
 				await saveRobotEventsApiToken();
 
 				AppUI.appPhase = 'workspace';
@@ -312,7 +321,7 @@
 				await app.createJudgesRoom({
 					essentialData,
 					teamData,
-					judges,
+					judges: roster.judges,
 					turnstileToken
 				});
 				await saveRobotEventsApiToken();
@@ -338,7 +347,7 @@
 				divisionId,
 				awardCount: awardOptions.length,
 				teamCount: teams.length,
-				judgeGroupCount: judgeGroups.length,
+				judgeGroupCount: roster.groups.length,
 				judgingMethod,
 				isImportingFromRobotEvents: robotEventsSku && robotEventsEventId && divisionId
 			});
@@ -362,23 +371,6 @@
 		if (judgeGroups.length === 0) {
 			judgeGroups.push(new EditingJudgeGroup('Group 1'));
 		}
-	});
-
-	// Drop assignments for teams that were removed, and keep the unassigned list current.
-	$effect(() => {
-		if (!loaded) return;
-
-		const activeTeams = teams.filter((team) => !team.absent);
-		const activeIds = new Set(activeTeams.map((team) => team.id));
-
-		untrack(() => {
-			for (const group of judgeGroups) {
-				group.assignedTeams = group.assignedTeams.filter((team) => activeIds.has(team.id));
-			}
-
-			const assignedIds = new Set(judgeGroups.flatMap((group) => group.assignedTeams.map((team) => team.id)));
-			unassignedTeams = activeTeams.filter((team) => !assignedIds.has(team.id));
-		});
 	});
 
 	// Initialize component
@@ -456,44 +448,28 @@
 					bind:robotEventsApiToken
 					bind:removeRobotEventsApiToken
 					{robotEventsApiTokenConfigured}
+					allowIncompleteNext={canJumpSteps}
 					onNext={nextStep}
 				/>
 			{:else if currentStep === 2}
-				<CompetitionSetupStep
-					{robotEventsEventId}
-					allowIncompleteNext={canJumpSteps}
-					bind:eventName
-					bind:selectedProgram
-					bind:selectedEventGradeLevel
-					bind:teams
-					bind:awardOptions
-					{notebookSubmissionMethod}
+				<JudgingSettingsStep
+					bind:judgingMethod
+					bind:notebookSubmissionMethod
+					bind:notebookRubricScoreStep
+					bind:interviewRubricScoreStep
 					onNext={nextStep}
 					onPrev={prevStep}
 				/>
 			{:else if currentStep === 3}
-				<TeamGroupsStep bind:teams onNext={nextStep} onPrev={prevStep} />
-			{:else if currentStep === 4}
-				<JudgeSetupStep
-					{isEditingEventSetup}
-					allowIncompleteNext={canJumpSteps}
-					{teams}
-					bind:judgingMethod
-					bind:judgeGroups
-					bind:judges
-					bind:unassignedTeams
-					onNext={nextStep}
-					onPrev={prevStep}
-				/>
-			{:else if currentStep === 5}
 				<AwardSelectionStep
 					{selectedProgram}
 					{selectedEventGradeLevel}
 					bind:allAwardOptions={awardOptions}
+					bind:teams
 					onNext={nextStep}
 					onPrev={prevStep}
 				/>
-			{:else if currentStep === 6}
+			{:else if currentStep === 4}
 				<ReviewStep
 					onPrev={prevStep}
 					onComplete={completeSetup}
@@ -502,9 +478,6 @@
 					blockers={setupBlockers}
 					isJudgesRoomJoined={app.isJudgesRoomJoined()}
 					bind:accessControlEnabled
-					bind:notebookRubricScoreStep
-					bind:interviewRubricScoreStep
-					bind:notebookSubmissionMethod
 				/>
 			{/if}
 		</div>

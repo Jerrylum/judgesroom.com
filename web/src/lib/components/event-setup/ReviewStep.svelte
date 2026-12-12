@@ -1,9 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { PUBLIC_TURNSTILE_SITE_KEY } from '$app/env/public';
-	import { app, dialogs } from '#lib/index.svelte.ts';
-	import { rubricScoreStepOptions } from '@judgesroom.com/protocol/src/event';
-	import type { NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
+	import { dialogs } from '#lib/index.svelte.ts';
 	import RemoveAwardsDialog from './RemoveAwardsDialog.svelte';
 	import TurnstileWidget from './TurnstileWidget.svelte';
 
@@ -15,9 +13,6 @@
 		blockers?: { step: number; label: string }[];
 		isJudgesRoomJoined: boolean;
 		accessControlEnabled?: boolean;
-		notebookRubricScoreStep?: number;
-		interviewRubricScoreStep?: number;
-		notebookSubmissionMethod?: NotebookSubmissionMethod;
 		onAccessControlEnabledChange?: (value: boolean) => void;
 	}
 
@@ -29,16 +24,9 @@
 		blockers = [],
 		isJudgesRoomJoined,
 		accessControlEnabled = $bindable(false),
-		notebookRubricScoreStep = $bindable(0.1),
-		interviewRubricScoreStep = $bindable(0.1),
-		notebookSubmissionMethod = $bindable('digital'),
 		onAccessControlEnabledChange
 	}: Props = $props();
 
-	const notebookScoreStepOptions = $derived(rubricScoreStepOptions(notebookRubricScoreStep));
-	const interviewScoreStepOptions = $derived(rubricScoreStepOptions(interviewRubricScoreStep));
-
-	let enableGoogleAnalytics = $state(true);
 	let isLoading = $state(false);
 	let turnstileToken = $state<string | null>(null);
 	let turnstileReset = $state(0);
@@ -97,7 +85,6 @@
 
 		isLoading = true;
 		try {
-			app.getPreferences().set('isGoogleAnalyticsEnabled', enableGoogleAnalytics);
 			const ok = await onComplete(turnstileRequired ? (turnstileToken ?? undefined) : undefined);
 			if (!ok && turnstileRequired) {
 				turnstileToken = null;
@@ -111,56 +98,7 @@
 </script>
 
 <div class="space-y-6">
-	<h2 class="text-xl font-semibold text-gray-900">{m.other_settings()}</h2>
-
-	<fieldset class="max-w-lg">
-		<legend class="font-medium text-gray-900">{m.notebook_submission_method()}</legend>
-		<p class="mt-1 text-sm text-gray-600">{m.notebook_submission_method_description()}</p>
-		<div class="mt-3 flex flex-col gap-2">
-			<label class="flex items-center gap-2">
-				<input type="radio" name="notebookSubmissionMethod" value="digital" bind:group={notebookSubmissionMethod} disabled={isLoading} />
-				<span class="text-sm text-gray-700">{m.notebook_submission_method_digital()}</span>
-			</label>
-			<label class="flex items-center gap-2">
-				<input type="radio" name="notebookSubmissionMethod" value="physical" bind:group={notebookSubmissionMethod} disabled={isLoading} />
-				<span class="text-sm text-gray-700">{m.notebook_submission_method_physical()}</span>
-			</label>
-		</div>
-	</fieldset>
-
-	<label class="block max-w-sm">
-		<div class="font-medium text-gray-900">{m.notebook_rubric_score_step()}</div>
-		<p class="mt-1 text-sm text-gray-600">{m.notebook_rubric_score_step_description()}</p>
-		<select
-			class="classic mt-2"
-			value={notebookRubricScoreStep}
-			disabled={isLoading}
-			onchange={(event) => {
-				notebookRubricScoreStep = Number(event.currentTarget.value);
-			}}
-		>
-			{#each notebookScoreStepOptions as step (step)}
-				<option value={step}>{step}</option>
-			{/each}
-		</select>
-	</label>
-
-	<label class="block max-w-sm">
-		<div class="font-medium text-gray-900">{m.interview_rubric_score_step()}</div>
-		<p class="mt-1 text-sm text-gray-600">{m.interview_rubric_score_step_description()}</p>
-		<select
-			class="classic mt-2"
-			value={interviewRubricScoreStep}
-			disabled={isLoading}
-			onchange={(event) => {
-				interviewRubricScoreStep = Number(event.currentTarget.value);
-			}}
-		>
-			{#each interviewScoreStepOptions as step (step)}
-				<option value={step}>{step}</option>
-			{/each}
-		</select>
-	</label>
+	<h2 class="text-xl font-semibold text-gray-900">{m.review()}</h2>
 
 	<label class="flex cursor-pointer items-start space-x-3">
 		<input
@@ -175,20 +113,6 @@
 		<div class="flex-1">
 			<div class="font-medium text-gray-900">{m.enable_access_control()}</div>
 			<p class="mt-1 text-sm text-gray-600">{m.enable_access_control_description()}</p>
-		</div>
-	</label>
-
-	<label class="flex cursor-pointer items-start space-x-3">
-		<input type="checkbox" bind:checked={enableGoogleAnalytics} class="mt-1" disabled={isLoading} />
-		<div class="flex-1">
-			<div class="font-medium text-gray-900">{m.enable_google_analytics()}</div>
-			<p class="mt-1 text-sm text-gray-600">
-				{m.help_us_improve_judgesroom_com()}
-				<a href="./privacy" target="_blank" class="text-slate-600 underline hover:text-slate-800"
-					>{m.data_protection_and_privacy_policy()}</a
-				>
-				{m.help_us_improve_judgesroom_com_description()}
-			</p>
 		</div>
 	</label>
 

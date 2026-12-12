@@ -8,11 +8,9 @@
 
 	interface Props {
 		teams: TeamInfoAndData[];
-		onNext: () => void;
-		onPrev: () => void;
 	}
 
-	let { teams = $bindable(), onNext, onPrev }: Props = $props();
+	let { teams = $bindable() }: Props = $props();
 
 	// Team management states
 	let teamGroups = $state<Record<string, TeamInfoAndData[]>>(groupTeamsByGroup(teams));
@@ -104,10 +102,5 @@
 				</div>
 			</div>
 		{/if}
-	</div>
-
-	<div class="flex justify-between pt-6">
-		<button onclick={onPrev} class="secondary">{m.back()}</button>
-		<button onclick={onNext} class="primary">{m.next_judge_setup()}</button>
 	</div>
 </div>
