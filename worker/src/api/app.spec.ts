@@ -47,7 +47,7 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 							return Response.json({ judges: [] });
 						case 'getJudgeGroups':
 							return Response.json({ judgeGroups: [], unassignedTeams: [] });
-						case 'addJudgeGroup':
+						case 'updateJudgeGroup':
 							return Response.json({
 								id: '22222222-2222-4222-8222-222222222222',
 								name: 'Group 1',
@@ -198,16 +198,22 @@ describe('room API app', () => {
 		expect(created.status).toBe(200);
 		expect(removed.status).toBe(204);
 		expect(reassigned.status).toBe(200);
-		expect(rooms.calls).toEqual(['getJudgeGroups', 'addJudgeGroup', 'removeJudgeGroup', 'reassignJudgeGroupTeams']);
+		expect(rooms.calls).toEqual(['getJudgeGroups', 'updateJudgeGroup', 'removeJudgeGroup', 'reassignJudgeGroupTeams']);
 
 		rooms.calls.length = 0;
 		const rejected = await roomApi.request(new Request('https://judgesroom.com/api/v1/judge-groups', { method: 'PUT' }), undefined, env);
+		const rejectedPatch = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/judge-groups', { method: 'PATCH' }),
+			undefined,
+			env
+		);
 		const rejectedAssignment = await roomApi.request(
 			new Request('https://judgesroom.com/api/v1/judge-groups/assignments', { method: 'GET' }),
 			undefined,
 			env
 		);
 		expect(rejected.status).toBe(405);
+		expect(rejectedPatch.status).toBe(405);
 		expect(rejectedAssignment.status).toBe(405);
 		expect(rooms.calls).toEqual([]);
 	});
@@ -241,6 +247,8 @@ describe('room API app', () => {
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('post');
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('put');
 		expect(spec.paths['/api/v1/judges']).toHaveProperty('delete');
+		expect(spec.paths['/api/v1/judge-groups']).toHaveProperty('post');
+		expect(spec.paths['/api/v1/judge-groups']).toHaveProperty('delete');
 		expect(spec.components.schemas).toHaveProperty('Event');
 		expect(spec.components.schemas).toHaveProperty('Teams');
 		expect(spec.components.schemas).toHaveProperty('AwardWinners');

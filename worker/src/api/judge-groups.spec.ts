@@ -5,7 +5,7 @@ import { apiKeys, judgeGroups, judges, subscriptions } from '../db/schema';
 import { createTestServerContext, seedTestDatabase } from '../test-utils';
 import type { ServerContext } from '../server-router';
 import { hashApiKeyIdHex } from '../api-token';
-import { addJudgeGroupForApi, readJudgeGroups, reassignJudgeGroupTeamsForApi, removeJudgeGroupForApi } from './judge-groups';
+import { readJudgeGroups, reassignJudgeGroupTeamsForApi, removeJudgeGroupForApi, updateJudgeGroupForApi } from './judge-groups';
 import { eq } from 'drizzle-orm';
 
 const groupId = '22222222-2222-4222-8222-222222222222';
@@ -75,24 +75,38 @@ describe('judge group API', () => {
 		expect(await readJudgeGroups(context.db, 'ef'.repeat(16))).toBeNull();
 	});
 
-	it('adds a group and rejects an id that already exists', async () => {
+	it('creates a group and updates the name of an existing group', async () => {
 		await insertKey('ab'.repeat(16), [JUDGE_GROUPS_WRITE_SCOPE]);
-		const created = await addJudgeGroupForApi(context, 'ab'.repeat(16), { id: groupId, name: 'Group 2' });
+		const created = await updateJudgeGroupForApi(context, 'ab'.repeat(16), { id: groupId, name: 'Group 2' });
 		expect(created.status).toBe(200);
 		expect(await created.json()).toEqual({ id: groupId, name: 'Group 2', assignedTeams: [], judges: [] });
 		expect(notifications.map((item) => item.path)).toEqual(['onEventSetupUpdate']);
 		expect(charges).toEqual([2]);
 
-		const duplicate = await addJudgeGroupForApi(context, 'ab'.repeat(16), { id: groupId, name: 'Renamed' });
-		expect(await duplicate.json()).toEqual({ error: 'judge_group_exists' });
-		expect((await context.db.select().from(judgeGroups).where(eq(judgeGroups.id, groupId)))[0]?.name).toBe('Group 2');
+		await context.db.insert(judges).values({ id: judgeId, name: 'Alex Chen', groupId, authToken: 'secret-token' });
+		notifications.length = 0;
+		const renamed = await updateJudgeGroupForApi(context, 'ab'.repeat(16), { id: groupId, name: 'Design' });
+		expect(renamed.status).toBe(200);
+		const renamedBody = await renamed.json();
+		expect(renamedBody).toEqual({ id: groupId, name: 'Design', assignedTeams: [], judges: [{ id: judgeId, name: 'Alex Chen', groupId }] });
+		expect(JSON.stringify(renamedBody)).not.toContain('secret-token');
+		expect(notifications.map((item) => item.path)).toEqual(['onEventSetupUpdate']);
 		expect(charges).toEqual([2, 2]);
 
-		const invalid = await addJudgeGroupForApi(context, 'ab'.repeat(16), { id: groupId, name: ' Group' });
+		notifications.length = 0;
+		const sameName = await updateJudgeGroupForApi(context, 'ab'.repeat(16), { id: groupId, name: 'Design' });
+		expect(sameName.status).toBe(200);
+		expect((await sameName.json()).name).toBe('Design');
+		expect(notifications).toEqual([]);
+		expect(charges).toEqual([2, 2, 2]);
+
+		const invalid = await updateJudgeGroupForApi(context, 'ab'.repeat(16), { id: groupId, name: ' Group' });
 		expect(await invalid.json()).toEqual({ error: 'invalid_request' });
 
 		await insertKey('cd'.repeat(16), [JUDGE_GROUPS_READ_SCOPE]);
-		expect((await addJudgeGroupForApi(context, 'cd'.repeat(16), { id: otherGroupId, name: 'Group 3' })).status).toBe(401);
+		expect((await updateJudgeGroupForApi(context, 'cd'.repeat(16), { id: otherGroupId, name: 'Group 3' })).status).toBe(401);
+		expect((await context.db.select().from(judgeGroups).where(eq(judgeGroups.id, groupId)))[0]?.name).toBe('Design');
+		expect(charges).toEqual([2, 2, 2, 2, 2]);
 	});
 
 	it('rejects a group that would exceed the room limit', async () => {
@@ -104,7 +118,7 @@ describe('judge group API', () => {
 			}))
 		);
 
-		const overflow = await addJudgeGroupForApi(context, 'ab'.repeat(16), {
+		const overflow = await updateJudgeGroupForApi(context, 'ab'.repeat(16), {
 			id: '00000000-0000-4000-8000-000000000020',
 			name: 'Overflow'
 		});
@@ -113,6 +127,15 @@ describe('judge group API', () => {
 		expect(charges).toEqual([2]);
 		expect(notifications).toEqual([]);
 		expect(await context.db.select().from(judgeGroups)).toHaveLength(MAX_JUDGE_GROUPS_PER_ROOM);
+
+		const renamed = await updateJudgeGroupForApi(context, 'ab'.repeat(16), {
+			id: '00000000-0000-4000-8000-000000000001',
+			name: 'Still fits'
+		});
+		expect(renamed.status).toBe(200);
+		expect((await renamed.json()).name).toBe('Still fits');
+		expect(await context.db.select().from(judgeGroups)).toHaveLength(MAX_JUDGE_GROUPS_PER_ROOM);
+		expect(charges).toEqual([2, 2]);
 	});
 
 	it('refuses to remove the last group, then removes a group and disconnects its judges', async () => {

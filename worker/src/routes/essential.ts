@@ -7,7 +7,12 @@ import type { Award, AwardType } from '@judgesroom.com/protocol/src/award';
 import { and, desc, eq, getTableColumns, ne, sql, SQL } from 'drizzle-orm';
 import type { TeamInfo } from '@judgesroom.com/protocol/src/team';
 import type { JudgeGroup } from '@judgesroom.com/protocol/src/judging';
-import { MAX_JUDGE_GROUPS_PER_ROOM, ReassignTeamInputSchema, TOO_MANY_JUDGE_GROUPS } from '@judgesroom.com/protocol/src/judging';
+import {
+	MAX_JUDGE_GROUPS_PER_ROOM,
+	ReassignTeamInputSchema,
+	RenameJudgeGroupInputSchema,
+	TOO_MANY_JUDGE_GROUPS
+} from '@judgesroom.com/protocol/src/judging';
 import type { SubmissionCache } from '@judgesroom.com/protocol/src/rubric';
 import type { SQLiteInsertValue, SQLiteTable } from 'drizzle-orm/sqlite-core';
 import type { ClientRouter } from '../client-router';
@@ -188,6 +193,46 @@ export async function reassignTeam(db: DatabaseOrTransaction, teamId: string, to
 	return transaction(db, async (tx) => reassignTeamInTx(tx, teamId, toJudgeGroupId));
 }
 
+/**
+ * Reject a new judge group that would exceed MAX_JUDGE_GROUPS_PER_ROOM.
+ * Returns the current name when the id already exists. A new id returns null.
+ */
+export async function assertJudgeGroupCanBeSaved(db: DatabaseOrTransaction, id: string): Promise<string | null> {
+	const groups = await db.select({ id: judgeGroups.id, name: judgeGroups.name }).from(judgeGroups);
+	const existing = groups.find((group) => group.id === id);
+	if (!existing) {
+		assertJudgeGroupCount(groups.length + 1);
+		return null;
+	}
+	return existing.name;
+}
+
+/** Insert a judge group, or set the name when the id already exists. Other tables stay untouched. */
+export async function upsertJudgeGroup(db: DatabaseOrTransaction, id: string, name: string): Promise<void> {
+	await db
+		.insert(judgeGroups)
+		.values({ id, name })
+		.onConflictDoUpdate({
+			target: [judgeGroups.id],
+			set: { name }
+		});
+}
+
+/** Rename one judge group. Does not create a group. */
+export async function renameJudgeGroup(db: DatabaseOrTransaction, id: string, name: string): Promise<'updated' | 'unchanged' | 'missing'> {
+	const updated = await db
+		.update(judgeGroups)
+		.set({ name })
+		.where(and(eq(judgeGroups.id, id), ne(judgeGroups.name, name)))
+		.returning({ id: judgeGroups.id });
+	if (updated.length > 0) {
+		return 'updated';
+	}
+
+	const [existing] = await db.select({ id: judgeGroups.id }).from(judgeGroups).where(eq(judgeGroups.id, id)).limit(1);
+	return existing ? 'unchanged' : 'missing';
+}
+
 export function broadcastReassignUpdate(db: DatabaseOrTransaction, session: ReassignBroadcastSession, result: ReassignTeamResult): void {
 	if (!result.didReassign) return;
 
@@ -340,6 +385,24 @@ export function buildEssentialRoute(w: WRPCRootObject<object, ServerContext, Rec
 			await ctx.limits.consumeWriteBudget(2);
 			const result = await reassignTeam(ctx.db, input.teamId, input.toJudgeGroupId);
 			broadcastReassignUpdate(ctx.db, session, result);
+		}),
+		renameJudgeGroup: w.procedure.input(RenameJudgeGroupInputSchema).mutation(async ({ ctx, input, session }) => {
+			if (ctx.auth.isAuthenticated()) {
+				assertAuthenticatedJudgeAdvisor(ctx.auth);
+			}
+
+			await ctx.limits.consumeWriteBudget(1);
+			const result = await renameJudgeGroup(ctx.db, input.id, input.name);
+			if (result === 'missing') {
+				throw new WRPCError('Judge group not found');
+			}
+			if (result !== 'updated') {
+				return;
+			}
+
+			getRoomState(ctx.db).then((message) => {
+				session.broadcast<ClientRouter>().onEventSetupUpdate.notify(message);
+			});
 		}),
 		updateEssentialData: w.procedure.input(EssentialDataSchema).mutation(async ({ ctx, input, session }) => {
 			const wasAccessControlEnabled = await ctx.network.isAccessControlEnabled();

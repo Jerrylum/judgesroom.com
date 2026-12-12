@@ -227,6 +227,14 @@ describe('access control', () => {
 			})
 		).rejects.toThrow(jaOnly);
 
+		await expect(
+			serverRouter.essential.renameJudgeGroup._def._resolver!({
+				input: { id: groupId, name: 'Hijacked' },
+				session: judgeSession,
+				ctx: judgeCtx
+			})
+		).rejects.toThrow(jaOnly);
+
 		const essential = await getEssentialData(context.db);
 		await expect(
 			serverRouter.essential.updateEssentialData._def._resolver!({

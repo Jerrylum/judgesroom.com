@@ -366,6 +366,17 @@ describe('ServerRouter', () => {
 			expect(caches).toHaveLength(1);
 			expect(caches[0]?.judgeGroupId).toBe(groupB);
 		});
+
+		it('renames a judge group without moving its teams', async () => {
+			await serverRouter.essential.renameJudgeGroup._def._resolver!({
+				input: { id: 'group-1', name: 'Design' },
+				session,
+				ctx: context
+			});
+
+			const essential = await getEssentialData(context.db);
+			expect(essential.judgeGroups.find((group) => group.id === 'group-1')?.name).toBe('Design');
+		});
 	});
 
 	// describe('client router', () => {

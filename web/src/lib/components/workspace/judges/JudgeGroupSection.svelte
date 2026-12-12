@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { app, subscriptions } from '#lib/index.svelte.ts';
+	import { app, dialogs, subscriptions } from '#lib/index.svelte.ts';
 	import JudgeRow from './JudgeRow.svelte';
 	import TeamRow from './TeamRow.svelte';
-	import { JudgeNameSchema } from '@judgesroom.com/protocol/src/judging';
+	import EditIcon from '#lib/icon/EditIcon.svelte';
+	import { JudgeGroupNameSchema, JudgeNameSchema } from '@judgesroom.com/protocol/src/judging';
 	import { errorToString, generateUUID } from '#lib/utils.svelte.ts';
 	import { getJudgeGroupTeamIds } from '#lib/judging.svelte.ts';
 
@@ -20,6 +21,7 @@
 
 	let newJudgeName = $state('');
 	let adding = $state(false);
+	let renaming = $state(false);
 
 	const judgingMethod = $derived(app.getEssentialData()?.judgingMethod);
 	const isAssignedJudging = $derived(judgingMethod === 'assigned');
@@ -69,6 +71,32 @@
 			(!normalizedQuery || visibleJudges.length > 0 || visibleTeams.length > 0 || groupName.toLowerCase().includes(normalizedQuery))
 	);
 
+	async function renameGroup() {
+		const nextName = await dialogs.showPrompt({
+			title: m.rename_judge_group(),
+			message: m.rename_judge_group_prompt(),
+			defaultValue: groupName,
+			confirmText: m.rename_judge_group(),
+			cancelText: m.cancel()
+		});
+		if (nextName === null) return;
+		const parsed = JudgeGroupNameSchema.safeParse(nextName.trim());
+		if (!parsed.success) {
+			app.addErrorNotice(parsed.error.issues[0]?.message ?? 'Invalid name');
+			return;
+		}
+		if (parsed.data === group?.name) return;
+		renaming = true;
+		try {
+			await app.wrpcClient.essential.renameJudgeGroup.mutation({ id: groupId, name: parsed.data });
+		} catch (error) {
+			console.error('Failed to rename judge group:', error);
+			app.addErrorNotice(errorToString(error));
+		} finally {
+			renaming = false;
+		}
+	}
+
 	async function addJudge() {
 		const parsed = JudgeNameSchema.safeParse(newJudgeName.trim());
 		if (!parsed.success) {
@@ -95,8 +123,22 @@
 
 {#if sectionVisible}
 	<section class="space-y-6 rounded-lg bg-white p-6 shadow-sm">
-		<div class="flex flex-wrap items-baseline justify-between gap-2">
-			<h3 class="text-lg font-medium text-gray-900">{groupName}</h3>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<div class="flex min-w-0 items-center gap-1">
+				<h3 class="truncate text-lg font-medium text-gray-900">{groupName}</h3>
+				<button
+					type="button"
+					class="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
+					aria-label={m.rename_judge_group()}
+					title={m.rename_judge_group()}
+					disabled={renaming}
+					onclick={() => {
+						void renameGroup();
+					}}
+				>
+					<EditIcon size={16} />
+				</button>
+			</div>
 			{#if isAssignedJudging}
 				<p class="text-sm text-gray-600">
 					{m.judge_group_progress({
@@ -126,7 +168,7 @@
 				{/each}
 			</div>
 			<form
-				class="flex flex-wrap items-center gap-2 mt-2"
+				class="mt-2 flex flex-wrap items-center gap-2"
 				onsubmit={(event) => {
 					event.preventDefault();
 					void addJudge();

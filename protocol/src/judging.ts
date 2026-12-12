@@ -58,6 +58,12 @@ export const ReassignTeamInputSchema = z.object({
 });
 export type ReassignTeamInput = z.infer<typeof ReassignTeamInputSchema>;
 
+export const RenameJudgeGroupInputSchema = z.object({
+	id: z.uuidv4(),
+	name: JudgeGroupNameSchema
+});
+export type RenameJudgeGroupInput = z.infer<typeof RenameJudgeGroupInputSchema>;
+
 /** Full snapshot of judge-group → ordered assigned team ids (after reassign). */
 export const ReassignTeamsUpdateSchema = z.record(z.uuidv4(), z.array(z.uuidv4()));
 export type ReassignTeamsUpdate = z.infer<typeof ReassignTeamsUpdateSchema>;

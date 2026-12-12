@@ -15,7 +15,7 @@ import { findApiKeyByKeyId, markApiKeyUsed } from '../api-keys-store';
 import { judgeGroups, judges, teams } from '../db/schema';
 import { TOO_MANY_REQUESTS } from '../rate-limit';
 import { broadcastDeviceListUpdate } from '../routes/device';
-import { assertJudgeGroupCount, getJudgeGroups, getRoomState, reassignTeamInTx } from '../routes/essential';
+import { assertJudgeGroupCanBeSaved, getJudgeGroups, getRoomState, reassignTeamInTx, upsertJudgeGroup } from '../routes/essential';
 import { getJudges } from '../routes/judge';
 import { broadcastTopic, notificationClientSource } from '../routes/subscriptions';
 import type { DatabaseOrTransaction, ServerContext } from '../server-router';
@@ -107,8 +107,11 @@ export async function readJudgeGroups(db: DatabaseOrTransaction, keyIdHex: strin
 	return body;
 }
 
-/** Create an empty judge group. An id that already exists is rejected and does not rename the group. */
-export async function addJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
+/**
+ * Create an empty judge group, or update the name of an existing one.
+ * An existing id keeps its judges and team assignments and does not count toward the room limit.
+ */
+export async function updateJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
 	const limited = await charge(ctx, 2);
 	if (limited) {
 		return limited;
@@ -123,14 +126,9 @@ export async function addJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, 
 		return invalid('invalid_request');
 	}
 
-	const [existing] = await ctx.db.select({ id: judgeGroups.id }).from(judgeGroups).where(eq(judgeGroups.id, parsed.data.id)).limit(1);
-	if (existing) {
-		return invalid('judge_group_exists');
-	}
-
-	const currentGroups = await ctx.db.select({ id: judgeGroups.id }).from(judgeGroups);
+	let previousName: string | null;
 	try {
-		assertJudgeGroupCount(currentGroups.length + 1);
+		previousName = await assertJudgeGroupCanBeSaved(ctx.db, parsed.data.id);
 	} catch (error) {
 		if (error instanceof WRPCError && error.code === TOO_MANY_JUDGE_GROUPS) {
 			return invalid('too_many_judge_groups');
@@ -138,17 +136,28 @@ export async function addJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, 
 		throw error;
 	}
 
-	await ctx.db.insert(judgeGroups).values({ id: parsed.data.id, name: parsed.data.name });
-	await broadcastRoomState(ctx);
+	await upsertJudgeGroup(ctx.db, parsed.data.id, parsed.data.name);
+	if (previousName !== parsed.data.name) {
+		await broadcastRoomState(ctx);
+	}
 	await markApiKeyUsed(ctx.db, key.id);
 
-	const created = {
-		id: parsed.data.id,
-		name: parsed.data.name,
-		assignedTeams: [],
-		judges: []
-	} satisfies ApiJudgeGroup;
-	return Response.json(created);
+	if (previousName === null) {
+		const created = {
+			id: parsed.data.id,
+			name: parsed.data.name,
+			assignedTeams: [],
+			judges: []
+		} satisfies ApiJudgeGroup;
+		return Response.json(created);
+	}
+
+	const groups = await loadJudgeGroups(ctx.db);
+	const saved = groups.judgeGroups.find((group) => group.id === parsed.data.id);
+	if (!saved) {
+		return invalid('unknown_judge_group');
+	}
+	return Response.json(saved);
 }
 
 /**

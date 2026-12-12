@@ -2,7 +2,7 @@ import { readEvent } from './event';
 import { readTeams } from './teams';
 import { readAwardWinners } from './award-winners';
 import { readJudges, removeJudgeForApi, replaceJudgesForApi, updateJudgeForApi } from './judges';
-import { addJudgeGroupForApi, readJudgeGroups, reassignJudgeGroupTeamsForApi, removeJudgeGroupForApi } from './judge-groups';
+import { readJudgeGroups, reassignJudgeGroupTeamsForApi, removeJudgeGroupForApi, updateJudgeGroupForApi } from './judge-groups';
 import { createApiKeyFromJoin } from './issue-api-key';
 import type { ServerContext } from '../server-router';
 
@@ -16,7 +16,7 @@ export type RoomApiCall =
 	| { operation: 'removeJudge'; keyIdHex: string; body: unknown }
 	| { operation: 'replaceJudges'; keyIdHex: string; body: unknown }
 	| { operation: 'getJudgeGroups'; keyIdHex: string }
-	| { operation: 'addJudgeGroup'; keyIdHex: string; body: unknown }
+	| { operation: 'updateJudgeGroup'; keyIdHex: string; body: unknown }
 	| { operation: 'removeJudgeGroup'; keyIdHex: string; body: unknown }
 	| { operation: 'reassignJudgeGroupTeams'; keyIdHex: string; body: unknown }
 	| { operation: 'createApiKeyFromJoin'; body: unknown };
@@ -63,8 +63,8 @@ export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall): Pr
 			return removeJudgeForApi(ctx, call.keyIdHex, call.body);
 		case 'replaceJudges':
 			return replaceJudgesForApi(ctx, call.keyIdHex, call.body);
-		case 'addJudgeGroup':
-			return addJudgeGroupForApi(ctx, call.keyIdHex, call.body);
+		case 'updateJudgeGroup':
+			return updateJudgeGroupForApi(ctx, call.keyIdHex, call.body);
 		case 'removeJudgeGroup':
 			return removeJudgeGroupForApi(ctx, call.keyIdHex, call.body);
 		case 'reassignJudgeGroupTeams':

@@ -911,6 +911,8 @@
 	"add_judge": "Add judge",
 	"add_judge_placeholder": "Judge name",
 	"rename_judge": "Rename Judge",
+	"rename_judge_group": "Rename group",
+	"rename_judge_group_prompt": "Enter a new name for this judge group.",
 	"access_link": "Access Link",
 	"judge_access_link_share_instructions": "Show this QR code or send the link to this person so they can join as their identity. Treat the link like a password.",
 	"rename_judge_prompt": "Enter a new name for this judge.",

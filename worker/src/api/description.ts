@@ -13,7 +13,7 @@ export const ROOM_API_DESCRIPTION = [
 	'## Judges & judge groups',
 	[
 		'- **Judges (`judges:read`, `judges:write`):** list, create, update, remove, or replace judges (up to **100 judges** per room). Judge access tokens are never returned. Every judge must belong to an existing judge group—judge endpoints do not create groups.',
-		"- **Judge groups (`judge_groups:read`, `judge_groups:write`):** inspect groups, their judges, and team assignments, add or remove groups, and reassign teams between existing groups. Removing a group also removes and disconnects its judges (deleting rubrics they scored), unassigns its teams, and deletes that group's rankings and final nominations. A room keeps at least **1** and at most **20** judge groups."
+		"- **Judge groups (`judge_groups:read`, `judge_groups:write`):** inspect groups, their judges, and team assignments, create or update a group's name, remove groups, and reassign teams between existing groups. Updating a name keeps that group's judges, team assignments, rankings, and final nominations. Removing a group also removes and disconnects its judges (deleting rubrics they scored), unassigns its teams, and deletes that group's rankings and final nominations. A room keeps at least **1** and at most **20** judge groups."
 	].join('\n'),
 	'## Award publication',
 	'`event:read` and `teams:read` are available throughout judging. `award_winners:read` returns an empty `awards: []` list until a Judge Advisor publishes the winners, and returns `awards: []` again if they are unpublished. Check `judgingStep` to distinguish between these states.',
@@ -31,7 +31,7 @@ export const ROOM_API_DESCRIPTION = [
 	[
 		'- **`401 Unauthorized`:** intentionally covers a missing, invalid, revoked, or out-of-scope key, as well as an unknown room.',
 		'- **`400 Bad Request` (judges):** returns an `error` code of `invalid_request`, `unknown_judge_group`, or `too_many_judges`.',
-		'- **`400 Bad Request` (judge groups):** returns an `error` code of `invalid_request`, `unknown_judge_group`, `unknown_team`, `judge_group_exists`, `last_judge_group`, or `too_many_judge_groups`.'
+		'- **`400 Bad Request` (judge groups):** returns an `error` code of `invalid_request`, `unknown_judge_group`, `unknown_team`, `last_judge_group`, or `too_many_judge_groups`.'
 	].join('\n')
 ].join('\n\n');
 

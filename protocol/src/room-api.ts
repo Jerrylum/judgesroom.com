@@ -192,12 +192,15 @@ export type JudgeGroupsResponse = z.infer<typeof JudgeGroupsResponseSchema>;
 
 export const AddJudgeGroupRequestSchema = z
 	.object({
-		id: JudgeGroupSchema.shape.id.meta({ description: 'New id for the judge group. An id that already exists is rejected.' }),
+		id: JudgeGroupSchema.shape.id.meta({
+			description: "Id of the judge group. A new id creates a group. An existing id updates that group's name."
+		}),
 		name: JudgeGroupSchema.shape.name.meta({ description: 'Name shown in the room. It cannot have leading or trailing spaces.' })
 	})
 	.meta({
-		id: 'AddJudgeGroup',
-		description: 'Creates an empty judge group. This call does not rename an existing group.'
+		id: 'UpdateJudgeGroup',
+		description:
+			'Creates an empty judge group, or updates the name of an existing one. Judges and team assignments stay on an existing group.'
 	});
 
 export const RemoveJudgeGroupRequestSchema = z
@@ -229,12 +232,10 @@ export const ReassignJudgeGroupTeamsRequestSchema = z
 
 export const JudgeGroupApiErrorSchema = z
 	.object({
-		error: z
-			.enum(['invalid_request', 'unknown_judge_group', 'unknown_team', 'judge_group_exists', 'last_judge_group', 'too_many_judge_groups'])
-			.meta({
-				description:
-					'invalid_request: the JSON body does not match the schema. unknown_judge_group: the judge group is not in this room. unknown_team: the team is not in this room. judge_group_exists: that id already belongs to a judge group. last_judge_group: the room must keep at least one judge group. too_many_judge_groups: the room is limited to 20 judge groups.'
-			})
+		error: z.enum(['invalid_request', 'unknown_judge_group', 'unknown_team', 'last_judge_group', 'too_many_judge_groups']).meta({
+			description:
+				'invalid_request: the JSON body does not match the schema. unknown_judge_group: the judge group is not in this room. unknown_team: the team is not in this room. last_judge_group: the room must keep at least one judge group. too_many_judge_groups: the room is limited to 20 judge groups.'
+		})
 	})
 	.meta({ id: 'JudgeGroupApiError', description: 'Why a judge group write was rejected.' });
 export type JudgeGroupApiError = z.infer<typeof JudgeGroupApiErrorSchema>;

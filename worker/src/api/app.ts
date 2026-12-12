@@ -91,7 +91,7 @@ const judgeWriteError = {
 
 const judgeGroupWriteError = {
 	description:
-		"The request body is invalid, the referenced team or judge group does not exist, the group ID is already in use, this is the room's last judge group, or the room already has 20 judge groups.",
+		"The request body is invalid, the referenced team or judge group does not exist, this is the room's last judge group, or the room already has 20 judge groups.",
 	content: {
 		'application/json': {
 			schema: JudgeGroupApiErrorSchema,
@@ -387,16 +387,20 @@ const judgeGroupsRoute = createRoute({
 	}
 });
 
-const addJudgeGroupRoute = createRoute({
+const updateJudgeGroupRoute = createRoute({
 	method: 'post',
 	path: '/api/v1/judge-groups',
-	operationId: 'addJudgeGroup',
+	operationId: 'updateJudgeGroup',
 	tags: ['Judge groups'],
 	security: [{ bearerAuth: [] }],
-	summary: 'Add a judge group',
+	summary: 'Create or update a judge group',
 	description: [
-		'Creates a new empty judge group (up to **20 judge groups** per room).',
-		['- Rejects an `id` that already exists.', '- Does not rename an existing group or assign teams.'].join('\n'),
+		'Creates a new empty judge group, or updates the name of an existing one (up to **20 judge groups** per room).',
+		[
+			'- A new `id` creates an empty group and counts toward the room limit.',
+			"- An existing `id` updates that group's name. Judges, team assignments, rankings, and final nominations stay on the group.",
+			'- This call does not assign teams.'
+		].join('\n'),
 		'**Scope:** `judge_groups:write` · **Cost:** 2 writes.'
 	].join('\n\n'),
 	request: {
@@ -412,7 +416,7 @@ const addJudgeGroupRoute = createRoute({
 	},
 	responses: {
 		200: {
-			description: 'The judge group that was created.',
+			description: 'The judge group after it was saved. A new group has no judges or assigned teams.',
 			content: { 'application/json': { schema: ApiJudgeGroupSchema, example: { ...judgeGroupExample, assignedTeams: [], judges: [] } } }
 		},
 		400: judgeGroupWriteError,
@@ -554,8 +558,8 @@ roomApi.all('/api/v1/judges', (c) => rejectRoomApiMethod(c.req.raw, JUDGE_CORS_M
 
 mount(judgeGroupsRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getJudgeGroups', keyIdHex }), JUDGE_GROUP_CORS_METHODS);
 mountJson(
-	addJudgeGroupRoute,
-	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'addJudgeGroup', keyIdHex, body }),
+	updateJudgeGroupRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'updateJudgeGroup', keyIdHex, body }),
 	JUDGE_GROUP_CORS_METHODS
 );
 mountJson(

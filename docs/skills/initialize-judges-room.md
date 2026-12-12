@@ -121,14 +121,14 @@ A judge does not interview a team tied to them by the roster. Use only relations
 
 Create groups first, then judges, then assignments. Stop on the first error and show the response. A rejected request still spends its fixed charge.
 
-Create a group:
+Create or update a group:
 
 ```http
 POST /api/v1/judge-groups
 { "id": "<uuid v4>", "name": "Group A" }
 ```
 
-An id that already exists is rejected (`judge_group_exists`). There is no rename call. The 21st group is rejected (`too_many_judge_groups`). This call uses 2 writes.
+A new id creates an empty group. An existing id updates that group's name and keeps its judges and team assignments. The 21st new group is rejected (`too_many_judge_groups`). This call uses 2 writes.
 
 Create or update one judge:
 
@@ -166,6 +166,7 @@ Deleting a group removes its judges and disconnects them, deletes rubrics those 
 For a follow-up in the same room, read the room again and change only what the user asked for.
 
 - A new judge uses `POST /api/v1/judges` with a new id and an existing `groupId`.
+- Renaming a group uses `POST /api/v1/judge-groups` with that group's existing id and the new name (2 writes). Judges and team assignments stay on that group.
 - Moving a judge uses `POST /api/v1/judges` with that judge's existing id and the new `groupId`. The access token stays.
 - Moving teams uses `POST /api/v1/judge-groups/assignments` with the team ids from a fresh `GET /api/v1/judge-groups`.
 - Removing one judge uses `DELETE /api/v1/judges` with `{ "judgeId": "..." }` (4 writes) and drops rubrics that judge scored. Ask before removing a judge who may already have scored.

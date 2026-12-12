@@ -911,6 +911,8 @@
 	"add_judge": "新增評判",
 	"add_judge_placeholder": "評判姓名",
 	"rename_judge": "重新命名評判",
+	"rename_judge_group": "重新命名評判組",
+	"rename_judge_group_prompt": "請輸入此評判組的新名稱。",
 	"access_link": "存取連結",
 	"judge_access_link_share_instructions": "請向對方展示此 QR code，或傳送連結，讓他們以自己的身分加入。請把連結當作密碼看待。",
 	"rename_judge_prompt": "請輸入此評判的新名稱。",

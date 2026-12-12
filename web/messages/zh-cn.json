@@ -911,6 +911,8 @@
 	"add_judge": "添加评审",
 	"add_judge_placeholder": "评审姓名",
 	"rename_judge": "重命名评审",
+	"rename_judge_group": "重命名评审组",
+	"rename_judge_group_prompt": "请输入此评审组的新名称。",
 	"access_link": "访问链接",
 	"judge_access_link_share_instructions": "请向对方展示此二维码，或发送链接，让他们以自己的身份加入。请把链接当作密码看待。",
 	"rename_judge_prompt": "请输入此评审的新名称。",
