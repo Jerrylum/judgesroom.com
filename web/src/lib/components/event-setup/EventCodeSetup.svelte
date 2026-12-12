@@ -3,6 +3,7 @@
 	import { AppUI, dialogs, gtag } from '#lib/index.svelte.ts';
 	import type { AwardOptions } from '#lib/award.svelte.ts';
 	import RefreshIcon from '#lib/icon/RefreshIcon.svelte';
+	import { Client } from 'events.vex';
 	import { getEventDivisionRankings } from '@judgesroom.com/robotevents/src/download';
 	import { getRobotEventsClient, importFromRobotEvents, type RobotEventsImportedData } from '#lib/robotevents-source.ts';
 	import type { TeamInfoAndData } from '#lib/team.svelte.ts';
@@ -26,6 +27,9 @@
 		teams: TeamInfoAndData[];
 		awardOptions: AwardOptions[];
 		notebookSubmissionMethod: NotebookSubmissionMethod;
+		robotEventsApiToken: string;
+		removeRobotEventsApiToken: boolean;
+		robotEventsApiTokenConfigured: boolean;
 		onNext: () => void;
 	}
 
@@ -40,6 +44,9 @@
 		teams = $bindable(),
 		awardOptions = $bindable(),
 		notebookSubmissionMethod,
+		robotEventsApiToken = $bindable(),
+		removeRobotEventsApiToken = $bindable(),
+		robotEventsApiTokenConfigured,
 		onNext
 	}: Props = $props();
 
@@ -53,6 +60,12 @@
 	let importChoice = $state<ImportChoice>(null);
 
 	const canProceed = $derived(importMethod === 'manual' || importedData || (robotEventsSku && robotEventsEventId && divisionId));
+
+	function vexEventsClient() {
+		const token = robotEventsApiToken.trim();
+		if (token) return Client({ authorization: { token } });
+		return getRobotEventsClient();
+	}
 
 	async function handleRobotEventsImport() {
 		gtag('event', 'import_event_from_robotevents', { isEditingEventSetup });
@@ -72,7 +85,7 @@
 		isImporting = true;
 
 		try {
-			const client = getRobotEventsClient();
+			const client = vexEventsClient();
 			const data = await importFromRobotEvents(client, searching.trim());
 
 			// Select first division by default
@@ -157,7 +170,7 @@
 	$effect(() => {
 		if (importedData && inputDivisionId) {
 			if (importedData.divisionInfos.length > 1) {
-				const client = getRobotEventsClient();
+				const client = vexEventsClient();
 
 				isImporting = true;
 				getEventDivisionRankings(client, importedData.robotEventsEventId, inputDivisionId)
@@ -255,6 +268,29 @@
 			</label>
 		</div>
 	</div>
+
+	<!-- TODO: Add back in later -->
+	<!-- <div class="max-w-xl space-y-2">
+		<label for="vex-events-api-token" class="block text-sm font-medium text-gray-700">{m.vex_events_api_token()}</label>
+		<p class="text-sm text-gray-600">{m.vex_events_api_token_description()}</p>
+		{#if robotEventsApiTokenConfigured}
+			<p class="text-sm text-gray-600">{m.vex_events_api_token_saved()}</p>
+			<label class="flex items-center gap-2 text-sm text-gray-700">
+				<input type="checkbox" bind:checked={removeRobotEventsApiToken} />
+				{m.remove_vex_events_api_token()}
+			</label>
+		{/if}
+		<input
+			id="vex-events-api-token"
+			type="text"
+			autocomplete="off"
+			spellcheck="false"
+			maxlength="2048"
+			class="classic block w-full"
+			disabled={removeRobotEventsApiToken}
+			bind:value={robotEventsApiToken}
+		/>
+	</div> -->
 
 	{#if importMethod === 'robotevents'}
 		{@const isRobotEventsSkuValid = RobotEventsSkuSchema.safeParse(inputRobotEventsSku).success}

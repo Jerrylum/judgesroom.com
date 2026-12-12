@@ -43,6 +43,9 @@
 	let notebookRubricScoreStep = $state(DEFAULT_RUBRIC_SCORE_STEP);
 	let interviewRubricScoreStep = $state(DEFAULT_RUBRIC_SCORE_STEP);
 	let notebookSubmissionMethod: NotebookSubmissionMethod = $state('digital');
+	let robotEventsApiToken = $state('');
+	let removeRobotEventsApiToken = $state(false);
+	let robotEventsApiTokenConfigured = $state(false);
 
 	// RobotEvents import state
 	let robotEventsSku: string | null = $state(null);
@@ -257,6 +260,15 @@
 				awards: awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward())
 			} satisfies EssentialData;
 
+			async function saveRobotEventsApiToken() {
+				if (removeRobotEventsApiToken) {
+					await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token: '' });
+					return;
+				}
+				const token = robotEventsApiToken.trim();
+				if (token) await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token });
+			}
+
 			const previousMethod = app.getEssentialData()?.notebookSubmissionMethod ?? notebookSubmissionMethod;
 			const isNewRoom = !app.isJudgesRoomJoined();
 			const teamData = teams.map((team) => ({
@@ -285,6 +297,7 @@
 					.filter((judge) => judgeGroups.some((group) => group.id === judge.groupId));
 
 				await app.wrpcClient.judge.updateAllJudges.mutation([...newJudges, ...judges]);
+				await saveRobotEventsApiToken();
 
 				AppUI.appPhase = 'workspace';
 
@@ -302,6 +315,7 @@
 					judges,
 					turnstileToken
 				});
+				await saveRobotEventsApiToken();
 				if (accessControlEnabled) {
 					app.setCurrentUserLocally({ role: 'judge_advisor' });
 				} else {
@@ -371,6 +385,14 @@
 	onMount(async () => {
 		// Load current data from app
 		loadCurrentData();
+		if (app.isJudgesRoomJoined()) {
+			try {
+				const status = await app.wrpcClient.robotevents.getRobotEventsApiTokenStatus.query();
+				robotEventsApiTokenConfigured = status.configured;
+			} catch (error) {
+				console.error('Error loading VEX Events API Token status:', error);
+			}
+		}
 		loaded = true;
 
 		currentStep = 1; // IMPORTANT: set to 1 after loading current data
@@ -431,6 +453,9 @@
 					bind:teams
 					bind:awardOptions
 					{notebookSubmissionMethod}
+					bind:robotEventsApiToken
+					bind:removeRobotEventsApiToken
+					{robotEventsApiTokenConfigured}
 					onNext={nextStep}
 				/>
 			{:else if currentStep === 2}

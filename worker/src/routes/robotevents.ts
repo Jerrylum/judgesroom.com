@@ -1,5 +1,6 @@
 import type { WRPCRootObject } from '@jerrylum/wrpc/server';
 import { and, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
 import {
 	ROBOT_EVENTS_CACHE_FETCH_MS,
 	ROBOT_EVENTS_CACHE_FRESH_MS,
@@ -19,9 +20,10 @@ import {
 	type RobotEventsSkills,
 	type RobotEventsTeam
 } from '@judgesroom.com/protocol/src/robotevents-cache';
+import { assertAuthenticatedJudgeAdvisor } from '../access/tokens';
 import { decideRobotEventsRefetch } from '../api/robotevents-fetch';
 import { robotEventsCache, subscriptions as subscriptionRows } from '../db/schema';
-import { readRobotEventsApiToken } from '../secret-vault';
+import { readRobotEventsApiToken, writeRobotEventsApiToken } from '../secret-vault';
 import type { ServerContext, DatabaseOrTransaction } from '../server-router';
 import { transaction } from '../utils';
 import { broadcastTopic, subscribeTopic, type ClientSource } from './subscriptions';
@@ -140,6 +142,17 @@ async function refetchInstruction(ctx: ServerContext, roomId: string): Promise<R
 	return decideRobotEventsRefetch(ctx.robotEvents, roomId, await readRobotEventsApiToken(ctx.db));
 }
 
+/** A room with access control accepts this only from the Judge Advisor. */
+async function assertCanSetRobotEventsApiToken(ctx: ServerContext): Promise<void> {
+	if (await ctx.network.isAccessControlEnabled()) {
+		assertAuthenticatedJudgeAdvisor(ctx.auth);
+	}
+}
+
+const RobotEventsApiTokenInputSchema = z.object({
+	token: z.string().max(2048)
+});
+
 function broadcastUpdate(db: DatabaseOrTransaction, source: ClientSource, update: RobotEventsCacheUpdate) {
 	return broadcastTopic(db, robotEventsCacheTopic(update.resource), source, (client) => {
 		client.onRobotEventsCache.notify(update);
@@ -174,6 +187,19 @@ export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, R
 			await ctx.limits.consumeWriteBudget(Math.max(1, weight));
 			const updates = await provideRobotEventsCache(ctx.db, input);
 			for (const update of updates) await broadcastUpdate(ctx.db, session, update);
+		}),
+
+		getRobotEventsApiTokenStatus: w.procedure.output(z.object({ configured: z.boolean() })).query(async ({ ctx }) => {
+			await assertCanSetRobotEventsApiToken(ctx);
+			await ctx.limits.consumeReadBudget(1);
+			const token = await readRobotEventsApiToken(ctx.db);
+			return { configured: token.length > 0 };
+		}),
+
+		setRobotEventsApiToken: w.procedure.input(RobotEventsApiTokenInputSchema).mutation(async ({ ctx, input }) => {
+			await assertCanSetRobotEventsApiToken(ctx);
+			await ctx.limits.consumeWriteBudget(1);
+			await writeRobotEventsApiToken(ctx.db, input.token.trim());
 		})
 	};
 }

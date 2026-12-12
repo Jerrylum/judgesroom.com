@@ -5,10 +5,12 @@ import { generateRoomId } from '@judgesroom.com/protocol/src/room-id';
 import type { RobotEventsCachePayload, RobotEventsCacheUpdate, RobotEventsResource } from '@judgesroom.com/protocol/src/robotevents-cache';
 import { ROBOT_EVENTS_CACHE_FETCH_MS } from '@judgesroom.com/protocol/src/robotevents-cache';
 import { openRoomApiTokenSealFromEnv } from '../room-api-token-seal';
-import { writeRobotEventsApiToken } from '../secret-vault';
+import { readRobotEventsApiToken, writeRobotEventsApiToken } from '../secret-vault';
 import { serverRouter, type ServerContext } from '../server-router';
 import { createTestServerContext, seedTestDatabase } from '../test-utils';
-import { robotEventsCache, subscriptions } from '../db/schema';
+import { robotEventsCache, metadata, subscriptions } from '../db/schema';
+import { Authentication } from '../access/authentication';
+import { getJudgeAdvisorAuthToken, resolveClientAuthentication } from '../access/tokens';
 
 const SEAL_KEY = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
 
@@ -262,5 +264,57 @@ describe('VEX Events cache', () => {
 			roomId,
 			roomApiToken: 'room-token'
 		});
+	});
+
+	it('saves a room VEX Events API Token and reports that one is configured', async () => {
+		expect(await readRobotEventsApiToken(context.db)).toBe('');
+		await serverRouter.robotevents.setRobotEventsApiToken._def._resolver!({
+			input: { token: '  room-token  ' },
+			session: sessionFor('judge-a'),
+			ctx: context
+		});
+		expect(await readRobotEventsApiToken(context.db)).toBe('room-token');
+		await expect(
+			serverRouter.robotevents.getRobotEventsApiTokenStatus._def._resolver!({
+				input: undefined,
+				session: sessionFor('judge-a'),
+				ctx: context
+			})
+		).resolves.toEqual({ configured: true });
+
+		await serverRouter.robotevents.setRobotEventsApiToken._def._resolver!({
+			input: { token: '' },
+			session: sessionFor('judge-a'),
+			ctx: context
+		});
+		expect(await readRobotEventsApiToken(context.db)).toBe('');
+	});
+
+	it('lets a Judge Advisor save the token when access control is on, and rejects a judge', async () => {
+		await context.db.update(metadata).set({ accessControlEnabled: true });
+		await expect(
+			serverRouter.robotevents.setRobotEventsApiToken._def._resolver!({
+				input: { token: 'room-token' },
+				session: sessionFor('judge-a'),
+				ctx: context
+			})
+		).rejects.toThrow(/Judge Advisor/);
+
+		const token = await getJudgeAdvisorAuthToken(context.db);
+		const authentication = await resolveClientAuthentication(context.db, token ?? '');
+		const jaContext = { ...context, auth: Authentication.withFixture(authentication!) };
+		await serverRouter.robotevents.setRobotEventsApiToken._def._resolver!({
+			input: { token: 'room-token' },
+			session: sessionFor('judge-a'),
+			ctx: jaContext
+		});
+		expect(await readRobotEventsApiToken(context.db)).toBe('room-token');
+		await expect(
+			serverRouter.robotevents.getRobotEventsApiTokenStatus._def._resolver!({
+				input: undefined,
+				session: sessionFor('judge-a'),
+				ctx: jaContext
+			})
+		).resolves.toEqual({ configured: true });
 	});
 });
