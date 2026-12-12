@@ -72,7 +72,10 @@
 	const isEventNameValid = $derived(eventName.trim().length > 0);
 	const hasLeadingTrailingWhitespace = $derived(eventName.length > 0 && eventName !== eventName.trim());
 	const isEventNameTooLong = $derived(eventName.length > 200);
-	const isEditable = $derived(robotEventsEventId === null);
+	const selectedGradeLabel = $derived(
+		gradeOptions.find((option) => option.value === selectedEventGradeLevel)?.label ?? selectedEventGradeLevel
+	);
+	const showOfficialEventInfo = $derived(importMethod === 'robotevents' && robotEventsEventId !== null);
 	const eventSourceReady = $derived(
 		importMethod === 'manual' || importedData !== null || Boolean(robotEventsSku && robotEventsEventId && divisionId)
 	);
@@ -395,127 +398,145 @@
 		</div>
 	</div>
 
-	<details class="max-w-xl rounded-lg border border-gray-200 p-4" bind:open={tokenOpen}>
-		<summary class="cursor-pointer text-sm font-medium text-gray-900">{m.vex_events_api_token()}</summary>
-		{#if tokenOpen}
-			<div class="mt-3 space-y-2">
-				<p class="text-sm text-gray-600">{m.vex_events_api_token_description()}</p>
-				{#if robotEventsApiTokenConfigured}
-					<p class="text-sm text-gray-600">{m.vex_events_api_token_saved()}</p>
-					<label class="flex items-center gap-2 text-sm text-gray-700">
-						<input type="checkbox" bind:checked={removeRobotEventsApiToken} />
-						{m.remove_vex_events_api_token()}
-					</label>
+	<div class="space-y-4 border-t pt-6">
+		{#if importMethod === 'robotevents'}
+			{@const isRobotEventsSkuValid = RobotEventsSkuSchema.safeParse(inputRobotEventsSku).success}
+			<details class="max-w-xl rounded-lg border border-gray-200 p-4" bind:open={tokenOpen}>
+				<summary class="cursor-pointer text-sm font-medium text-gray-900">{m.vex_events_api_token()}</summary>
+				{#if tokenOpen}
+					<div class="mt-3 space-y-2">
+						<p class="text-sm text-gray-600">{m.vex_events_api_token_description()}</p>
+						{#if robotEventsApiTokenConfigured}
+							<p class="text-sm text-gray-600">{m.vex_events_api_token_saved()}</p>
+							<label class="flex items-center gap-2 text-sm text-gray-700">
+								<input type="checkbox" bind:checked={removeRobotEventsApiToken} />
+								{m.remove_vex_events_api_token()}
+							</label>
+						{/if}
+						<input
+							id="vex-events-api-token"
+							type="text"
+							autocomplete="off"
+							spellcheck="false"
+							maxlength="2048"
+							class="classic block w-full"
+							disabled={removeRobotEventsApiToken}
+							bind:value={robotEventsApiToken}
+						/>
+					</div>
 				{/if}
-				<input
-					id="vex-events-api-token"
-					type="text"
-					autocomplete="off"
-					spellcheck="false"
-					maxlength="2048"
-					class="classic block w-full"
-					disabled={removeRobotEventsApiToken}
-					bind:value={robotEventsApiToken}
-				/>
-			</div>
-		{/if}
-	</details>
+			</details>
 
-	{#if importMethod === 'robotevents'}
-		{@const isRobotEventsSkuValid = RobotEventsSkuSchema.safeParse(inputRobotEventsSku).success}
-		<div class="flex items-end gap-2">
-			<div>
-				<!-- For public, it is called "Event Code" -->
-				<label for="robotevents-sku" class="mb-2 block text-sm font-medium text-gray-700">{m.event_code()}</label>
-				<input
-					type="text"
-					id="robotevents-sku"
-					bind:value={inputRobotEventsSku}
-					disabled={isImporting}
-					class="classic block max-w-60"
-					placeholder="e.g., VE-V5-26-67890"
-				/>
-			</div>
-
-			<button
-				onclick={handleRobotEventsImport}
-				disabled={isImporting || !isRobotEventsSkuValid}
-				class="primary flex h-10 items-center gap-2"
-			>
-				{#if isImporting}
-					<RefreshIcon class="h-4 w-4 animate-spin" />
-					{m.importing()}
-				{:else}
-					{m.import_event()}
-				{/if}
-			</button>
-		</div>
-		{#if importedData}
 			<div class="flex items-end gap-2">
 				<div>
 					<!-- For public, it is called "Event Code" -->
-					<label for="division" class="mb-2 block text-sm font-medium text-gray-700">{m.division()}</label>
-					<select id="division" bind:value={inputDivisionId} class="classic block w-80" disabled={isImporting}>
-						{#each importedData.divisionInfos as division (division.id)}
-							<option value={division.id}>{division.id}: {division.name}</option>
+					<label for="robotevents-sku" class="mb-2 block text-sm font-medium text-gray-700">{m.event_code()}</label>
+					<input
+						type="text"
+						id="robotevents-sku"
+						bind:value={inputRobotEventsSku}
+						disabled={isImporting}
+						class="classic block max-w-60"
+						placeholder="e.g., VE-V5-26-67890"
+					/>
+				</div>
+
+				<button
+					onclick={handleRobotEventsImport}
+					disabled={isImporting || !isRobotEventsSkuValid}
+					class="primary flex h-10 items-center gap-2"
+				>
+					{#if isImporting}
+						<RefreshIcon class="h-4 w-4 animate-spin" />
+						{m.importing()}
+					{:else}
+						{m.import_event()}
+					{/if}
+				</button>
+			</div>
+			{#if importedData}
+				<div class="flex items-end gap-2">
+					<div>
+						<label for="division" class="mb-2 block text-sm font-medium text-gray-700">{m.division()}</label>
+						<select id="division" bind:value={inputDivisionId} class="classic block w-80" disabled={isImporting}>
+							{#each importedData.divisionInfos as division (division.id)}
+								<option value={division.id}>{division.id}: {division.name}</option>
+							{/each}
+						</select>
+					</div>
+					<div class="flex h-10 items-center">
+						<p>{teams.length} {m.teams()}</p>
+					</div>
+				</div>
+			{:else if robotEventsSku && robotEventsEventId && divisionId}
+				<div>
+					<p class="mb-2 text-sm text-gray-600">{m.division()}</p>
+					<p>{m.division()} {divisionId}</p>
+				</div>
+			{/if}
+
+			{#if showOfficialEventInfo}
+				<div class="space-y-4">
+					<h3 class="text-lg font-medium text-gray-800">{m.event_information()}</h3>
+					<div>
+						<p class="text-sm font-medium text-gray-700">{m.event_name()}</p>
+						<p class="mt-1 text-gray-900">{eventName}</p>
+					</div>
+					<div>
+						<p class="text-sm font-medium text-gray-700">{m.program()}</p>
+						<p class="mt-1 text-gray-900">{selectedProgram}</p>
+					</div>
+					<div>
+						<p class="text-sm font-medium text-gray-700">{m.grade_level()}</p>
+						<p class="mt-1 text-gray-900">{selectedGradeLabel}</p>
+					</div>
+				</div>
+			{/if}
+		{:else}
+			<div class="space-y-4">
+				<h3 class="text-lg font-medium text-gray-800">{m.event_information()}</h3>
+
+				<div>
+					<label for="event-name" class="mb-2 block text-sm font-medium text-gray-700">{m.event_name()}</label>
+					<input
+						type="text"
+						id="event-name"
+						bind:value={eventName}
+						maxlength="200"
+						class={[
+							'classic block w-full',
+							(!isEventNameValid || hasLeadingTrailingWhitespace || isEventNameTooLong) && 'border-red-500 focus:ring-red-500'
+						]}
+						placeholder={m.enter_event_name()}
+					/>
+					{#if !isEventNameValid}
+						<p class="mt-1 text-sm text-red-600">{m.event_name_is_required()}</p>
+					{:else if hasLeadingTrailingWhitespace}
+						<p class="mt-1 text-sm text-red-600">{m.event_name_whitespace_error_message()}</p>
+					{:else if isEventNameTooLong}
+						<p class="mt-1 text-sm text-red-600">{m.event_name_too_long_error_message()}</p>
+					{/if}
+				</div>
+
+				<div>
+					<label for="competition-type" class="mb-2 block text-sm font-medium text-gray-700">{m.program()}</label>
+					<select id="competition-type" bind:value={selectedProgram} class="classic block w-full">
+						{#each ProgramSchema.options as type (type)}
+							<option value={type}>{type}</option>
 						{/each}
 					</select>
 				</div>
-				<div class="flex h-10 items-center">
-					<p>{teams.length} {m.teams()}</p>
+
+				<div>
+					<label for="grade-level" class="mb-2 block text-sm font-medium text-gray-700">{m.grade_level()}</label>
+					<select id="grade-level" bind:value={selectedEventGradeLevel} class="classic block w-full">
+						{#each gradeOptions as option (option.value)}
+							<option value={option.value}>{option.label}</option>
+						{/each}
+					</select>
 				</div>
 			</div>
-		{:else if robotEventsSku && robotEventsEventId && divisionId}
-			<div>
-				<p class="mb-2 text-sm text-gray-600">{m.division()}</p>
-				<p>{m.division()} {divisionId}</p>
-			</div>
 		{/if}
-	{/if}
-
-	<div class="space-y-4 border-t pt-6">
-		<h3 class="text-lg font-medium text-gray-800">{m.event_information()}</h3>
-
-		<div>
-			<label for="event-name" class="mb-2 block text-sm font-medium text-gray-700">{m.event_name()}</label>
-			<input
-				type="text"
-				id="event-name"
-				bind:value={eventName}
-				maxlength="200"
-				disabled={!isEditable}
-				class={[
-					'classic block w-full',
-					(!isEventNameValid || hasLeadingTrailingWhitespace || isEventNameTooLong) && 'border-red-500 focus:ring-red-500'
-				]}
-				placeholder={m.enter_event_name()}
-			/>
-			{#if !isEventNameValid}
-				<p class="mt-1 text-sm text-red-600">{m.event_name_is_required()}</p>
-			{:else if hasLeadingTrailingWhitespace}
-				<p class="mt-1 text-sm text-red-600">{m.event_name_whitespace_error_message()}</p>
-			{:else if isEventNameTooLong}
-				<p class="mt-1 text-sm text-red-600">{m.event_name_too_long_error_message()}</p>
-			{/if}
-		</div>
-
-		<div>
-			<label for="competition-type" class="mb-2 block text-sm font-medium text-gray-700">{m.program()}</label>
-			<select id="competition-type" bind:value={selectedProgram} class="classic block w-full" disabled={!isEditable}>
-				{#each ProgramSchema.options as type (type)}
-					<option value={type}>{type}</option>
-				{/each}
-			</select>
-		</div>
-
-		<div>
-			<label for="grade-level" class="mb-2 block text-sm font-medium text-gray-700">{m.grade_level()}</label>
-			<select id="grade-level" bind:value={selectedEventGradeLevel} class="classic block w-full" disabled={!isEditable}>
-				{#each gradeOptions as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
-		</div>
 	</div>
 
 	{#if importMethod === 'manual'}
@@ -564,10 +585,17 @@
 	{/if}
 
 	{#if teams.length > 0}
-		<div class="rounded-lg bg-slate-50 p-4">
-			<h4 class="mb-2 font-medium text-slate-900">{m.team_summary()}</h4>
-			<p class="text-sm text-slate-800">{m.total_teams_count({ count: teams.length })}</p>
-		</div>
+		{#if importMethod === 'robotevents'}
+			<div>
+				<p class="text-sm font-medium text-gray-700">{m.total_teams()}</p>
+				<p class="mt-1 text-gray-900">{teams.length}</p>
+			</div>
+		{:else}
+			<div class="rounded-lg bg-slate-50 p-4">
+				<h4 class="mb-2 font-medium text-slate-900">{m.team_summary()}</h4>
+				<p class="text-sm text-slate-800">{m.total_teams_count({ count: teams.length })}</p>
+			</div>
+		{/if}
 	{/if}
 
 	<div class="flex justify-between pt-4">
