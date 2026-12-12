@@ -4,6 +4,7 @@
 	import JudgeRow from './JudgeRow.svelte';
 	import TeamRow from './TeamRow.svelte';
 	import EditIcon from '#lib/icon/EditIcon.svelte';
+	import RowOverflowMenu from './RowOverflowMenu.svelte';
 	import { JudgeGroupNameSchema, JudgeNameSchema } from '@judgesroom.com/protocol/src/judging';
 	import { errorToString, generateUUID } from '#lib/utils.svelte.ts';
 	import { getJudgeGroupTeamIds } from '#lib/judging.svelte.ts';
@@ -22,6 +23,7 @@
 	let newJudgeName = $state('');
 	let adding = $state(false);
 	let renaming = $state(false);
+	let removing = $state(false);
 
 	const judgingMethod = $derived(app.getEssentialData()?.judgingMethod);
 	const isAssignedJudging = $derived(judgingMethod === 'assigned');
@@ -31,6 +33,7 @@
 	const teamsById = $derived(app.getAllTeamInfoAndData());
 	const submissionCaches = $derived(Object.values(subscriptions.allSubmissionCaches));
 	const canReassign = $derived(isAssignedJudging && app.getAllJudgeGroups().length > 1);
+	const canRemove = $derived(app.getAllJudgeGroups().length > 1);
 
 	const teams = $derived.by(() => {
 		if (!group || !judgingMethod) return [];
@@ -88,12 +91,33 @@
 		if (parsed.data === group?.name) return;
 		renaming = true;
 		try {
-			await app.wrpcClient.essential.renameJudgeGroup.mutation({ id: groupId, name: parsed.data });
+			await app.wrpcClient.judgeGroup.updateJudgeGroup.mutation({ id: groupId, name: parsed.data });
 		} catch (error) {
 			console.error('Failed to rename judge group:', error);
 			app.addErrorNotice(errorToString(error));
 		} finally {
 			renaming = false;
+		}
+	}
+
+	async function removeGroup() {
+		const confirmed = await dialogs.showConfirmation({
+			title: m.remove_judge_group_confirm_title({ name: groupName }),
+			message: m.remove_judge_group_confirm_message(),
+			confirmText: m.remove_judge_group(),
+			cancelText: m.cancel(),
+			confirmButtonClass: 'danger'
+		});
+		if (!confirmed) return;
+
+		removing = true;
+		try {
+			await app.wrpcClient.judgeGroup.removeJudgeGroup.mutation({ judgeGroupId: groupId });
+		} catch (error) {
+			console.error('Failed to remove judge group:', error);
+			app.addErrorNotice(errorToString(error));
+		} finally {
+			removing = false;
 		}
 	}
 
@@ -131,13 +155,31 @@
 					class="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
 					aria-label={m.rename_judge_group()}
 					title={m.rename_judge_group()}
-					disabled={renaming}
+					disabled={renaming || removing}
 					onclick={() => {
 						void renameGroup();
 					}}
 				>
 					<EditIcon size={16} />
 				</button>
+				{#if canRemove}
+					<RowOverflowMenu align="left">
+						{#snippet children({ close })}
+							<button
+								type="button"
+								role="menuitem"
+								class="block text-red-600"
+								disabled={removing}
+								onclick={() => {
+									close();
+									void removeGroup();
+								}}
+							>
+								{m.remove_judge_group()}
+							</button>
+						{/snippet}
+					</RowOverflowMenu>
+				{/if}
 			</div>
 			{#if isAssignedJudging}
 				<p class="text-sm text-gray-600">

@@ -25,7 +25,7 @@
 	async function handleConfirm() {
 		if (!effectiveGroupId) return;
 		try {
-			await app.wrpcClient.essential.reassignTeam.mutation({
+			await app.wrpcClient.judgeGroup.reassignTeam.mutation({
 				teamId,
 				toJudgeGroupId: effectiveGroupId
 			});

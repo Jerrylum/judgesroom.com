@@ -90,9 +90,17 @@
 	}
 
 	async function startAwardDeliberation() {
+		const readiness = [
+			unassignedPresentCount > 0 ? m.overview_unassigned_teams_warning({ count: unassignedPresentCount }) : null,
+			groupsWithoutJudgesCount > 0 ? m.overview_judge_groups_without_judges_warning({ count: groupsWithoutJudgesCount }) : null
+		].filter((line) => line !== null);
+		const message =
+			readiness.length > 0
+				? [m.start_award_deliberation_message(), ...readiness, m.start_award_deliberation_can_continue()].join('\n\n')
+				: m.start_award_deliberation_message();
 		const confirmed = await dialogs.showConfirmation({
 			title: m.start_award_deliberation_title(),
-			message: m.start_award_deliberation_message(),
+			message,
 			confirmText: m.start_award_deliberation_confirm_text(),
 			cancelText: m.cancel(),
 			confirmButtonClass: 'primary'

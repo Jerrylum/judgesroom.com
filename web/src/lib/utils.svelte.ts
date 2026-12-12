@@ -1,5 +1,6 @@
 import { MAX_API_KEYS_PER_ROOM, TOO_MANY_API_KEYS } from '@judgesroom.com/protocol/src/api-key';
 import {
+	LAST_JUDGE_GROUP,
 	MAX_JUDGE_GROUPS_PER_ROOM,
 	MAX_JUDGES_PER_ROOM,
 	TOO_MANY_JUDGE_GROUPS,
@@ -27,6 +28,10 @@ export function isTooManyJudges(error: unknown): boolean {
 
 export function isTooManyJudgeGroups(error: unknown): boolean {
 	return isWRPCError(error) && error.code === TOO_MANY_JUDGE_GROUPS;
+}
+
+export function isLastJudgeGroup(error: unknown): boolean {
+	return isWRPCError(error) && error.code === LAST_JUDGE_GROUP;
 }
 
 export function isTooManyApiKeys(error: unknown): boolean {
@@ -154,6 +159,9 @@ export function errorToString(error: unknown): string {
 	}
 	if (isTooManyJudgeGroups(error)) {
 		return m.too_many_judge_groups({ count: MAX_JUDGE_GROUPS_PER_ROOM });
+	}
+	if (isLastJudgeGroup(error)) {
+		return m.last_judge_group();
 	}
 	if (isTooManyApiKeys(error)) {
 		return m.too_many_api_keys({ count: MAX_API_KEYS_PER_ROOM });

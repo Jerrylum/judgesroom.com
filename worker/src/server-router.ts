@@ -7,6 +7,7 @@ import { buildTeamRoute } from './routes/team';
 import { buildJudgeRoute } from './routes/judge';
 import { buildJudgingRoute } from './routes/judging';
 import { buildEssentialRoute } from './routes/essential';
+import { buildJudgeGroupRoute } from './routes/judge-group';
 import { buildDeviceRoute } from './routes/device';
 import { buildMediaRoute } from './routes/media';
 import { buildAccessRoute } from './routes/access';
@@ -44,6 +45,7 @@ export const w = initWRPC.createServer<ServerContext>();
 const serverRouter = w.router({
 	handshake: buildHandshakeRoute(w),
 	essential: buildEssentialRoute(w),
+	judgeGroup: buildJudgeGroupRoute(w),
 	team: buildTeamRoute(w),
 	judge: buildJudgeRoute(w),
 	judging: buildJudgingRoute(w),

@@ -12,6 +12,9 @@ export const MAX_JUDGE_GROUPS_PER_ROOM = 20;
 /** wrpc error code when a save would exceed MAX_JUDGE_GROUPS_PER_ROOM. */
 export const TOO_MANY_JUDGE_GROUPS = 'TOO_MANY_JUDGE_GROUPS';
 
+/** wrpc error code when a remove would leave the room with no judge group. */
+export const LAST_JUDGE_GROUP = 'LAST_JUDGE_GROUP';
+
 export const JudgingMethodSchema = z.enum(['walk_in', 'assigned']);
 export type JudgingMethod = z.infer<typeof JudgingMethodSchema>;
 
@@ -58,11 +61,22 @@ export const ReassignTeamInputSchema = z.object({
 });
 export type ReassignTeamInput = z.infer<typeof ReassignTeamInputSchema>;
 
+/** One save that places many teams, absent or present. */
+export const RandomlyAssignTeamsInputSchema = z.object({
+	assignments: z.array(ReassignTeamInputSchema).max(2000)
+});
+export type RandomlyAssignTeamsInput = z.infer<typeof RandomlyAssignTeamsInputSchema>;
+
 export const RenameJudgeGroupInputSchema = z.object({
 	id: z.uuidv4(),
 	name: JudgeGroupNameSchema
 });
 export type RenameJudgeGroupInput = z.infer<typeof RenameJudgeGroupInputSchema>;
+
+export const RemoveJudgeGroupInputSchema = z.object({
+	judgeGroupId: z.uuidv4()
+});
+export type RemoveJudgeGroupInput = z.infer<typeof RemoveJudgeGroupInputSchema>;
 
 /** Full snapshot of judge-group → ordered assigned team ids (after reassign). */
 export const ReassignTeamsUpdateSchema = z.record(z.uuidv4(), z.array(z.uuidv4()));

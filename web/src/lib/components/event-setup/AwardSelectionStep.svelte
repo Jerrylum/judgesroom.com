@@ -23,11 +23,22 @@
 		teams: TeamInfoAndData[];
 		onNext: () => void;
 		onPrev: () => void;
+		onSave?: () => Promise<boolean>;
 	}
 
 	type DropEvent = CustomEvent<{ items: AwardOptions[] }>;
 
-	let { selectedProgram, selectedEventGradeLevel, allAwardOptions = $bindable(), teams = $bindable(), onNext, onPrev }: Props = $props();
+	let {
+		selectedProgram,
+		selectedEventGradeLevel,
+		allAwardOptions = $bindable(),
+		teams = $bindable(),
+		onNext,
+		onPrev,
+		onSave
+	}: Props = $props();
+
+	let saving = $state(false);
 
 	const gradeOptions = $derived(getEventGradeLevelOptions(selectedProgram));
 	const possibleGrades = $derived(gradeOptions.find((g) => g.value === selectedEventGradeLevel)?.grades ?? []);
@@ -151,7 +162,20 @@
 		];
 	}
 
-	onDestroy(submit);
+	async function handleSave() {
+		if (!onSave || saving) return;
+		submit();
+		saving = true;
+		try {
+			await onSave();
+		} finally {
+			saving = false;
+		}
+	}
+
+	onDestroy(() => {
+		if (!onSave) submit();
+	});
 </script>
 
 <div class="space-y-6">
@@ -224,17 +248,23 @@
 	<div class="flex justify-between pt-4">
 		<button
 			onclick={() => {
-				submit();
+				if (!onSave) submit();
 				onPrev();
 			}}
 			class="secondary">{m.back()}</button
 		>
-		<button
-			onclick={() => {
-				submit();
-				onNext();
-			}}
-			class="primary">{m.next_review()}</button
-		>
+		{#if onSave}
+			<button type="button" onclick={() => void handleSave()} class="primary" disabled={saving}>
+				{saving ? m.saving() : m.save_section()}
+			</button>
+		{:else}
+			<button
+				onclick={() => {
+					submit();
+					onNext();
+				}}
+				class="primary">{m.next_review()}</button
+			>
+		{/if}
 	</div>
 </div>

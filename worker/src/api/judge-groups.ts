@@ -10,12 +10,13 @@ import {
 	type JudgeGroupApiError,
 	type JudgeGroupsResponse
 } from '@judgesroom.com/protocol/src/room-api';
-import { asc, eq } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import { findApiKeyByKeyId, markApiKeyUsed } from '../api-keys-store';
-import { judgeGroups, judges, teams } from '../db/schema';
+import { judgeGroups, teams } from '../db/schema';
 import { TOO_MANY_REQUESTS } from '../rate-limit';
 import { broadcastDeviceListUpdate } from '../routes/device';
-import { assertJudgeGroupCanBeSaved, getJudgeGroups, getRoomState, reassignTeamInTx, upsertJudgeGroup } from '../routes/essential';
+import { getRoomState } from '../routes/essential';
+import { assertJudgeGroupCanBeSaved, getJudgeGroups, reassignTeamInTx, removeJudgeGroup, upsertJudgeGroup } from '../routes/judge-group';
 import { getJudges } from '../routes/judge';
 import { broadcastTopic, notificationClientSource } from '../routes/subscriptions';
 import type { DatabaseOrTransaction, ServerContext } from '../server-router';
@@ -179,21 +180,17 @@ export async function removeJudgeGroupForApi(ctx: ServerContext, keyIdHex: strin
 		return invalid('invalid_request');
 	}
 
-	const existing = await ctx.db.select({ id: judgeGroups.id }).from(judgeGroups);
-	const targetExists = existing.some((group) => group.id === parsed.data.judgeGroupId);
-	if (!targetExists) {
+	const removed = await removeJudgeGroup(ctx.db, parsed.data.judgeGroupId);
+	if (removed.status === 'missing') {
 		await markApiKeyUsed(ctx.db, key.id);
 		return new Response(null, { status: 204 });
 	}
-	if (existing.length <= 1) {
+	if (removed.status === 'last') {
 		return invalid('last_judge_group');
 	}
 
-	const removedJudges = await ctx.db.select({ id: judges.id }).from(judges).where(eq(judges.groupId, parsed.data.judgeGroupId));
-	await ctx.db.delete(judgeGroups).where(eq(judgeGroups.id, parsed.data.judgeGroupId));
-
-	if (removedJudges.length > 0) {
-		await Promise.all(removedJudges.map((judge) => ctx.network.kickJudge(judge.id)));
+	if (removed.removedJudgeIds.length > 0) {
+		await Promise.all(removed.removedJudgeIds.map((judgeId) => ctx.network.kickJudge(judgeId)));
 		await broadcastDeviceListUpdate(ctx, notificationClientSource(ctx.network));
 	}
 	await broadcastRoomState(ctx);

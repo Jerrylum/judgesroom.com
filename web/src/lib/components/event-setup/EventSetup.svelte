@@ -3,13 +3,14 @@
 	import AwardSelectionStep from './AwardSelectionStep.svelte';
 	import JudgingSettingsStep from './JudgingSettingsStep.svelte';
 	import ReviewStep from './ReviewStep.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { app, AppUI, dialogs, gtag } from '#lib/index.svelte.ts';
 	import { AwardOptions, getOfficialAwardOptionsList, restoreAwardOptions } from '#lib/award.svelte.ts';
 	import { EditingJudgeGroup } from '#lib/judging.svelte.ts';
 	import { type TeamInfoAndData } from '#lib/team.svelte.ts';
 	import type { Program } from '@judgesroom.com/protocol/src/award';
 	import type { EssentialData, EventGradeLevel } from '@judgesroom.com/protocol/src/event';
+	import type { Award } from '@judgesroom.com/protocol/src/award';
 	import {
 		initialNotebookDevelopmentStatus,
 		notebookDevelopmentStatusForSetupSave,
@@ -26,6 +27,7 @@
 	import { getEventGradeLevelOptions, isCompetitionSetupReady } from '#lib/event.svelte.ts';
 	import { DEFAULT_RUBRIC_SCORE_STEP } from '@judgesroom.com/protocol/src/event';
 	import EventCodeSetup from './EventCodeSetup.svelte';
+	import RemoveAwardsDialog from './RemoveAwardsDialog.svelte';
 	import AccessLinkVerifyDialog from '#lib/components/access/AccessLinkVerifyDialog.svelte';
 	import { translateConnectionCloseReason } from '#lib/app.svelte.ts';
 	import { errorToString } from '#lib/utils.svelte.ts';
@@ -63,6 +65,8 @@
 	let judgingStep: JudgingStep = $state('beginning');
 	let judgeGuideVersion: JudgeGuideVersion = $state(LATEST_JUDGE_GUIDE_VERSION);
 	let judgeGroups: EditingJudgeGroup[] = $state([]);
+	let savingSection = false;
+	let savedSetup: EssentialData | null = null;
 
 	// Award state - will be managed by the AwardSelectionStep
 	let awardOptions: AwardOptions[] = $state([]);
@@ -198,9 +202,222 @@
 		return saved.awards.map((award) => award.name).filter((name) => !kept.has(name));
 	});
 
-	function goToStep(step: number) {
+	function savedRoom(): EssentialData | null {
+		return savedSetup ?? app.getEssentialData();
+	}
+
+	function teamInfoOf(team: TeamInfoAndData, group: string) {
+		return {
+			id: team.id,
+			number: team.number,
+			name: team.name,
+			city: team.city,
+			state: team.state,
+			country: team.country,
+			shortName: team.shortName,
+			school: team.school,
+			grade: team.grade,
+			group
+		};
+	}
+
+	function teamsFromEssential(saved: EssentialData): TeamInfoAndData[] {
+		const allTeamData = app.getAllTeamData();
+		return saved.teamInfos.map((teamInfo) => {
+			const teamData = allTeamData[teamInfo.id] || {
+				id: teamInfo.id,
+				notebookLink: '',
+				hasInnovateAwardSubmissionForm: false,
+				notebookDevelopmentStatus: initialNotebookDevelopmentStatus(saved.notebookSubmissionMethod, ''),
+				absent: false
+			};
+			return { ...teamInfo, ...teamData } satisfies TeamInfoAndData;
+		});
+	}
+
+	function restoreAwards(saved: EssentialData) {
+		const gradeOptions = getEventGradeLevelOptions(saved.program);
+		const possibleGrades = gradeOptions.find((grade) => grade.value === saved.eventGradeLevel)?.grades ?? [];
+		awardOptions = restoreAwardOptions(saved.awards, getOfficialAwardOptionsList(saved.program, possibleGrades), saved.program);
+	}
+
+	function restoreSection(step: number) {
+		const saved = savedRoom();
+		if (!saved) return;
+		if (step === 1) {
+			robotEventsSku = saved.robotEventsSku;
+			robotEventsEventId = saved.robotEventsEventId;
+			divisionId = saved.divisionId;
+			eventName = saved.eventName;
+			selectedProgram = saved.program;
+			selectedEventGradeLevel = saved.eventGradeLevel;
+			teams = teamsFromEssential(saved);
+			robotEventsApiToken = '';
+			removeRobotEventsApiToken = false;
+			restoreAwards(saved);
+			return;
+		}
+		if (step === 2) {
+			judgingMethod = saved.judgingMethod;
+			notebookSubmissionMethod = saved.notebookSubmissionMethod;
+			notebookRubricScoreStep = saved.notebookRubricScoreStep;
+			interviewRubricScoreStep = saved.interviewRubricScoreStep;
+			return;
+		}
+		if (step === 3) {
+			const groupById = new Map(saved.teamInfos.map((team) => [team.id, team.group]));
+			teams = teams.map((team) => (groupById.has(team.id) ? { ...team, group: groupById.get(team.id)! } : team));
+			restoreAwards(saved);
+			return;
+		}
+		accessControlEnabled = saved.accessControlEnabled;
+	}
+
+	function judgeGroupsForSave(teamIds: Set<string>, saved: EssentialData) {
+		const live = app.getAllJudgeGroups();
+		const source = live.length > 0 ? live : saved.judgeGroups;
+		return source.map((group) => ({
+			id: group.id,
+			name: group.name,
+			assignedTeams: group.assignedTeams.filter((teamId) => teamIds.has(teamId))
+		}));
+	}
+
+	async function confirmRemovedAwards(nextAwards: { name: string }[], saved: EssentialData): Promise<boolean> {
+		const kept = new Set(nextAwards.map((award) => award.name));
+		const removed = saved.awards.map((award) => award.name).filter((name) => !kept.has(name));
+		if (removed.length === 0) return true;
+		const confirmed = await dialogs.showCustom(RemoveAwardsDialog, {
+			props: {
+				title: m.remove_saved_awards_title(),
+				message: m.remove_saved_awards_on_save_message(),
+				awardNames: removed,
+				detail: m.removed_awards_consequence(),
+				confirmText: m.remove_awards_and_save()
+			}
+		});
+		return confirmed === true;
+	}
+
+	async function saveRobotEventsApiToken() {
+		if (removeRobotEventsApiToken) {
+			await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token: '' });
+			robotEventsApiTokenConfigured = false;
+			removeRobotEventsApiToken = false;
+			robotEventsApiToken = '';
+			return;
+		}
+		const token = robotEventsApiToken.trim();
+		if (!token) return;
+		await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token });
+		robotEventsApiTokenConfigured = true;
+		robotEventsApiToken = '';
+	}
+
+	async function saveSection(section: 'event' | 'judging' | 'awards' | 'review'): Promise<boolean> {
+		if (savingSection) return false;
+		const saved = savedRoom();
+		if (!saved || !app.isJudgesRoomJoined()) return false;
+		if (section === 'event' && !isCompetitionSetupReady(eventName, robotEventsEventId, teams.length)) return false;
+
+		savingSection = true;
+		try {
+			const programChanged = selectedProgram !== saved.program || selectedEventGradeLevel !== saved.eventGradeLevel;
+			let nextAwards: Award[] = saved.awards;
+			let teamInfos = saved.teamInfos;
+			let replacementAwards: AwardOptions[] | null = null;
+
+			if (section === 'event') {
+				const savedGroupById = new Map(saved.teamInfos.map((team) => [team.id, team.group]));
+				teamInfos = teams.map((team) => teamInfoOf(team, savedGroupById.get(team.id) ?? team.group));
+				if (programChanged) {
+					const possibleGrades =
+						getEventGradeLevelOptions(selectedProgram).find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? [];
+					replacementAwards = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+					nextAwards = replacementAwards.filter((award) => award.isSelected).map((award) => award.generateAward());
+				}
+			} else if (section === 'awards') {
+				const groupById = new Map(teams.map((team) => [team.id, team.group]));
+				teamInfos = saved.teamInfos.map((team) => ({ ...team, group: groupById.get(team.id) ?? team.group }));
+				nextAwards = awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward());
+			}
+
+			if ((section === 'event' && programChanged) || section === 'awards') {
+				const confirmed = await confirmRemovedAwards(nextAwards, saved);
+				if (!confirmed) return false;
+				if (replacementAwards) awardOptions = replacementAwards;
+			}
+
+			const teamIds = new Set(teamInfos.map((team) => team.id));
+			const essentialData = {
+				robotEventsSku: section === 'event' ? robotEventsSku : saved.robotEventsSku,
+				robotEventsEventId: section === 'event' ? robotEventsEventId : saved.robotEventsEventId,
+				divisionId: section === 'event' ? divisionId : saved.divisionId,
+				eventName: section === 'event' ? eventName : saved.eventName,
+				program: section === 'event' ? selectedProgram : saved.program,
+				eventGradeLevel: section === 'event' ? selectedEventGradeLevel : saved.eventGradeLevel,
+				judgingMethod: section === 'judging' ? judgingMethod : saved.judgingMethod,
+				judgingStep: saved.judgingStep,
+				accessControlEnabled: section === 'review' ? accessControlEnabled : saved.accessControlEnabled,
+				judgeGuideVersion: saved.judgeGuideVersion,
+				notebookRubricScoreStep: section === 'judging' ? notebookRubricScoreStep : saved.notebookRubricScoreStep,
+				interviewRubricScoreStep: section === 'judging' ? interviewRubricScoreStep : saved.interviewRubricScoreStep,
+				notebookSubmissionMethod: section === 'judging' ? notebookSubmissionMethod : saved.notebookSubmissionMethod,
+				teamInfos,
+				judgeGroups: judgeGroupsForSave(teamIds, saved),
+				awards: nextAwards
+			} satisfies EssentialData;
+
+			await app.wrpcClient.essential.updateEssentialData.mutation(essentialData);
+
+			if (section === 'event') {
+				const teamData = teams.map((team) => ({
+					id: team.id,
+					notebookLink: team.notebookLink,
+					hasInnovateAwardSubmissionForm: team.hasInnovateAwardSubmissionForm,
+					notebookDevelopmentStatus: notebookDevelopmentStatusForSetupSave({
+						isNewRoom: false,
+						previousMethod: saved.notebookSubmissionMethod,
+						nextMethod: saved.notebookSubmissionMethod,
+						notebookLink: team.notebookLink,
+						status: team.notebookDevelopmentStatus
+					}),
+					absent: team.absent
+				}));
+				await app.wrpcClient.team.updateAllTeamData.mutation(teamData);
+				await saveRobotEventsApiToken();
+			}
+
+			savedSetup = essentialData;
+			if (section === 'review' && accessControlEnabled && !wasAccessControlEnabled) {
+				wasAccessControlEnabled = true;
+				const accessLink = app.getJudgesRoomUrl();
+				await dialogs.showCustom(AccessLinkVerifyDialog, {
+					props: { accessLink },
+					maxWidth: 'max-w-xl'
+				});
+			} else if (section === 'review') {
+				wasAccessControlEnabled = accessControlEnabled;
+			}
+
+			app.addSuccessNotice(m.section_saved());
+			return true;
+		} catch (error) {
+			console.error('Failed to save setup section:', error);
+			const message = translateConnectionCloseReason(errorToString(error));
+			if (message) app.addErrorNotice(message);
+			return false;
+		} finally {
+			savingSection = false;
+		}
+	}
+
+	async function goToStep(step: number) {
 		if (!canJumpSteps || step < 1 || step > totalSteps || step === currentStep) return;
+		const leaving = currentStep;
 		currentStep = step;
+		await tick();
+		restoreSection(leaving);
 	}
 
 	async function requestExit() {
@@ -220,10 +437,16 @@
 		}
 	}
 
-	function prevStep() {
-		if (currentStep > 1) {
+	async function prevStep() {
+		if (currentStep <= 1) return;
+		if (!canJumpSteps) {
 			currentStep--;
+			return;
 		}
+		const leaving = currentStep;
+		currentStep--;
+		await tick();
+		restoreSection(leaving);
 	}
 
 	function cancelSetup() {
@@ -450,6 +673,7 @@
 					{robotEventsApiTokenConfigured}
 					allowIncompleteNext={canJumpSteps}
 					onNext={nextStep}
+					onSave={canJumpSteps ? () => saveSection('event') : undefined}
 				/>
 			{:else if currentStep === 2}
 				<JudgingSettingsStep
@@ -459,6 +683,7 @@
 					bind:interviewRubricScoreStep
 					onNext={nextStep}
 					onPrev={prevStep}
+					onSave={canJumpSteps ? () => saveSection('judging') : undefined}
 				/>
 			{:else if currentStep === 3}
 				<AwardSelectionStep
@@ -468,11 +693,13 @@
 					bind:teams
 					onNext={nextStep}
 					onPrev={prevStep}
+					onSave={canJumpSteps ? () => saveSection('awards') : undefined}
 				/>
 			{:else if currentStep === 4}
 				<ReviewStep
 					onPrev={prevStep}
 					onComplete={completeSetup}
+					onSave={canJumpSteps ? () => saveSection('review') : undefined}
 					onJumpToStep={goToStep}
 					removedAwardNames={removedSavedAwardNames}
 					blockers={setupBlockers}

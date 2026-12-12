@@ -220,7 +220,7 @@ describe('access control', () => {
 		).rejects.toThrow(jaOnly);
 
 		await expect(
-			serverRouter.essential.reassignTeam._def._resolver!({
+			serverRouter.judgeGroup.reassignTeam._def._resolver!({
 				input: { teamId: sampleTeamInfoAndData[0]!.id, toJudgeGroupId: groupId },
 				session: judgeSession,
 				ctx: judgeCtx
@@ -228,7 +228,7 @@ describe('access control', () => {
 		).rejects.toThrow(jaOnly);
 
 		await expect(
-			serverRouter.essential.renameJudgeGroup._def._resolver!({
+			serverRouter.judgeGroup.updateJudgeGroup._def._resolver!({
 				input: { id: groupId, name: 'Hijacked' },
 				session: judgeSession,
 				ctx: judgeCtx
@@ -236,8 +236,16 @@ describe('access control', () => {
 		).rejects.toThrow(jaOnly);
 
 		await expect(
-			serverRouter.essential.createJudgeGroup._def._resolver!({
+			serverRouter.judgeGroup.createJudgeGroup._def._resolver!({
 				input: { id: '33333333-3333-4333-8333-333333333333', name: 'Hijacked' },
+				session: judgeSession,
+				ctx: judgeCtx
+			})
+		).rejects.toThrow(jaOnly);
+
+		await expect(
+			serverRouter.judgeGroup.removeJudgeGroup._def._resolver!({
+				input: { judgeGroupId: groupId },
 				session: judgeSession,
 				ctx: judgeCtx
 			})
@@ -258,7 +266,7 @@ describe('access control', () => {
 		const jaCtx = await ctxWithAuth(links.judgeAdvisorAuthToken);
 		const groupId = '33333333-3333-4333-8333-333333333333';
 
-		await serverRouter.essential.createJudgeGroup._def._resolver!({
+		await serverRouter.judgeGroup.createJudgeGroup._def._resolver!({
 			input: { id: groupId, name: 'Design' },
 			session: jaSession,
 			ctx: jaCtx

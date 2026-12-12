@@ -8,6 +8,7 @@
 	interface Props {
 		onPrev: () => void;
 		onComplete: (turnstileToken?: string) => Promise<boolean>;
+		onSave?: () => Promise<boolean>;
 		onJumpToStep: (step: number) => void;
 		removedAwardNames?: string[];
 		blockers?: { step: number; label: string }[];
@@ -19,6 +20,7 @@
 	let {
 		onPrev,
 		onComplete,
+		onSave,
 		onJumpToStep,
 		removedAwardNames = [],
 		blockers = [],
@@ -67,6 +69,16 @@
 
 		accessControlEnabled = checked;
 		onAccessControlEnabledChange?.(checked);
+	}
+
+	async function handleSave() {
+		if (!onSave || isLoading) return;
+		isLoading = true;
+		try {
+			await onSave();
+		} finally {
+			isLoading = false;
+		}
 	}
 
 	async function handleComplete() {
@@ -132,7 +144,7 @@
 		</div>
 	</div>
 
-	{#if blockers.length > 0}
+	{#if blockers.length > 0 && !onSave}
 		<div class="rounded border border-yellow-400 bg-yellow-100 px-4 py-3 text-yellow-800">
 			<p>{m.complete_setup_needs_steps()}</p>
 			<div class="mt-2 flex flex-wrap gap-2">
@@ -145,7 +157,7 @@
 		</div>
 	{/if}
 
-	{#if turnstileRequired}
+	{#if turnstileRequired && !onSave}
 		<div class="pt-4">
 			{#key turnstileReset}
 				<TurnstileWidget siteKey={turnstileSiteKey} bind:token={turnstileToken} />
@@ -161,12 +173,16 @@
 			<div class="flex space-x-3">
 				<button type="button" onclick={onPrev} class="secondary">{m.back()}</button>
 			</div>
-			<button
-				type="button"
-				onclick={handleComplete}
-				class={['success', (blockers.length > 0 || (turnstileRequired && !turnstileToken)) && 'cursor-not-allowed opacity-50']}
-				disabled={blockers.length > 0 || (turnstileRequired && !turnstileToken)}>{m.complete_setup()}</button
-			>
+			{#if onSave}
+				<button type="button" onclick={() => void handleSave()} class="primary">{m.save_section()}</button>
+			{:else}
+				<button
+					type="button"
+					onclick={handleComplete}
+					class={['success', (blockers.length > 0 || (turnstileRequired && !turnstileToken)) && 'cursor-not-allowed opacity-50']}
+					disabled={blockers.length > 0 || (turnstileRequired && !turnstileToken)}>{m.complete_setup()}</button
+				>
+			{/if}
 		{:else}
 			<div></div>
 			<button disabled class="success cursor-not-allowed opacity-75">
@@ -178,7 +194,7 @@
 						d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
 					></path>
 				</svg>
-				Loading...
+				{m.saving()}
 			</button>
 		{/if}
 	</div>

@@ -12,6 +12,23 @@ export const clientRouter = buildClientRouter({
 	onEventSetupUpdate: (input) => {
 		console.log(`📊 Event setup updated:`, input);
 		app.handleEventSetupUpdate(input);
+		const groupIds = new Set(input.essentialData.judgeGroups.map((group) => group.id));
+		const judgeIds = new Set(input.judges.map((judge) => judge.id));
+		for (const [key, cache] of Object.entries(subscriptions.allSubmissionCaches)) {
+			if (!groupIds.has(cache.judgeGroupId) || !judgeIds.has(cache.judgeId)) {
+				delete subscriptions.allSubmissionCaches[key];
+			}
+		}
+		for (const groupId of Object.keys(subscriptions.allJudgeGroupsAwardRankings)) {
+			if (!groupIds.has(groupId)) {
+				delete subscriptions.allJudgeGroupsAwardRankings[groupId];
+			}
+		}
+		for (const groupId of Object.keys(subscriptions.allJudgeGroupsReviewedTeams)) {
+			if (!groupIds.has(groupId)) {
+				delete subscriptions.allJudgeGroupsReviewedTeams[groupId];
+			}
+		}
 	},
 
 	onDeviceListUpdate: (input) => {

@@ -33,6 +33,7 @@
 		robotEventsApiTokenConfigured: boolean;
 		allowIncompleteNext?: boolean;
 		onNext: () => void;
+		onSave?: () => Promise<boolean>;
 	}
 
 	let {
@@ -50,7 +51,8 @@
 		removeRobotEventsApiToken = $bindable(),
 		robotEventsApiTokenConfigured,
 		allowIncompleteNext = false,
-		onNext
+		onNext,
+		onSave
 	}: Props = $props();
 
 	const originalSelectedProgram = selectedProgram;
@@ -83,6 +85,7 @@
 	let uploadError = $state('');
 	let uploadSuccess = $state('');
 	let fileInput: HTMLInputElement | undefined = $state();
+	let saving = $state(false);
 
 	function vexEventsClient() {
 		const token = robotEventsApiToken.trim();
@@ -193,6 +196,16 @@
 	function handleNext() {
 		if (nextDisabled) return;
 		onNext();
+	}
+
+	async function handleSave() {
+		if (!onSave || !canProceed || saving) return;
+		saving = true;
+		try {
+			await onSave();
+		} finally {
+			saving = false;
+		}
 	}
 
 	function commitProgramChange() {
@@ -569,8 +582,19 @@
 				</button>
 			{/if}
 		</div>
-		<button onclick={handleNext} class={['primary', nextDisabled && 'cursor-not-allowed opacity-50']} disabled={nextDisabled}>
-			{m.next_judging_settings()}
-		</button>
+		{#if onSave}
+			<button
+				type="button"
+				onclick={() => void handleSave()}
+				class={['primary', (!canProceed || saving) && 'cursor-not-allowed opacity-50']}
+				disabled={!canProceed || saving}
+			>
+				{saving ? m.saving() : m.save_section()}
+			</button>
+		{:else}
+			<button onclick={handleNext} class={['primary', nextDisabled && 'cursor-not-allowed opacity-50']} disabled={nextDisabled}>
+				{m.next_judging_settings()}
+			</button>
+		{/if}
 	</div>
 </div>

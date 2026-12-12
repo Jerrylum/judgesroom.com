@@ -307,7 +307,7 @@ describe('ServerRouter', () => {
 		});
 	});
 
-	describe('essential.reassignTeam', () => {
+	describe('judgeGroup', () => {
 		it('moves a team and its submission caches to another judge group', async () => {
 			const { judgeGroups, judgeGroupsAssignedTeams, judgeGroupsSubmissionsCache, judges, engineeringNotebookRubrics } = await import(
 				'./db/schema'
@@ -352,7 +352,7 @@ describe('ServerRouter', () => {
 				score: 10
 			});
 
-			await serverRouter.essential.reassignTeam._def._resolver!({
+			await serverRouter.judgeGroup.reassignTeam._def._resolver!({
 				input: { teamId, toJudgeGroupId: groupB },
 				session,
 				ctx: context
@@ -369,8 +369,104 @@ describe('ServerRouter', () => {
 			expect(caches[0]?.judgeGroupId).toBe(groupB);
 		});
 
+		it('deals every listed team in one save, including an absent team', async () => {
+			const { judgeGroups, judgeGroupsAssignedTeams, judgeGroupsSubmissionsCache, judges, engineeringNotebookRubrics, teams } =
+				await import('./db/schema');
+			const groupA = '11111111-1111-4111-8111-111111111111';
+			const groupB = '22222222-2222-4222-8222-222222222222';
+			const judgeId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+			const presentId = sampleTeamInfoAndData[0].id;
+			const unassignedId = sampleTeamInfoAndData[1].id;
+			const absentId = sampleTeamInfoAndData[2].id;
+			const enrId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+			await context.db.insert(judgeGroups).values([
+				{ id: groupA, name: 'Alpha' },
+				{ id: groupB, name: 'Beta' }
+			]);
+			await context.db.insert(judges).values({
+				id: judgeId,
+				name: 'Judge',
+				groupId: groupA,
+				authToken: 'test-token-random-assign'
+			});
+			await context.db.update(teams).set({ absent: true }).where(eq(teams.id, absentId));
+			await context.db.insert(judgeGroupsAssignedTeams).values([
+				{ order: 0, judgeGroupId: groupA, teamId: presentId },
+				{ order: 1, judgeGroupId: groupA, teamId: absentId }
+			]);
+			await context.db.insert(engineeringNotebookRubrics).values({
+				id: enrId,
+				teamId: presentId,
+				judgeId,
+				rubric: {},
+				notes: '',
+				timestamp: Date.now()
+			});
+			await context.db.insert(judgeGroupsSubmissionsCache).values({
+				judgeGroupId: groupA,
+				teamId: presentId,
+				judgeId,
+				timestamp: Date.now(),
+				enrId,
+				tiId: null,
+				tnId: null,
+				score: 10
+			});
+
+			await serverRouter.judgeGroup.randomlyAssignTeams._def._resolver!({
+				input: {
+					assignments: [
+						{ teamId: presentId, toJudgeGroupId: groupB },
+						{ teamId: unassignedId, toJudgeGroupId: groupB },
+						{ teamId: absentId, toJudgeGroupId: groupB }
+					]
+				},
+				session,
+				ctx: context
+			});
+
+			const essential = await getEssentialData(context.db);
+			const alpha = essential.judgeGroups.find((group) => group.id === groupA);
+			const beta = essential.judgeGroups.find((group) => group.id === groupB);
+			expect(alpha?.assignedTeams).toEqual([]);
+			expect(beta?.assignedTeams).toEqual(expect.arrayContaining([presentId, unassignedId, absentId]));
+
+			const caches = await context.db.select().from(judgeGroupsSubmissionsCache).where(eq(judgeGroupsSubmissionsCache.teamId, presentId));
+			expect(caches).toHaveLength(1);
+			expect(caches[0]?.judgeGroupId).toBe(groupB);
+		});
+
+		it('leaves assignments unchanged when the write budget is rejected', async () => {
+			const { judgeGroups, judgeGroupsAssignedTeams } = await import('./db/schema');
+			const groupA = '11111111-1111-4111-8111-111111111111';
+			const groupB = '22222222-2222-4222-8222-222222222222';
+			const teamId = sampleTeamInfoAndData[0].id;
+
+			await context.db.insert(judgeGroups).values([
+				{ id: groupA, name: 'Alpha' },
+				{ id: groupB, name: 'Beta' }
+			]);
+			await context.db.insert(judgeGroupsAssignedTeams).values({ order: 0, judgeGroupId: groupA, teamId });
+			context.limits.consumeWriteBudget = async () => {
+				throw new Error('budget');
+			};
+
+			await expect(
+				serverRouter.judgeGroup.randomlyAssignTeams._def._resolver!({
+					input: { assignments: [{ teamId, toJudgeGroupId: groupB }] },
+					session,
+					ctx: context
+				})
+			).rejects.toThrow('budget');
+
+			const essential = await getEssentialData(context.db);
+			expect(essential.judgeGroups.find((group) => group.id === groupA)?.assignedTeams).toContain(teamId);
+			expect(essential.judgeGroups.find((group) => group.id === groupB)?.assignedTeams).not.toContain(teamId);
+		});
+
 		it('renames a judge group without moving its teams', async () => {
-			await serverRouter.essential.renameJudgeGroup._def._resolver!({
+			await serverRouter.judgeGroup.updateJudgeGroup._def._resolver!({
 				input: { id: 'group-1', name: 'Design' },
 				session,
 				ctx: context
@@ -381,7 +477,7 @@ describe('ServerRouter', () => {
 		});
 
 		it('creates an empty judge group', async () => {
-			await serverRouter.essential.createJudgeGroup._def._resolver!({
+			await serverRouter.judgeGroup.createJudgeGroup._def._resolver!({
 				input: { id: '33333333-3333-4333-8333-333333333333', name: 'Design' },
 				session,
 				ctx: context
@@ -393,6 +489,45 @@ describe('ServerRouter', () => {
 			expect(created?.assignedTeams).toEqual([]);
 		});
 
+		it('removes a judge group and leaves its teams unassigned', async () => {
+			const { judgeGroupsAssignedTeams, judges } = await import('./db/schema');
+			const groupB = '22222222-2222-4222-8222-222222222222';
+			const judgeId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+			const teamId = sampleTeamInfoAndData[0].id;
+
+			await context.db.insert(judgeGroups).values({ id: groupB, name: 'Beta' });
+			await context.db.insert(judges).values({
+				id: judgeId,
+				name: 'Judge',
+				groupId: groupB,
+				authToken: 'test-token-remove-group'
+			});
+			await context.db.insert(judgeGroupsAssignedTeams).values({ order: 0, judgeGroupId: groupB, teamId });
+
+			await serverRouter.judgeGroup.removeJudgeGroup._def._resolver!({
+				input: { judgeGroupId: groupB },
+				session,
+				ctx: context
+			});
+
+			const essential = await getEssentialData(context.db);
+			expect(essential.judgeGroups.some((group) => group.id === groupB)).toBe(false);
+			expect(essential.judgeGroups.find((group) => group.id === 'group-1')?.assignedTeams).not.toContain(teamId);
+			const remainingJudges = await getJudges(context.db);
+			expect(remainingJudges.some((judge) => judge.id === judgeId)).toBe(false);
+
+			await expect(
+				serverRouter.judgeGroup.removeJudgeGroup._def._resolver!({
+					input: { judgeGroupId: 'group-1' },
+					session,
+					ctx: context
+				})
+			).rejects.toThrow(/at least one judge group/);
+
+			const after = await getEssentialData(context.db);
+			expect(after.judgeGroups.some((group) => group.id === 'group-1')).toBe(true);
+		});
+
 		it('rejects a judge group past the room cap', async () => {
 			const existing = await context.db.select({ id: judgeGroups.id }).from(judgeGroups);
 			for (let index = existing.length; index < MAX_JUDGE_GROUPS_PER_ROOM; index++) {
@@ -400,7 +535,7 @@ describe('ServerRouter', () => {
 			}
 
 			await expect(
-				serverRouter.essential.createJudgeGroup._def._resolver!({
+				serverRouter.judgeGroup.createJudgeGroup._def._resolver!({
 					input: { id: '44444444-4444-4444-8444-444444444444', name: 'Overflow' },
 					session,
 					ctx: context

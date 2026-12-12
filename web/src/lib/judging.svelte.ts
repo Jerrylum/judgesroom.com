@@ -72,6 +72,20 @@ export function parseJudgeNamesFromInput(input: string): string[] {
 		.filter((name) => name.length > 0);
 }
 
+/** Even deal of the given teams across the given groups, as assignment rows to persist. */
+export function dealTeamsAcrossGroups(
+	teams: TeamInfoAndData[],
+	groups: { id: string; name: string }[]
+): { teamId: string; toJudgeGroupId: string }[] {
+	const editingGroups = groups.map((group) => {
+		const editingGroup = new EditingJudgeGroup(group.name);
+		Object.assign(editingGroup, { id: group.id });
+		return editingGroup;
+	});
+	randomlyAssignTeamsToGroups(teams, editingGroups);
+	return editingGroups.flatMap((group) => group.assignedTeams.map((team) => ({ teamId: team.id, toJudgeGroupId: group.id })));
+}
+
 export function randomlyAssignTeamsToGroups(teams: TeamInfoAndData[], judgeGroups: EditingJudgeGroup[]): void {
 	if (judgeGroups.length === 0) return;
 

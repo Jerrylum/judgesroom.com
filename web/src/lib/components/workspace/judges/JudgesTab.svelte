@@ -8,6 +8,8 @@
 	import { buildAccessLinksCsv, downloadTextFile } from '#lib/judges-csv.ts';
 	import type { AccessLinks } from '@judgesroom.com/protocol/src/access';
 	import { JudgeGroupNameSchema, MAX_JUDGE_GROUPS_PER_ROOM } from '@judgesroom.com/protocol/src/judging';
+	import { dealTeamsAcrossGroups } from '#lib/judging.svelte.ts';
+	import RosterSetupDialog from './RosterSetupDialog.svelte';
 	import { onMount } from 'svelte';
 
 	interface Props {
@@ -21,6 +23,7 @@
 	let loadingLinks = $state(false);
 	let selectedRowKey = $state<string | null>(null);
 	let creatingGroup = $state(false);
+	let assigningTeams = $state(false);
 
 	function selectRow(rowKey: string | null) {
 		selectedRowKey = rowKey;
@@ -30,6 +33,8 @@
 	const connectionState = $derived(app.getConnectionState());
 	const isDisconnectedFromServer = $derived(connectionState !== 'connected');
 	const judgeGroups = $derived(app.getAllJudgeGroups());
+	const judgingMethod = $derived(app.getEssentialData()?.judgingMethod);
+	const canRandomlyAssign = $derived(judgingMethod === 'assigned' && judgeGroups.length > 0);
 
 	const authTokensByJudgeId = $derived.by(() => {
 		const map: Record<string, string> = {};
@@ -56,6 +61,38 @@
 		}
 	}
 
+	function openRosterSetup() {
+		void dialogs.showCustom(RosterSetupDialog, { props: {}, maxWidth: 'max-w-xl' });
+	}
+
+	async function randomlyAssignTeams() {
+		const confirmed = await dialogs.showConfirmation({
+			title: m.randomly_assign_teams(),
+			message: m.randomly_assign_teams_confirm_message(),
+			confirmText: m.randomly_assign_teams(),
+			cancelText: m.cancel(),
+			confirmButtonClass: 'danger'
+		});
+		if (!confirmed) return;
+
+		const teams = Object.values(app.getAllTeamInfoAndData());
+		if (teams.length === 0 || judgeGroups.length === 0) return;
+
+		assigningTeams = true;
+		try {
+			const assignments = dealTeamsAcrossGroups(
+				teams.map((team) => ({ ...team })),
+				judgeGroups.map((group) => ({ id: group.id, name: group.name }))
+			);
+			await app.wrpcClient.judgeGroup.randomlyAssignTeams.mutation({ assignments });
+		} catch (error) {
+			console.error('Failed to randomly assign teams:', error);
+			app.addErrorNotice(errorToString(error));
+		} finally {
+			assigningTeams = false;
+		}
+	}
+
 	async function addJudgeGroup() {
 		if (judgeGroups.length >= MAX_JUDGE_GROUPS_PER_ROOM) {
 			app.addErrorNotice(m.too_many_judge_groups({ count: MAX_JUDGE_GROUPS_PER_ROOM }));
@@ -79,7 +116,7 @@
 
 		creatingGroup = true;
 		try {
-			await app.wrpcClient.essential.createJudgeGroup.mutation({ id: generateUUID(), name: parsed.data });
+			await app.wrpcClient.judgeGroup.createJudgeGroup.mutation({ id: generateUUID(), name: parsed.data });
 		} catch (error) {
 			console.error('Failed to create judge group:', error);
 			app.addErrorNotice(errorToString(error));
@@ -134,6 +171,12 @@
 					<p class="mt-2 text-sm text-gray-600">{m.judges_tab_description()}</p>
 				</div>
 				<div class="flex shrink-0 flex-wrap gap-2">
+					<button type="button" class="primary tiny" onclick={openRosterSetup}>{m.setup_with_ai()}</button>
+					{#if canRandomlyAssign}
+						<button type="button" class="secondary tiny" onclick={() => void randomlyAssignTeams()} disabled={assigningTeams}>
+							{m.randomly_assign_teams()}
+						</button>
+					{/if}
 					<button type="button" class="secondary tiny" onclick={() => void addJudgeGroup()} disabled={creatingGroup}>
 						{m.add_group()}
 					</button>
