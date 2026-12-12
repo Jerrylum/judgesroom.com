@@ -18,7 +18,7 @@
 		if (judgingMethod !== 'assigned') return [];
 		const assignedIds = new Set(app.getAllJudgeGroups().flatMap((group) => group.assignedTeams));
 		return Object.values(teamsById)
-			.filter((team) => !team.absent && !assignedIds.has(team.id))
+			.filter((team) => !assignedIds.has(team.id))
 			.sort((left, right) => left.number.localeCompare(right.number, undefined, { numeric: true }))
 			.map((team) => {
 				const caches = submissionCaches.filter((cache) => cache.teamId === team.id);
@@ -28,7 +28,8 @@
 					teamName: team.name,
 					notebookDone: caches.some((cache) => Boolean(cache.enrId)),
 					interviewDone: caches.some((cache) => Boolean(cache.tiId)),
-					notebookDevelopmentStatus: team.notebookDevelopmentStatus
+					notebookDevelopmentStatus: team.notebookDevelopmentStatus,
+					absent: team.absent
 				};
 			});
 	});
@@ -56,6 +57,7 @@
 					notebookDone={team.notebookDone}
 					interviewDone={team.interviewDone}
 					notebookDevelopmentStatus={team.notebookDevelopmentStatus}
+					absent={team.absent}
 					canReassign={false}
 					canAssign={true}
 				/>

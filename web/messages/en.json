@@ -964,8 +964,22 @@
 	"assign_team_message": "Place {team} on a judge group.",
 	"add_judge_group_prompt": "Enter a name for the new judge group.",
 	"no_judge_groups_to_assign": "Create a judge group before assigning this team.",
-	"overview_unassigned_teams_warning": "{count} present teams are not on a judge group.",
-	"overview_judge_groups_without_judges_warning": "{count} judge groups have assigned teams and no judges.",
+	"overview_unassigned_teams_warning": [
+		{
+			"match": {
+				"count=1": "1 team is not on a judge group.",
+				"count=*": "{count} teams are not on a judge group."
+			}
+		}
+	],
+	"overview_judge_groups_without_judges_warning": [
+		{
+			"match": {
+				"count=1": "1 judge group has assigned teams and no judges.",
+				"count=*": "{count} judge groups have assigned teams and no judges."
+			}
+		}
+	],
 	"notebook_done": "Notebook",
 	"interview_done": "Interview",
 	"not_done": "Not done",

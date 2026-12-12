@@ -964,7 +964,7 @@
 	"assign_team_message": "將 {team} 分配至一個評判組。",
 	"add_judge_group_prompt": "請輸入新評判組的名稱。",
 	"no_judge_groups_to_assign": "請先建立評判組，再分配這支隊伍。",
-	"overview_unassigned_teams_warning": "有 {count} 支在場隊伍尚未加入評判組。",
+	"overview_unassigned_teams_warning": "有 {count} 支隊伍尚未加入評判組。",
 	"overview_judge_groups_without_judges_warning": "有 {count} 個評判組已分配隊伍，但沒有評判。",
 	"notebook_done": "筆記",
 	"interview_done": "面試",

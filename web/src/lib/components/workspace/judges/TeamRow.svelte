@@ -16,6 +16,7 @@
 		notebookDone: boolean;
 		interviewDone: boolean;
 		notebookDevelopmentStatus: NotebookDevelopmentStatus;
+		absent?: boolean;
 		canReassign: boolean;
 		canAssign?: boolean;
 	}
@@ -28,6 +29,7 @@
 		notebookDone,
 		interviewDone,
 		notebookDevelopmentStatus,
+		absent = false,
 		canReassign,
 		canAssign = false
 	}: Props = $props();
@@ -51,7 +53,12 @@
 
 <div class="team-info relative min-h-19 rounded border border-gray-200 bg-white p-3 shadow-sm transition-all hover:shadow-md">
 	<div class={showAssignmentMenu ? 'pr-8' : ''}>
-		<div class="text-sm font-medium text-gray-900">{teamNumber}</div>
+		<div class="flex items-center gap-2">
+			<div class="text-sm font-medium text-gray-900">{teamNumber}</div>
+			{#if absent}
+				<span class="text-xs text-red-600">{m.absent()}</span>
+			{/if}
+		</div>
 		<div class="truncate text-xs text-gray-600">{teamName}</div>
 		<div class="mt-2 flex items-center gap-2">
 			<span

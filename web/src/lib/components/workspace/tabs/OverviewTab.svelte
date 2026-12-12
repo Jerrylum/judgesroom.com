@@ -36,10 +36,10 @@
 	const judgeGroups = $derived(app.getAllJudgeGroups());
 	const teamsById = $derived(app.getAllTeamInfoAndData());
 	const judgesByGroup = $derived(app.getExistingJudgesGroupedByGroup());
-	const unassignedPresentCount = $derived.by(() => {
+	const unassignedTeamCount = $derived.by(() => {
 		if (essentialData?.judgingMethod !== 'assigned') return 0;
 		const assignedIds = new Set(judgeGroups.flatMap((group) => group.assignedTeams));
-		return Object.values(teamsById).filter((team) => !team.absent && !assignedIds.has(team.id)).length;
+		return Object.values(teamsById).filter((team) => !assignedIds.has(team.id)).length;
 	});
 	const groupsWithoutJudgesCount = $derived(
 		judgeGroups.filter((group) => group.assignedTeams.length > 0 && (judgesByGroup[group.id]?.length ?? 0) === 0).length
@@ -91,7 +91,7 @@
 
 	async function startAwardDeliberation() {
 		const readiness = [
-			unassignedPresentCount > 0 ? m.overview_unassigned_teams_warning({ count: unassignedPresentCount }) : null,
+			unassignedTeamCount > 0 ? m.overview_unassigned_teams_warning({ count: unassignedTeamCount }) : null,
 			groupsWithoutJudgesCount > 0 ? m.overview_judge_groups_without_judges_warning({ count: groupsWithoutJudgesCount }) : null
 		].filter((line) => line !== null);
 		const message =
@@ -136,15 +136,15 @@
 		<div class="flex flex-col gap-2 md:gap-6 lg:flex-row">
 			<div class="min-w-0 flex-1 rounded-lg bg-white p-6 shadow-sm">
 				<h2 class="text-lg font-medium text-gray-900">{m.start()}</h2>
-				{#if isJudgeAdvisor && (unassignedPresentCount > 0 || groupsWithoutJudgesCount > 0)}
+				{#if isJudgeAdvisor && (unassignedTeamCount > 0 || groupsWithoutJudgesCount > 0)}
 					<div class="mt-4 space-y-2">
-						{#if unassignedPresentCount > 0}
+						{#if unassignedTeamCount > 0}
 							<button
 								type="button"
 								class="block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm text-amber-900 hover:bg-amber-100"
 								onclick={openJudgesTab}
 							>
-								{m.overview_unassigned_teams_warning({ count: unassignedPresentCount })}
+								{m.overview_unassigned_teams_warning({ count: unassignedTeamCount })}
 							</button>
 						{/if}
 						{#if groupsWithoutJudgesCount > 0}

@@ -964,7 +964,7 @@
 	"assign_team_message": "将 {team} 分配至一个评审组。",
 	"add_judge_group_prompt": "请输入新评审组的名称。",
 	"no_judge_groups_to_assign": "请先创建评审组，再分配这支队伍。",
-	"overview_unassigned_teams_warning": "有 {count} 支在场队伍尚未加入评审组。",
+	"overview_unassigned_teams_warning": "有 {count} 支队伍尚未加入评审组。",
 	"overview_judge_groups_without_judges_warning": "有 {count} 个评审组已分配队伍，但没有评审。",
 	"notebook_done": "笔记",
 	"interview_done": "面试",
