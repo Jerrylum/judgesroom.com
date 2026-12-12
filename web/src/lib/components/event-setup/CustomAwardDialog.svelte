@@ -233,7 +233,7 @@
 			class:bg-gray-400={!canSubmitCustomAward()}
 			class:cursor-not-allowed={!canSubmitCustomAward()}
 		>
-			Add Award
+			{m.add_award()}
 		</button>
 	</div>
 </Dialog>

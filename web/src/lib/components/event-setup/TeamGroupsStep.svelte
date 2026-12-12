@@ -65,7 +65,7 @@
 		<div class="flex items-center justify-between">
 			<h3 class="text-lg font-medium text-gray-800">{m.organize_teams()}</h3>
 			<div class="flex items-center gap-2">
-				<input type="text" bind:value={newGroupName} placeholder="New group name" maxlength="100" class="classic" />
+				<input type="text" bind:value={newGroupName} placeholder={m.new_group_name()} maxlength="100" class="classic" />
 				<button onclick={createNewGroup} disabled={!newGroupName.trim()} class="primary tiny">{m.create_group()}</button>
 			</div>
 		</div>
