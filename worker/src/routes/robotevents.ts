@@ -149,8 +149,15 @@ async function assertCanSetRobotEventsApiToken(ctx: ServerContext): Promise<void
 	}
 }
 
+/** JWT compact form: base64url segments, `.` separators, and optional `=` padding. */
+const RobotEventsApiTokenSchema = z
+	.string()
+	.trim()
+	.max(2048)
+	.regex(/^[A-Za-z0-9._=-]*$/);
+
 const RobotEventsApiTokenInputSchema = z.object({
-	token: z.string().max(2048)
+	token: RobotEventsApiTokenSchema
 });
 
 function broadcastUpdate(db: DatabaseOrTransaction, source: ClientSource, update: RobotEventsCacheUpdate) {
@@ -198,8 +205,9 @@ export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, R
 
 		setRobotEventsApiToken: w.procedure.input(RobotEventsApiTokenInputSchema).mutation(async ({ ctx, input }) => {
 			await assertCanSetRobotEventsApiToken(ctx);
+			const token = RobotEventsApiTokenSchema.parse(input.token);
 			await ctx.limits.consumeWriteBudget(1);
-			await writeRobotEventsApiToken(ctx.db, input.token.trim());
+			await writeRobotEventsApiToken(ctx.db, token);
 		})
 	};
 }

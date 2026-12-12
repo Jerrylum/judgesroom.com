@@ -290,6 +290,31 @@ describe('VEX Events cache', () => {
 		expect(await readRobotEventsApiToken(context.db)).toBe('');
 	});
 
+	it('rejects a token that is not JWT characters', async () => {
+		await expect(
+			serverRouter.robotevents.setRobotEventsApiToken._def._resolver!({
+				input: { token: 'room token' },
+				session: sessionFor('judge-a'),
+				ctx: context
+			})
+		).rejects.toThrow();
+		await expect(
+			serverRouter.robotevents.setRobotEventsApiToken._def._resolver!({
+				input: { token: '令牌' },
+				session: sessionFor('judge-a'),
+				ctx: context
+			})
+		).rejects.toThrow();
+		expect(await readRobotEventsApiToken(context.db)).toBe('');
+
+		await serverRouter.robotevents.setRobotEventsApiToken._def._resolver!({
+			input: { token: 'eyJhbGciOi.eyJzdWI.abc-_=' },
+			session: sessionFor('judge-a'),
+			ctx: context
+		});
+		expect(await readRobotEventsApiToken(context.db)).toBe('eyJhbGciOi.eyJzdWI.abc-_=');
+	});
+
 	it('lets a Judge Advisor save the token when access control is on, and rejects a judge', async () => {
 		await context.db.update(metadata).set({ accessControlEnabled: true });
 		await expect(
