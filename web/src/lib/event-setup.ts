@@ -48,6 +48,12 @@ export function isRobotEventsRateLimit(error: unknown): boolean {
 	return /\b429\b|rate limit|too many requests/i.test(message);
 }
 
+/** A token typed for this import. A blank field uses the shared pool. A saved room token is not available here. */
+export function settingsImportToken(typedToken: string): string | null {
+	const token = typedToken.trim();
+	return token.length > 0 ? token : null;
+}
+
 function awardKey(award: Award): string {
 	return [
 		award.name,

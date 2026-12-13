@@ -140,7 +140,7 @@
 	"connected_to_vex_events": "已連接 VEX Events",
 	"not_connected_to_vex_events": "未連接 VEX Events",
 	"program_grade_resets_awards": "更改項目或年級水平會重置獎項列表。",
-	"vex_events_rate_limit_use_connection_page": "VEX Events 限制了這次下載。請在「VEX Events 連接」頁面加入你自己的 API 權杖，然後再試一次。",
+	"vex_events_rate_limit_enter_token": "VEX Events 限制了這次導入。請輸入你自己的 API 令牌，然後再試一次。欄位留空時，會使用共用的 API 令牌池再試一次。",
 	"import_teams_to_organize": "導入隊伍列表，然後把隊伍編成組。",
 	"division": "分組",
 	"teams": "隊伍",

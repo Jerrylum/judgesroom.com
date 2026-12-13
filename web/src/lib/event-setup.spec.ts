@@ -12,6 +12,7 @@ import {
 	initialVexEventsConnectionMode,
 	isEventStepReady,
 	isRobotEventsRateLimit,
+	settingsImportToken,
 	isVexEventsConnectionDirty,
 	removedTeams,
 	resolveEventSettingsBaseline,
@@ -104,6 +105,12 @@ describe('isRobotEventsRateLimit', () => {
 		expect(isRobotEventsRateLimit({ status: 429 })).toBe(true);
 		expect(isRobotEventsRateLimit(new Error('Event not found'))).toBe(false);
 		expect(isRobotEventsRateLimit(robotEventsRequestError({ response: { status: 429 } }, 'Event not found'))).toBe(true);
+	});
+
+	it('uses a token typed for this import and the shared pool when the field is blank', () => {
+		expect(settingsImportToken('  own-token  ')).toBe('own-token');
+		expect(settingsImportToken('')).toBeNull();
+		expect(settingsImportToken('   ')).toBeNull();
 	});
 });
 

@@ -8,7 +8,7 @@
 	import { getRobotEventsClient, importFromRobotEvents, type RobotEventsImportedData } from '#lib/robotevents-source.ts';
 	import type { TeamInfoAndData } from '#lib/team.svelte.ts';
 	import { RobotEventsSkuSchema } from '@judgesroom.com/protocol/src/event';
-	import { isRobotEventsRateLimit } from '#lib/event-setup.ts';
+	import { isRobotEventsRateLimit, settingsImportToken } from '#lib/event-setup.ts';
 	import { untrack } from 'svelte';
 
 	export type VexEventLinkResult =
@@ -29,6 +29,7 @@
 	let importing = $state(false);
 	let errorMessage = $state('');
 	let rateLimited = $state(false);
+	let importToken = $state(untrack(() => token));
 	let imported = $state<RobotEventsImportedData | null>(null);
 	let selectedDivisionId = $state<number | null>(untrack(() => divisionId));
 
@@ -40,7 +41,7 @@
 	}
 
 	function client() {
-		const ownToken = token.trim();
+		const ownToken = settingsImportToken(importToken);
 		if (ownToken) return Client({ authorization: { token: ownToken } });
 		return getRobotEventsClient();
 	}
@@ -105,6 +106,22 @@
 </script>
 
 <Dialog open={true} onClose={() => close(null)} innerContainerClass="max-w-xl">
+	{#snippet rateLimitRecovery()}
+		{#if rateLimited}
+			<p class="mb-2 text-sm text-gray-600">{m.vex_events_rate_limit_enter_token()}</p>
+			<label for="import-api-token" class="mb-2 block text-sm font-medium text-gray-700">{m.vex_events_api_token()}</label>
+			<input
+				id="import-api-token"
+				type="text"
+				autocomplete="off"
+				spellcheck="false"
+				maxlength="2048"
+				class="classic mb-4 block w-full"
+				disabled={importing}
+				bind:value={importToken}
+			/>
+		{/if}
+	{/snippet}
 	{#if view === 'choices'}
 		<h3 id="dialog-title" class="mb-2 text-lg font-semibold text-gray-900">{m.manage_vex_events()}</h3>
 		<p class="mb-6 text-sm text-gray-600">{m.import_event_choices_description()}</p>
@@ -142,9 +159,7 @@
 		{#if errorMessage}
 			<p class="mb-4 text-sm text-red-700">{errorMessage}</p>
 		{/if}
-		{#if rateLimited}
-			<p class="mb-4 text-sm text-gray-600">{m.vex_events_rate_limit_use_connection_page()}</p>
-		{/if}
+		{@render rateLimitRecovery()}
 		<div class="flex justify-end gap-2">
 			<button type="button" class="secondary" onclick={() => close(null)}>{m.cancel()}</button>
 			<button
@@ -182,9 +197,7 @@
 		{#if errorMessage}
 			<p class="mb-4 text-sm text-red-700">{errorMessage}</p>
 		{/if}
-		{#if rateLimited}
-			<p class="mb-4 text-sm text-gray-600">{m.vex_events_rate_limit_use_connection_page()}</p>
-		{/if}
+		{@render rateLimitRecovery()}
 		<div class="flex justify-end gap-2">
 			<button type="button" class="secondary" onclick={() => (mode === 'manage' ? (view = 'choices') : close(null))}>
 				{mode === 'manage' ? m.back() : m.cancel()}

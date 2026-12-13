@@ -147,7 +147,7 @@
 	"connected_to_vex_events": "Connected to VEX Events",
 	"not_connected_to_vex_events": "Not connected to VEX Events",
 	"program_grade_resets_awards": "Changing the program or grade level resets the award list.",
-	"vex_events_rate_limit_use_connection_page": "VEX Events rate-limited this download. Add your own API token on the VEX Events connection page, then try again.",
+	"vex_events_rate_limit_enter_token": "VEX Events rate-limited this import. Enter your own API token to retry it. Leave the field blank to retry with the shared API token pool.",
 	"import_teams_to_organize": "Import a team list, then organize the teams into groups.",
 	"division": "Division",
 	"teams": "teams",
