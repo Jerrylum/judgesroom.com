@@ -11,6 +11,24 @@ import { isCompetitionSetupReady } from './event.svelte';
 
 export type RosterStatus = 'idle' | 'loading' | 'ready' | 'failed';
 export type SetupSection = 'event' | 'judging' | 'teams' | 'awards' | 'review';
+export type VexEventsConnectionMode = 'shared' | 'own';
+
+export function initialVexEventsConnectionMode(configured: boolean, remove: boolean, token: string): VexEventsConnectionMode {
+	return (configured && !remove) || token.trim().length > 0 ? 'own' : 'shared';
+}
+
+export function selectVexEventsConnectionMode(
+	next: VexEventsConnectionMode,
+	configured: boolean,
+	token: string
+): { mode: VexEventsConnectionMode; token: string; remove: boolean } {
+	if (next === 'shared') return { mode: 'shared', token: '', remove: configured };
+	return { mode: 'own', token, remove: false };
+}
+
+export function isVexEventsConnectionDirty(remove: boolean, token: string): boolean {
+	return remove || token.trim().length > 0;
+}
 
 export function isEventStepReady(input: {
 	importMethod: 'robotevents' | 'manual';
@@ -75,6 +93,33 @@ function eventTeams(teams: readonly TeamInfo[], saved: EssentialData): TeamInfo[
 		grade: team.grade,
 		group: savedGroupById.get(team.id) ?? team.group
 	}));
+}
+
+/**
+ * An event save writes the roster or awards only when this draft changed them.
+ * Otherwise the live room keeps a newer roster or award list.
+ */
+export function eventSaveSelection(input: {
+	baseline: EssentialData;
+	live: EssentialData;
+	event: {
+		program: Program;
+		eventGradeLevel: EventGradeLevel;
+	};
+	teams: readonly TeamInfo[];
+	awards: readonly Award[];
+}): { teamInfos: TeamInfo[]; writeEventAwards: boolean } {
+	const rosterChanged = !sameTeams(eventTeams(input.teams, input.baseline), input.baseline.teamInfos);
+	const programChanged = input.event.program !== input.baseline.program || input.event.eventGradeLevel !== input.baseline.eventGradeLevel;
+	return {
+		teamInfos: rosterChanged ? eventTeams(input.teams, input.live) : input.live.teamInfos,
+		writeEventAwards: shouldWriteEventAwards(programChanged, input.awards, input.baseline.awards)
+	};
+}
+
+export function removedTeams<T extends { id: string }>(next: readonly { id: string }[], previous: readonly T[]): T[] {
+	const kept = new Set(next.map((team) => team.id));
+	return previous.filter((team) => !kept.has(team.id));
 }
 
 export function sectionIsDirty(input: {

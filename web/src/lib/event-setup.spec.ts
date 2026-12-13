@@ -1,13 +1,22 @@
 import { describe, expect, it } from 'vitest';
+import { compileModule } from 'svelte/compiler';
+// @ts-expect-error Svelte's client runtime ships without declarations for this test.
+import * as runtime from 'svelte/internal/client';
 import type { Award } from '@judgesroom.com/protocol/src/award';
 import type { EssentialData } from '@judgesroom.com/protocol/src/event';
 import type { TeamData, TeamInfo } from '@judgesroom.com/protocol/src/team';
+import { robotEventsRequestError } from '@judgesroom.com/robotevents/src/download';
 import {
 	awardsSelectionChanged,
+	eventSaveSelection,
+	initialVexEventsConnectionMode,
 	isEventStepReady,
 	isRobotEventsRateLimit,
+	isVexEventsConnectionDirty,
+	removedTeams,
 	sectionEssentialData,
 	sectionIsDirty,
+	selectVexEventsConnectionMode,
 	shouldWriteEventAwards,
 	teamDataForEventSave
 } from './event-setup';
@@ -87,6 +96,113 @@ describe('isRobotEventsRateLimit', () => {
 		expect(isRobotEventsRateLimit(new Error('429 Too Many Requests'))).toBe(true);
 		expect(isRobotEventsRateLimit({ status: 429 })).toBe(true);
 		expect(isRobotEventsRateLimit(new Error('Event not found'))).toBe(false);
+		expect(isRobotEventsRateLimit(robotEventsRequestError({ response: { status: 429 } }, 'Event not found'))).toBe(true);
+	});
+});
+
+describe('VEX Events connection mode', () => {
+	it('starts on the shared API token pool when no room token is saved and requires a token before saving', () => {
+		expect(initialVexEventsConnectionMode(false, false, '')).toBe('shared');
+		const toOwn = selectVexEventsConnectionMode('own', false, '');
+		expect(toOwn).toEqual({ mode: 'own', token: '', remove: false });
+		expect(isVexEventsConnectionDirty(toOwn.remove, toOwn.token)).toBe(false);
+		expect(isVexEventsConnectionDirty(toOwn.remove, 'tok_123')).toBe(true);
+
+		const backToShared = selectVexEventsConnectionMode('shared', false, 'tok_123');
+		expect(backToShared).toEqual({ mode: 'shared', token: '', remove: false });
+		expect(isVexEventsConnectionDirty(backToShared.remove, backToShared.token)).toBe(false);
+	});
+
+	it('starts on own token when configured and marks removal when switching to the shared API token pool', () => {
+		expect(initialVexEventsConnectionMode(true, false, '')).toBe('own');
+		const toShared = selectVexEventsConnectionMode('shared', true, 'replacement');
+		expect(toShared).toEqual({ mode: 'shared', token: '', remove: true });
+		expect(isVexEventsConnectionDirty(toShared.remove, toShared.token)).toBe(true);
+
+		const backToOwn = selectVexEventsConnectionMode('own', true, toShared.token);
+		expect(backToOwn).toEqual({ mode: 'own', token: '', remove: false });
+		expect(isVexEventsConnectionDirty(backToOwn.remove, backToOwn.token)).toBe(false);
+	});
+});
+
+describe('eventSaveSelection', () => {
+	it('keeps a newer live roster and award list when the event draft did not change them', () => {
+		const baseline = liveRoom([award('Think Award')]);
+		const live = liveRoom([award('Innovate Award')]);
+		live.teamInfos = [{ ...team(), name: 'Updated live' }];
+		const selection = eventSaveSelection({
+			baseline,
+			live,
+			event: { program: baseline.program, eventGradeLevel: baseline.eventGradeLevel },
+			teams: baseline.teamInfos,
+			awards: baseline.awards
+		});
+		expect(selection.writeEventAwards).toBe(false);
+		expect(selection.teamInfos).toEqual(live.teamInfos);
+	});
+
+	it('writes a renamed team and keeps the live group', () => {
+		const baseline = liveRoom([award('Think Award')]);
+		const live = liveRoom([award('Think Award')]);
+		live.teamInfos = [{ ...team(), group: 'Live group' }];
+		const selection = eventSaveSelection({
+			baseline,
+			live,
+			event: { program: baseline.program, eventGradeLevel: baseline.eventGradeLevel },
+			teams: [{ ...team(), name: 'Renamed', group: 'Draft group' }],
+			awards: baseline.awards
+		});
+		expect(selection.teamInfos[0]?.name).toBe('Renamed');
+		expect(selection.teamInfos[0]?.group).toBe('Live group');
+		expect(selection.writeEventAwards).toBe(false);
+	});
+
+	it('writes awards when this draft changed the program or the award list', () => {
+		const baseline = liveRoom([award('Think Award')]);
+		const selection = eventSaveSelection({
+			baseline,
+			live: baseline,
+			event: { program: 'VIQRC', eventGradeLevel: 'ES Only' },
+			teams: baseline.teamInfos,
+			awards: [award('Innovate Award')]
+		});
+		expect(selection.writeEventAwards).toBe(true);
+	});
+});
+
+describe('removedTeams', () => {
+	it('lists teams a roster save would delete and ignores teams that remain', () => {
+		const current = team();
+		const added = team('33333333-3333-4333-8333-333333333333');
+		expect(removedTeams([], [current])).toEqual([current]);
+		expect(removedTeams([current, added], [current])).toEqual([]);
+	});
+});
+
+describe('settings save baseline', () => {
+	it('clears the dirty flag after every successful save when the baseline is reactive', () => {
+		const source = [
+			'let live = $state({ name: "A" });',
+			'let savedSetup = $state(null);',
+			'let draft = $state("A");',
+			'const dirty = $derived.by(() => (savedSetup ?? live).name !== draft);',
+			'globalThis.__settingsDirtyProbe = {',
+			'  save(name) {',
+			'    draft = name;',
+			'    const before = dirty;',
+			'    live = { name };',
+			'    savedSetup = { name };',
+			'    return { before, after: dirty };',
+			'  }',
+			'};'
+		].join('\n');
+		const { js } = compileModule(source, { filename: 'settings-dirty.svelte.js', generate: 'client', dev: false });
+		const body = js.code.replace(/import .*?;/g, '');
+		new Function('$', body)(runtime);
+		const probe = (globalThis as unknown as { __settingsDirtyProbe: { save: (name: string) => { before: boolean; after: boolean } } })
+			.__settingsDirtyProbe;
+		expect(probe.save('B')).toEqual({ before: true, after: false });
+		expect(probe.save('C')).toEqual({ before: true, after: false });
 	});
 });
 

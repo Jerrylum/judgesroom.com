@@ -3,7 +3,13 @@ import type { EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 import { initialNotebookDevelopmentStatus, type TeamInfo } from '@judgesroom.com/protocol/src/team';
 import type { Award, Program } from '@judgesroom.com/protocol/src/award';
 import { Client, type Division, type Event, type Grade, type TeamData, type VexEventsClient } from 'events.vex';
-import { getEventJoinedTeams, getEventSkills, type TeamQualRanking, type TeamSkillsRecord } from '@judgesroom.com/robotevents/src/download';
+import {
+	getEventJoinedTeams,
+	getEventSkills,
+	robotEventsRequestError,
+	type TeamQualRanking,
+	type TeamSkillsRecord
+} from '@judgesroom.com/robotevents/src/download';
 import type { EliminationMatch } from './performance-award-fill.ts';
 import { extractGroupFromTeamNumber, type TeamInfoAndData } from './team.svelte';
 import { getOfficialAwardOptionsList, type AwardOptions } from './award.svelte';
@@ -113,7 +119,7 @@ export async function getEventDivisionFinalistRankings(
 		}
 	});
 
-	if (result.error) throw new Error('Failed to get event division finalist rankings from RobotEvents');
+	if (result.error) throw robotEventsRequestError(result, 'Failed to get event division finalist rankings from RobotEvents');
 
 	const rankings: { rank: number; teamNumber: string }[] = [];
 	for (const ranking of result.data) {
@@ -143,7 +149,7 @@ export async function getEventDivisionEliminationMatches(
 		}
 	});
 
-	if (result.error) throw new Error('Failed to get event division matches from RobotEvents');
+	if (result.error) throw robotEventsRequestError(result, 'Failed to get event division matches from RobotEvents');
 
 	const matches: EliminationMatch[] = [];
 	for (const match of result.data) {
@@ -284,7 +290,7 @@ export async function getEventDivisionExcellenceAwardCandidatesReport(
 	excellenceAwards: Award[]
 ): Promise<Record<string, ExcellenceAwardCandidatesReport>> {
 	const evtResult = await client.events.get(evtId);
-	if (!evtResult.data) throw new Error('Event not found');
+	if (!evtResult.data) throw robotEventsRequestError(evtResult, 'Event not found');
 
 	const allGradesTeamsRegistered = await getEventJoinedTeams(client, evtId);
 	const allGradesRankingsInEvent = await getEventRankings(evtResult.data); // a.k.a present teams
@@ -352,7 +358,7 @@ export function getEventGradeLevel(teams: TeamData[]): EventGradeLevel {
 
 export async function importFromRobotEvents(client: VexEventsClient, evtSku: string): Promise<RobotEventsImportedData> {
 	const resultEvt = await client.events.getBySKU(evtSku);
-	if (!resultEvt.data) throw new Error('Event not found');
+	if (!resultEvt.data) throw robotEventsRequestError(resultEvt, 'Event not found');
 
 	const evt = resultEvt.data;
 	const robotEventsSku = evt.sku;
@@ -394,7 +400,7 @@ export async function importFromRobotEvents(client: VexEventsClient, evtSku: str
 	);
 
 	const resultAwards = await evt.awards();
-	if (resultAwards.error) throw new Error('Failed to get awards from RobotEvents');
+	if (resultAwards.error) throw robotEventsRequestError(resultAwards, 'Failed to get awards from RobotEvents');
 
 	const awards = resultAwards.data ?? [];
 	// XXX: RobotEvents API returns the title of the "Teamwork 2nd Place  Award (VIQRC)" award with 2 spaces after the "2nd"

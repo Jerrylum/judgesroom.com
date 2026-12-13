@@ -36,6 +36,7 @@
 		importMethod: 'robotevents' | 'manual';
 		rosterStatus: RosterStatus;
 		divisionLabel: string | null;
+		importedData?: RobotEventsImportedData | null;
 		onManualProgramGradeChange?: () => void;
 		onNext: () => void;
 		onSave?: () => Promise<boolean>;
@@ -60,6 +61,7 @@
 		importMethod = $bindable('robotevents'),
 		rosterStatus = $bindable('idle'),
 		divisionLabel = $bindable(null),
+		importedData = $bindable(null),
 		onManualProgramGradeChange,
 		onNext,
 		onSave,
@@ -82,7 +84,6 @@
 	let inputRobotEventsSku = $state(robotEventsSku);
 	let inputDivisionId = $state(divisionId);
 	let isImporting = $state(false);
-	let importedData = $state<RobotEventsImportedData | null>(null);
 	let importChoice = $state<ImportChoice>(null);
 
 	const gradeOptions = $derived(getEventGradeLevelOptions(selectedProgram));
@@ -133,6 +134,7 @@
 		}
 
 		const searching = RobotEventsSkuSchema.parse(inputRobotEventsSku);
+		const request = ++rosterRequest;
 
 		isImporting = true;
 		rosterStatus = 'loading';
@@ -141,6 +143,7 @@
 		try {
 			const client = vexEventsClient();
 			const data = await importFromRobotEvents(client, searching.trim());
+			if (request !== rosterRequest) return;
 
 			if (data.divisionInfos.length < 1) {
 				gtag('event', 'no_divisions_found_in_robotevents', { isEditingEventSetup });
@@ -182,6 +185,7 @@
 				teamCount: data.teamInfos.length
 			});
 		} catch (error) {
+			if (request !== rosterRequest) return;
 			console.error('Error importing from RobotEvents:', error);
 			gtag('event', 'error_importing_from_robotevents', { isEditingEventSetup });
 			rosterStatus = 'failed';
@@ -195,7 +199,7 @@
 			});
 			if (isRobotEventsRateLimit(error)) await openAdvancedImport();
 		} finally {
-			isImporting = false;
+			if (request === rosterRequest) isImporting = false;
 		}
 	}
 
@@ -204,6 +208,8 @@
 	}
 
 	function syncImportRoster(method: 'robotevents' | 'manual') {
+		rosterRequest += 1;
+		isImporting = false;
 		importMethod = method;
 		if (method === 'manual') {
 			robotEventsSku = null;
@@ -289,6 +295,7 @@
 		const data = importedData;
 		if (!data) return;
 		const request = ++rosterRequest;
+		isImporting = false;
 		rosterStatus = 'loading';
 		rosterFailure = null;
 		try {
@@ -305,12 +312,13 @@
 			console.error('Error getting event division rankings:', error);
 			rosterStatus = 'failed';
 			rosterFailure = 'error';
-			dialogs.showConfirmation({
+			await dialogs.showConfirmation({
 				title: m.error_getting_event_teams_in_division(),
 				message: `${error instanceof Error ? error.message : 'Unknown error'}`,
 				confirmText: 'OK',
 				cancelButtonClass: 'hidden'
 			});
+			if (isRobotEventsRateLimit(error)) await openAdvancedImport();
 		}
 	}
 
@@ -334,8 +342,10 @@
 			return;
 		}
 
+		const request = rosterRequest;
 		const reader = new FileReader();
 		reader.onload = (event) => {
+			if (request !== rosterRequest || importMethod !== 'manual') return;
 			csvContent = event.target?.result as string;
 			uploadError = '';
 			processManualTeamData();
@@ -355,6 +365,12 @@
 
 		try {
 			const newTeams = rosterFromTournamentManagerCsv(csvContent, teams, notebookSubmissionMethod);
+			if (newTeams.length === 0) {
+				uploadSuccess = '';
+				uploadError = teams.length > 0 ? m.import_kept_current_teams() : m.import_found_no_teams();
+				rosterFailure = 'empty';
+				return;
+			}
 			teams = newTeams;
 			rosterStatus = newTeams.length > 0 ? 'ready' : 'idle';
 			rosterFailure = newTeams.length > 0 ? null : 'empty';

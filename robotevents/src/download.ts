@@ -49,7 +49,7 @@ export async function getEventJoinedTeams(client: VexEventsClient, evtId: number
 			}
 		}
 	});
-	if (result.error) throw new Error('Failed to get event joined teams from RobotEvents');
+	if (result.error) throw robotEventsRequestError(result, 'Failed to get event joined teams from RobotEvents');
 	return result.data ?? [];
 }
 
@@ -71,7 +71,7 @@ export async function getEventDivisionRankings(client: VexEventsClient, evtId: n
 		}
 	});
 
-	if (result.error) throw new Error('Failed to get event division rankings from RobotEvents');
+	if (result.error) throw robotEventsRequestError(result, 'Failed to get event division rankings from RobotEvents');
 
 	const rtn = [] as TeamQualRanking[];
 	for (const ranking of result.data) {
@@ -82,6 +82,14 @@ export async function getEventDivisionRankings(client: VexEventsClient, evtId: n
 		rtn.push({ teamNumber: teamName, divisionId, rank });
 	}
 	return rtn.sort((a, b) => a.rank - b.rank);
+}
+
+/** Keeps the HTTP status so callers can recognize a rate limit behind a fallback message. */
+export function robotEventsRequestError(source: { response?: { status?: number } } | undefined, fallback: string): Error {
+	const error = new Error(fallback);
+	const status = source?.response?.status;
+	if (typeof status === 'number') Object.assign(error, { status });
+	return error;
 }
 
 function clip(value: string, max: number): string {
@@ -99,7 +107,7 @@ export async function getEventDivisionMatches(client: VexEventsClient, evtId: nu
 		}
 	});
 
-	if (result.error) throw new Error('Failed to get event division matches from RobotEvents');
+	if (result.error) throw robotEventsRequestError(result, 'Failed to get event division matches from RobotEvents');
 
 	const matches: DivisionMatch[] = [];
 	for (const match of result.data) {
@@ -140,7 +148,7 @@ export async function getEventSkills(client: VexEventsClient, evtId: number): Pr
 		}
 	});
 
-	if (resultSkills.error) throw new Error('Failed to get event skills from RobotEvents');
+	if (resultSkills.error) throw robotEventsRequestError(resultSkills, 'Failed to get event skills from RobotEvents');
 
 	const validSkills = resultSkills.data
 		.map((skill) => {

@@ -24,6 +24,7 @@
 	} from '@judgesroom.com/protocol/src/judging';
 	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
 	import { isEventStepReady, type RosterStatus } from '#lib/event-setup.ts';
+	import type { RobotEventsImportedData } from '#lib/robotevents-source.ts';
 	import { DEFAULT_RUBRIC_SCORE_STEP, type EssentialData, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 	import EventCodeSetup from './EventCodeSetup.svelte';
 	import AccessLinkVerifyDialog from '#lib/components/access/AccessLinkVerifyDialog.svelte';
@@ -46,6 +47,7 @@
 	let importMethod = $state<'robotevents' | 'manual'>('robotevents');
 	let rosterStatus = $state<RosterStatus>('idle');
 	let divisionLabel = $state<string | null>(null);
+	let importedData = $state<RobotEventsImportedData | null>(null);
 
 	// RobotEvents import state
 	let robotEventsSku: string | null = $state(null);
@@ -417,6 +419,7 @@
 					bind:importMethod
 					bind:rosterStatus
 					bind:divisionLabel
+					bind:importedData
 					onManualProgramGradeChange={replaceAwardsForCurrentProgram}
 					onNext={nextStep}
 				/>

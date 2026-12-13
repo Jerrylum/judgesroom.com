@@ -74,6 +74,15 @@
 			maxWidth: 'max-w-xl'
 		})) as VexEventLinkResult | null;
 		if (!result) return;
+		if (result.kind !== 'disconnect' && result.teams.length === 0) {
+			await dialogs.showConfirmation({
+				title: m.import_event(),
+				message: teams.length > 0 ? m.import_kept_current_teams() : m.import_found_no_teams(),
+				confirmText: 'OK',
+				cancelButtonClass: 'hidden'
+			});
+			return;
+		}
 		if (result.kind === 'disconnect') {
 			robotEventsSku = null;
 			robotEventsEventId = null;

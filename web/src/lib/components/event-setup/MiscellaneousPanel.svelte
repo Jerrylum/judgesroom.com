@@ -24,7 +24,10 @@
 </script>
 
 <div class="space-y-6">
-	<h2 class="text-xl font-semibold text-gray-900">{m.miscellaneous()}</h2>
+	<div>
+		<h2 class="text-xl font-semibold text-gray-900">{m.settings_room_access()}</h2>
+		<p class="mt-1 text-sm text-gray-600">{m.room_access_description()}</p>
+	</div>
 	<AccessControlField bind:accessControlEnabled isJudgesRoomJoined disabled={saving} />
 	<div class="flex justify-end pt-4">
 		<button

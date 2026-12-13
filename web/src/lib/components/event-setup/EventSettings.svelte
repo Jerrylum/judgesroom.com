@@ -17,10 +17,12 @@
 	import { type JudgingMethod } from '@judgesroom.com/protocol/src/judging';
 	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
 	import {
+		eventSaveSelection,
 		isEventStepReady,
+		isVexEventsConnectionDirty,
+		removedTeams,
 		sectionEssentialData,
 		sectionIsDirty,
-		shouldWriteEventAwards,
 		teamDataForEventSave,
 		type RosterStatus,
 		type SetupSection
@@ -36,7 +38,7 @@
 		{ id: 'judging', label: () => m.judging_settings() },
 		{ id: 'teams', label: () => m.settings_teams() },
 		{ id: 'awards', label: () => m.awards_setup() },
-		{ id: 'miscellaneous', label: () => m.miscellaneous() },
+		{ id: 'miscellaneous', label: () => m.settings_room_access() },
 		{ id: 'connection', label: () => m.vex_events_connection() }
 	];
 
@@ -62,12 +64,13 @@
 	let teams: TeamInfoAndData[] = $state([]);
 	let judgingMethod: JudgingMethod = $state('assigned');
 	let savingSection = false;
-	let savedSetup: EssentialData | null = null;
+	// The baseline has to stay reactive. A plain value leaves Save enabled after the second successful save.
+	let savedSetup = $state<EssentialData | null>(null);
 	let awardOptions: AwardOptions[] = $state([]);
 
 	const eventStepReady = $derived(isEventStepReady({ importMethod, eventName, rosterStatus, teamCount: teams.length }));
 	const selectedAwards = $derived(awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward()));
-	const tokenPending = $derived(removeRobotEventsApiToken || robotEventsApiToken.trim().length > 0);
+	const tokenPending = $derived(isVexEventsConnectionDirty(removeRobotEventsApiToken, robotEventsApiToken));
 
 	function savedRoom(): EssentialData | null {
 		return savedSetup ?? app.getEssentialData();
@@ -203,8 +206,7 @@
 			return;
 		}
 		if (page === 'teams') {
-			const groupById = new Map(saved.teamInfos.map((team) => [team.id, team.group]));
-			teams = teams.map((team) => (groupById.has(team.id) ? { ...team, group: groupById.get(team.id)! } : team));
+			teams = teamsFromEssential(saved);
 			return;
 		}
 		if (page === 'awards') {
@@ -278,7 +280,7 @@
 		try {
 			const tokenSaved = await trySaveRobotEventsApiToken();
 			if (!tokenSaved) {
-				app.addErrorNotice(m.event_saved_token_not_saved());
+				app.addErrorNotice(m.vex_events_api_token_save_failed());
 				return false;
 			}
 			app.addSuccessNotice(m.section_saved());
@@ -296,21 +298,42 @@
 
 		savingSection = true;
 		try {
-			const programChanged = selectedProgram !== live.program || selectedEventGradeLevel !== live.eventGradeLevel;
 			const nextSelectedAwards = awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward());
-			const writeEventAwards = shouldWriteEventAwards(programChanged, nextSelectedAwards, live.awards);
-			const savedGroupById = new Map(live.teamInfos.map((team) => [team.id, team.group]));
-			const eventTeamInfos = teams.map((team) => teamInfoOf(team, savedGroupById.get(team.id) ?? team.group));
+			const baseline = savedRoom() ?? live;
+			const eventSelection = eventSaveSelection({
+				baseline,
+				live,
+				event: { program: selectedProgram, eventGradeLevel: selectedEventGradeLevel },
+				teams,
+				awards: nextSelectedAwards
+			});
+			const writeEventAwards = section === 'event' && eventSelection.writeEventAwards;
+			const eventTeamInfos = eventSelection.teamInfos;
 			const groupTeamInfos = teams.map((team) => teamInfoOf(team, team.group));
-			const nextAwards = section === 'awards' || (section === 'event' && writeEventAwards) ? nextSelectedAwards : live.awards;
+			const nextAwards = section === 'awards' || writeEventAwards ? nextSelectedAwards : live.awards;
+			const nextTeamInfos = section === 'event' ? eventTeamInfos : section === 'teams' ? groupTeamInfos : live.teamInfos;
+			if ((section === 'event' || section === 'teams') && nextTeamInfos.length === 0 && live.teamInfos.length > 0) {
+				app.addErrorNotice(m.import_kept_current_teams());
+				return false;
+			}
+			const removed = removedTeams(nextTeamInfos, live.teamInfos);
+			if (removed.length > 0) {
+				const confirmed = await dialogs.showConfirmation({
+					title: m.remove_teams_on_save_title(),
+					message: m.remove_teams_on_save_message({ count: removed.length }),
+					confirmText: m.remove_teams_and_save(),
+					cancelText: m.cancel(),
+					confirmButtonClass: 'danger'
+				});
+				if (!confirmed) return false;
+			}
 
 			if ((section === 'event' && writeEventAwards) || section === 'awards') {
 				const confirmed = await confirmRemovedAwards(nextAwards, live);
 				if (!confirmed) return false;
 			}
 
-			const teamInfos = section === 'event' ? eventTeamInfos : section === 'teams' ? groupTeamInfos : live.teamInfos;
-			const teamIds = new Set(teamInfos.map((team) => team.id));
+			const teamIds = new Set(nextTeamInfos.map((team) => team.id));
 			const essentialData = sectionEssentialData({
 				section,
 				live,
@@ -339,7 +362,7 @@
 			await app.wrpcClient.essential.updateEssentialData.mutation(essentialData);
 			if (section === 'event' || section === 'teams') {
 				const teamData = teamDataForEventSave(
-					teamInfos.map((team) => team.id),
+					nextTeamInfos.map((team) => team.id),
 					app.getAllTeamData(),
 					live.notebookSubmissionMethod
 				);
@@ -452,7 +475,7 @@
 
 	<main class="min-w-0 flex-1 p-4 md:p-8">
 		{#if loaded}
-				<div class="mx-auto max-w-5xl rounded-lg bg-white p-6 shadow-sm">
+			<div class="mx-auto max-w-5xl rounded-lg bg-white p-6 shadow-sm">
 				{#if currentPage === 'event'}
 					<EventPanel
 						bind:robotEventsSku

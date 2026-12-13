@@ -37,6 +37,11 @@
 	const connected = $derived(robotEventsSku != null && robotEventsEventId != null && divisionId != null);
 
 	function replaceTeams(nextTeams: TeamInfoAndData[]) {
+		if (nextTeams.length === 0) {
+			uploadSuccess = '';
+			uploadError = teams.length > 0 ? m.import_kept_current_teams() : m.import_found_no_teams();
+			return;
+		}
 		teams = nextTeams;
 		rosterRevision += 1;
 	}
