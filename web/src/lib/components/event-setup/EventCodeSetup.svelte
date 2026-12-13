@@ -10,7 +10,13 @@
 	import { type Program, ProgramSchema } from '@judgesroom.com/protocol/src/award';
 	import { RobotEventsSkuSchema, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
-	import { isEventStepReady, isRobotEventsRateLimit, type RosterStatus } from '#lib/event-setup.ts';
+	import {
+		isEventStepReady,
+		isRobotEventsRateLimit,
+		rosterImportIsCurrent,
+		startRosterImport,
+		type RosterStatus
+	} from '#lib/event-setup.ts';
 	import { type NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
 	import { untrack } from 'svelte';
 	import AdvancedImportDialog from './AdvancedImportDialog.svelte';
@@ -107,6 +113,12 @@
 	let rosterFailure = $state<'empty' | 'error' | null>(null);
 	let rosterRequest = 0;
 
+	function takeRosterRequest(): number {
+		const next = startRosterImport(rosterRequest);
+		rosterRequest = next.current;
+		return next.request;
+	}
+
 	let csvContent = $state('');
 	let isDragOver = $state(false);
 	let uploadError = $state('');
@@ -134,7 +146,7 @@
 		}
 
 		const searching = RobotEventsSkuSchema.parse(inputRobotEventsSku);
-		const request = ++rosterRequest;
+		const request = takeRosterRequest();
 
 		isImporting = true;
 		rosterStatus = 'loading';
@@ -143,7 +155,7 @@
 		try {
 			const client = vexEventsClient();
 			const data = await importFromRobotEvents(client, searching.trim());
-			if (request !== rosterRequest) return;
+			if (!rosterImportIsCurrent(request, rosterRequest)) return;
 
 			if (data.divisionInfos.length < 1) {
 				gtag('event', 'no_divisions_found_in_robotevents', { isEditingEventSetup });
@@ -185,7 +197,7 @@
 				teamCount: data.teamInfos.length
 			});
 		} catch (error) {
-			if (request !== rosterRequest) return;
+			if (!rosterImportIsCurrent(request, rosterRequest)) return;
 			console.error('Error importing from RobotEvents:', error);
 			gtag('event', 'error_importing_from_robotevents', { isEditingEventSetup });
 			rosterStatus = 'failed';
@@ -199,7 +211,7 @@
 			});
 			if (isRobotEventsRateLimit(error)) await openAdvancedImport();
 		} finally {
-			if (request === rosterRequest) isImporting = false;
+			if (rosterImportIsCurrent(request, rosterRequest)) isImporting = false;
 		}
 	}
 
@@ -208,7 +220,7 @@
 	}
 
 	function syncImportRoster(method: 'robotevents' | 'manual') {
-		rosterRequest += 1;
+		takeRosterRequest();
 		isImporting = false;
 		importMethod = method;
 		if (method === 'manual') {
@@ -294,13 +306,13 @@
 	async function loadSelectedDivision(division: number) {
 		const data = importedData;
 		if (!data) return;
-		const request = ++rosterRequest;
+		const request = takeRosterRequest();
 		isImporting = false;
 		rosterStatus = 'loading';
 		rosterFailure = null;
 		try {
 			const divisionRanking = await getEventDivisionRankings(vexEventsClient(), data.robotEventsEventId, division);
-			if (request !== rosterRequest) return;
+			if (!rosterImportIsCurrent(request, rosterRequest)) return;
 			const label = data.divisionInfos.find((item) => item.id === division)?.name ?? String(division);
 			finishRoster(
 				data.teamInfos.filter((team) => divisionRanking.some((ranking) => ranking.teamNumber === team.number)),
@@ -308,7 +320,7 @@
 				label
 			);
 		} catch (error) {
-			if (request !== rosterRequest) return;
+			if (!rosterImportIsCurrent(request, rosterRequest)) return;
 			console.error('Error getting event division rankings:', error);
 			rosterStatus = 'failed';
 			rosterFailure = 'error';
@@ -342,15 +354,16 @@
 			return;
 		}
 
-		const request = rosterRequest;
+		const request = takeRosterRequest();
 		const reader = new FileReader();
 		reader.onload = (event) => {
-			if (request !== rosterRequest || importMethod !== 'manual') return;
+			if (!rosterImportIsCurrent(request, rosterRequest) || importMethod !== 'manual') return;
 			csvContent = event.target?.result as string;
 			uploadError = '';
 			processManualTeamData();
 		};
 		reader.onerror = () => {
+			if (!rosterImportIsCurrent(request, rosterRequest)) return;
 			uploadError = m.error_reading_file();
 		};
 		reader.readAsText(file);
@@ -498,7 +511,7 @@
 								divisionLabel = null;
 								rosterStatus = 'idle';
 								rosterFailure = null;
-								rosterRequest += 1;
+								takeRosterRequest();
 								return;
 							}
 							void loadSelectedDivision(inputDivisionId);

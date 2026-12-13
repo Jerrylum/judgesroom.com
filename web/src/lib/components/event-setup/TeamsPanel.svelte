@@ -3,6 +3,7 @@
 	import { dialogs } from '#lib/index.svelte.ts';
 	import { mergeImportedTeams, rosterFromTournamentManagerCsv, type TeamInfoAndData } from '#lib/team.svelte.ts';
 	import type { NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
+	import { rosterImportIsCurrent, startRosterImport } from '#lib/event-setup.ts';
 	import TeamGroups from './TeamGroups.svelte';
 	import VexEventLinkDialog, { type VexEventLinkResult } from './VexEventLinkDialog.svelte';
 
@@ -15,6 +16,7 @@
 		robotEventsApiToken: string;
 		onSave: () => Promise<boolean>;
 		saveDisabled: boolean;
+		externalRosterRevision?: number;
 	}
 
 	let {
@@ -25,16 +27,25 @@
 		divisionId,
 		robotEventsApiToken,
 		onSave,
-		saveDisabled
+		saveDisabled,
+		externalRosterRevision = 0
 	}: Props = $props();
 
 	let saving = $state(false);
-	let rosterRevision = $state(0);
+	let localRosterRevision = $state(0);
+	const rosterRevision = $derived(externalRosterRevision + localRosterRevision);
 	let isDragOver = $state(false);
 	let uploadError = $state('');
 	let uploadSuccess = $state('');
 	let fileInput = $state<HTMLInputElement>();
+	let rosterRequest = 0;
 	const connected = $derived(robotEventsSku != null && robotEventsEventId != null && divisionId != null);
+
+	function takeRosterRequest(): number {
+		const next = startRosterImport(rosterRequest);
+		rosterRequest = next.current;
+		return next.request;
+	}
 
 	function replaceTeams(nextTeams: TeamInfoAndData[]) {
 		if (nextTeams.length === 0) {
@@ -43,10 +54,11 @@
 			return;
 		}
 		teams = nextTeams;
-		rosterRevision += 1;
+		localRosterRevision += 1;
 	}
 
 	async function importTeams() {
+		const request = takeRosterRequest();
 		const result = (await dialogs.showCustom(VexEventLinkDialog, {
 			props: {
 				mode: 'teams',
@@ -56,7 +68,7 @@
 			},
 			maxWidth: 'max-w-xl'
 		})) as VexEventLinkResult | null;
-		if (!result || result.kind !== 'teams') return;
+		if (!rosterImportIsCurrent(request, rosterRequest) || !result || result.kind !== 'teams') return;
 		replaceTeams(mergeImportedTeams(teams, result.teams, notebookSubmissionMethod));
 		uploadError = '';
 		uploadSuccess = m.successfully_imported_teams({ count: teams.length });
@@ -68,8 +80,10 @@
 			uploadError = m.upload_csv_again();
 			return;
 		}
+		const request = takeRosterRequest();
 		const reader = new FileReader();
 		reader.onload = (event) => {
+			if (!rosterImportIsCurrent(request, rosterRequest)) return;
 			try {
 				const csv = String(event.target?.result ?? '');
 				replaceTeams(rosterFromTournamentManagerCsv(csv, teams, notebookSubmissionMethod));
@@ -81,6 +95,7 @@
 			}
 		};
 		reader.onerror = () => {
+			if (!rosterImportIsCurrent(request, rosterRequest)) return;
 			uploadError = m.error_reading_file();
 		};
 		reader.readAsText(file);

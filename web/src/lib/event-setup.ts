@@ -122,6 +122,27 @@ export function removedTeams<T extends { id: string }>(next: readonly { id: stri
 	return previous.filter((team) => !kept.has(team.id));
 }
 
+/** The baseline is the room captured when settings loaded. A later live update is not a local edit. */
+export function resolveEventSettingsBaseline(captured: EssentialData | null): EssentialData | null {
+	return captured;
+}
+
+/** Each import gets a new id. An older import stops being current. */
+export function startRosterImport(current: number): { request: number; current: number } {
+	const request = current + 1;
+	return { request, current: request };
+}
+
+export function rosterImportIsCurrent(request: number, current: number): boolean {
+	return request === current;
+}
+
+/** Restore a discarded draft before the next page can render it. */
+export function changeSettingsPage(input: { dirty: boolean; restore: () => void; show: () => void }): void {
+	if (input.dirty) input.restore();
+	input.show();
+}
+
 export function sectionIsDirty(input: {
 	section: SetupSection;
 	saved: EssentialData;

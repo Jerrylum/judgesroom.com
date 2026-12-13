@@ -8,7 +8,7 @@
 	import VexEventsConnectionPanel from './VexEventsConnectionPanel.svelte';
 	import RemoveAwardsDialog from './RemoveAwardsDialog.svelte';
 	import AccessLinkVerifyDialog from '#lib/components/access/AccessLinkVerifyDialog.svelte';
-	import { onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
 	import { app, AppUI, dialogs } from '#lib/index.svelte.ts';
 	import { AwardOptions, getOfficialAwardOptionsList, restoreAwardOptions } from '#lib/award.svelte.ts';
 	import { type TeamInfoAndData } from '#lib/team.svelte.ts';
@@ -17,10 +17,12 @@
 	import { type JudgingMethod } from '@judgesroom.com/protocol/src/judging';
 	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
 	import {
+		changeSettingsPage,
 		eventSaveSelection,
 		isEventStepReady,
 		isVexEventsConnectionDirty,
 		removedTeams,
+		resolveEventSettingsBaseline,
 		sectionEssentialData,
 		sectionIsDirty,
 		teamDataForEventSave,
@@ -66,6 +68,7 @@
 	let savingSection = false;
 	// The baseline has to stay reactive. A plain value leaves Save enabled after the second successful save.
 	let savedSetup = $state<EssentialData | null>(null);
+	let settingsRosterRevision = $state(0);
 	let awardOptions: AwardOptions[] = $state([]);
 
 	const eventStepReady = $derived(isEventStepReady({ importMethod, eventName, rosterStatus, teamCount: teams.length }));
@@ -73,7 +76,7 @@
 	const tokenPending = $derived(isVexEventsConnectionDirty(removeRobotEventsApiToken, robotEventsApiToken));
 
 	function savedRoom(): EssentialData | null {
-		return savedSetup ?? app.getEssentialData();
+		return resolveEventSettingsBaseline(savedSetup);
 	}
 
 	function pageSection(page: SettingsPage): SetupSection | null {
@@ -115,9 +118,13 @@
 
 	function loadCurrentData() {
 		const eventSetup = app.getEssentialData();
-		const allTeamData = app.getAllTeamData();
 		if (!eventSetup) return;
+		savedSetup = eventSetup;
+		applyEssentialData(eventSetup);
+	}
 
+	function applyEssentialData(eventSetup: EssentialData) {
+		const allTeamData = app.getAllTeamData();
 		robotEventsSku = eventSetup.robotEventsSku;
 		robotEventsEventId = eventSetup.robotEventsEventId;
 		divisionId = eventSetup.divisionId;
@@ -145,6 +152,7 @@
 		notebookSubmissionMethod = eventSetup.notebookSubmissionMethod;
 		importMethod = eventSetup.robotEventsSku && eventSetup.robotEventsEventId && eventSetup.divisionId ? 'robotevents' : 'manual';
 		if (teams.length > 0) rosterStatus = 'ready';
+		settingsRosterRevision += 1;
 	}
 
 	function teamInfoOf(team: TeamInfoAndData, group: string) {
@@ -196,6 +204,7 @@
 			importMethod = saved.robotEventsSku && saved.robotEventsEventId && saved.divisionId ? 'robotevents' : 'manual';
 			rosterStatus = saved.teamInfos.length > 0 ? 'ready' : 'idle';
 			restoreAwards(saved);
+			settingsRosterRevision += 1;
 			return;
 		}
 		if (page === 'judging') {
@@ -207,6 +216,7 @@
 		}
 		if (page === 'teams') {
 			teams = teamsFromEssential(saved);
+			settingsRosterRevision += 1;
 			return;
 		}
 		if (page === 'awards') {
@@ -292,14 +302,14 @@
 
 	async function saveSection(section: SetupSection): Promise<boolean> {
 		if (savingSection) return false;
+		const baseline = savedRoom();
 		const live = app.getEssentialData();
-		if (!live || !app.isJudgesRoomJoined()) return false;
+		if (!baseline || !live || !app.isJudgesRoomJoined()) return false;
 		if (section === 'event' && !eventStepReady) return false;
 
 		savingSection = true;
 		try {
 			const nextSelectedAwards = awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward());
-			const baseline = savedRoom() ?? live;
 			const eventSelection = eventSaveSelection({
 				baseline,
 				live,
@@ -370,9 +380,11 @@
 			}
 
 			app.handleEssentialDataUpdate(essentialData);
+			const enablingAccess = section === 'review' && accessControlEnabled && !wasAccessControlEnabled;
 			savedSetup = app.getEssentialData() ?? essentialData;
+			applyEssentialData(savedSetup);
 
-			if (section === 'review' && accessControlEnabled && !wasAccessControlEnabled) {
+			if (enablingAccess) {
 				wasAccessControlEnabled = true;
 				const accessLink = app.getJudgesRoomUrl();
 				await dialogs.showCustom(AccessLinkVerifyDialog, {
@@ -412,9 +424,13 @@
 		const leavingToken = tokenPending && currentPage !== 'connection';
 		if (!(await confirmDiscard())) return;
 		const leaving = currentPage;
-		currentPage = page;
-		await tick();
-		if (leavingDirty) restorePage(leaving);
+		changeSettingsPage({
+			dirty: leavingDirty,
+			restore: () => restorePage(leaving),
+			show: () => {
+				currentPage = page;
+			}
+		});
 		if (leaving === 'connection' || leavingToken) {
 			robotEventsApiToken = '';
 			removeRobotEventsApiToken = false;
@@ -514,6 +530,7 @@
 						{robotEventsApiToken}
 						onSave={() => saveSection('teams')}
 						saveDisabled={!pageDirty}
+						externalRosterRevision={settingsRosterRevision}
 					/>
 				{:else if currentPage === 'awards'}
 					<AwardsPanel

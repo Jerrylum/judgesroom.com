@@ -14,10 +14,14 @@ import {
 	isRobotEventsRateLimit,
 	isVexEventsConnectionDirty,
 	removedTeams,
+	resolveEventSettingsBaseline,
+	rosterImportIsCurrent,
 	sectionEssentialData,
 	sectionIsDirty,
+	changeSettingsPage,
 	selectVexEventsConnectionMode,
 	shouldWriteEventAwards,
+	startRosterImport,
 	teamDataForEventSave
 } from './event-setup';
 
@@ -176,6 +180,60 @@ describe('removedTeams', () => {
 		const added = team('33333333-3333-4333-8333-333333333333');
 		expect(removedTeams([], [current])).toEqual([current]);
 		expect(removedTeams([current, added], [current])).toEqual([]);
+	});
+});
+
+describe('settings baseline and page changes', () => {
+	it('keeps a concurrent roster when the loaded draft did not change it', () => {
+		const captured = liveRoom([award('Think Award')]);
+		const live = liveRoom([award('Think Award')]);
+		live.teamInfos = [{ ...team(), name: 'Concurrent update' }];
+		const baseline = resolveEventSettingsBaseline(captured);
+		expect(baseline).toBe(captured);
+		expect(resolveEventSettingsBaseline(null)).toBeNull();
+		const selection = eventSaveSelection({
+			baseline: baseline!,
+			live,
+			event: { program: captured.program, eventGradeLevel: captured.eventGradeLevel },
+			teams: captured.teamInfos,
+			awards: captured.awards
+		});
+		expect(selection.teamInfos).toEqual(live.teamInfos);
+		expect(selection.writeEventAwards).toBe(false);
+
+		const saved = { ...live, teamInfos: selection.teamInfos };
+		const again = eventSaveSelection({
+			baseline: saved,
+			live: saved,
+			event: { program: saved.program, eventGradeLevel: saved.eventGradeLevel },
+			teams: saved.teamInfos,
+			awards: saved.awards
+		});
+		expect(again.teamInfos).toEqual(saved.teamInfos);
+	});
+
+	it('ignores an older roster import after a newer one starts', () => {
+		const first = startRosterImport(0);
+		const second = startRosterImport(first.current);
+		expect(rosterImportIsCurrent(first.request, second.current)).toBe(false);
+		expect(rosterImportIsCurrent(second.request, second.current)).toBe(true);
+	});
+
+	it('restores a discarded draft before the next settings page is shown', () => {
+		const order: string[] = [];
+		changeSettingsPage({
+			dirty: true,
+			restore: () => order.push('restore'),
+			show: () => order.push('show')
+		});
+		expect(order).toEqual(['restore', 'show']);
+		const clean: string[] = [];
+		changeSettingsPage({
+			dirty: false,
+			restore: () => clean.push('restore'),
+			show: () => clean.push('show')
+		});
+		expect(clean).toEqual(['show']);
 	});
 });
 
