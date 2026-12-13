@@ -13,8 +13,11 @@
 	import {
 		isEventStepReady,
 		isRobotEventsRateLimit,
+		recoverFailedEventImport,
 		rosterImportIsCurrent,
 		startRosterImport,
+		vexEventCodeMatches,
+		type RosterFailure,
 		type RosterStatus
 	} from '#lib/event-setup.ts';
 	import { type NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
@@ -100,17 +103,19 @@
 		gradeOptions.find((option) => option.value === selectedEventGradeLevel)?.label ?? selectedEventGradeLevel
 	);
 	const showOfficialEventInfo = $derived(importMethod === 'robotevents' && robotEventsEventId !== null);
+	const codeMatchesLoadedEvent = $derived(importMethod !== 'robotevents' || vexEventCodeMatches(inputRobotEventsSku, robotEventsSku));
 	const canProceed = $derived(
-		isEventStepReady({
-			importMethod,
-			eventName,
-			rosterStatus,
-			teamCount: teams.length
-		})
+		codeMatchesLoadedEvent &&
+			isEventStepReady({
+				importMethod,
+				eventName,
+				rosterStatus,
+				teamCount: teams.length
+			})
 	);
 	const nextDisabled = $derived(!canProceed && !allowIncompleteNext);
 	const selectedAwardCount = $derived(awardOptions.filter((award) => award.isSelected).length);
-	let rosterFailure = $state<'empty' | 'error' | null>(null);
+	let rosterFailure = $state<RosterFailure>(null);
 	let rosterRequest = 0;
 
 	function takeRosterRequest(): number {
@@ -146,6 +151,12 @@
 		}
 
 		const searching = RobotEventsSkuSchema.parse(inputRobotEventsSku);
+		const previousImport = {
+			sku: robotEventsSku,
+			typedSku: inputRobotEventsSku,
+			rosterStatus,
+			rosterFailure
+		};
 		const request = takeRosterRequest();
 
 		isImporting = true;
@@ -159,10 +170,7 @@
 
 			if (data.divisionInfos.length < 1) {
 				gtag('event', 'no_divisions_found_in_robotevents', { isEditingEventSetup });
-
-				importedData = null;
-				rosterStatus = 'failed';
-				rosterFailure = 'empty';
+				applyFailedImportRecovery('empty', previousImport);
 				dialogs.showConfirmation({
 					title: m.no_divisions_found_in_robotevents(),
 					message: m.no_divisions_found_in_robotevents_message(),
@@ -200,8 +208,7 @@
 			if (!rosterImportIsCurrent(request, rosterRequest)) return;
 			console.error('Error importing from RobotEvents:', error);
 			gtag('event', 'error_importing_from_robotevents', { isEditingEventSetup });
-			rosterStatus = 'failed';
-			rosterFailure = 'error';
+			applyFailedImportRecovery('error', previousImport);
 
 			await dialogs.showConfirmation({
 				title: m.error_importing_from_robotevents(),
@@ -270,6 +277,28 @@
 		removeRobotEventsApiToken = result.remove;
 	}
 
+	function applyFailedImportRecovery(
+		failure: Exclude<RosterFailure, null>,
+		previous: { sku: string | null; typedSku: string | null; rosterStatus: RosterStatus; rosterFailure: RosterFailure }
+	) {
+		const recovery = recoverFailedEventImport({
+			previousSku: previous.sku,
+			typedSku: previous.typedSku,
+			previousRosterStatus: previous.rosterStatus,
+			previousRosterFailure: previous.rosterFailure,
+			failure
+		});
+		inputRobotEventsSku = recovery.inputSku;
+		if (!recovery.keepPreviousImport) {
+			importedData = null;
+			inputDivisionId = null;
+			divisionId = null;
+			divisionLabel = null;
+		}
+		rosterStatus = recovery.rosterStatus;
+		rosterFailure = recovery.rosterFailure;
+	}
+
 	function finishRoster(nextTeams: TeamInfoAndData[], nextDivisionId: number, label: string) {
 		divisionId = nextDivisionId;
 		divisionLabel = label;
@@ -313,6 +342,11 @@
 		try {
 			const divisionRanking = await getEventDivisionRankings(vexEventsClient(), data.robotEventsEventId, division);
 			if (!rosterImportIsCurrent(request, rosterRequest)) return;
+			if (!vexEventCodeMatches(inputRobotEventsSku, data.robotEventsSku)) {
+				rosterStatus = teams.length > 0 && divisionId !== null ? 'ready' : 'idle';
+				rosterFailure = null;
+				return;
+			}
 			const label = data.divisionInfos.find((item) => item.id === division)?.name ?? String(division);
 			finishRoster(
 				data.teamInfos.filter((team) => divisionRanking.some((ranking) => ranking.teamNumber === team.number)),
@@ -494,7 +528,7 @@
 					</ul>
 				</div>
 			</details>
-			{#if importedData && importedData.divisionInfos.length > 1}
+			{#if importedData && importedData.divisionInfos.length > 1 && vexEventCodeMatches(inputRobotEventsSku, importedData.robotEventsSku)}
 				<div class="max-w-xl space-y-3">
 					<label for="division" class="block text-sm font-medium text-gray-700">{m.division()}</label>
 					<select

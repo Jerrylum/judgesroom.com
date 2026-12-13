@@ -10,6 +10,7 @@ import {
 import { isCompetitionSetupReady } from './event.svelte';
 
 export type RosterStatus = 'idle' | 'loading' | 'ready' | 'failed';
+export type RosterFailure = 'empty' | 'error' | null;
 export type SetupSection = 'event' | 'judging' | 'teams' | 'awards' | 'review';
 export type VexEventsConnectionMode = 'shared' | 'own';
 
@@ -135,6 +136,45 @@ export function startRosterImport(current: number): { request: number; current: 
 
 export function rosterImportIsCurrent(request: number, current: number): boolean {
 	return request === current;
+}
+
+/** The event code field belongs to the loaded event. A different code is not that event's roster. */
+export function vexEventCodeMatches(typedSku: string | null, loadedSku: string | null): boolean {
+	if (!loadedSku) return true;
+	return (typedSku ?? '').trim() === loadedSku;
+}
+
+/**
+ * A failed reimport keeps the previous event, including its divisions and roster.
+ * The typed code must not stay beside that event. A first import that fails has nothing to keep.
+ */
+export function recoverFailedEventImport(input: {
+	previousSku: string | null;
+	typedSku: string | null;
+	previousRosterStatus: RosterStatus;
+	previousRosterFailure: RosterFailure;
+	failure: Exclude<RosterFailure, null>;
+}): {
+	inputSku: string | null;
+	keepPreviousImport: boolean;
+	rosterStatus: RosterStatus;
+	rosterFailure: RosterFailure;
+} {
+	if (input.previousSku) {
+		const rosterStatus = input.previousRosterStatus === 'loading' ? 'idle' : input.previousRosterStatus;
+		return {
+			inputSku: input.previousSku,
+			keepPreviousImport: true,
+			rosterStatus,
+			rosterFailure: rosterStatus === 'ready' ? null : input.previousRosterFailure
+		};
+	}
+	return {
+		inputSku: input.typedSku,
+		keepPreviousImport: false,
+		rosterStatus: 'failed',
+		rosterFailure: input.failure
+	};
 }
 
 /** An empty import keeps the current roster and must not be reported as a success. */

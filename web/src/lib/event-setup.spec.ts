@@ -17,13 +17,15 @@ import {
 	resolveEventSettingsBaseline,
 	rosterImportIsCurrent,
 	importedRosterOutcome,
+	recoverFailedEventImport,
 	sectionEssentialData,
 	sectionIsDirty,
 	changeSettingsPage,
 	selectVexEventsConnectionMode,
 	shouldWriteEventAwards,
 	startRosterImport,
-	teamDataForEventSave
+	teamDataForEventSave,
+	vexEventCodeMatches
 } from './event-setup';
 
 const TEAM_ID = '11111111-1111-4111-8111-111111111111';
@@ -218,6 +220,57 @@ describe('settings baseline and page changes', () => {
 		const second = startRosterImport(first.current);
 		expect(rosterImportIsCurrent(first.request, second.current)).toBe(false);
 		expect(rosterImportIsCurrent(second.request, second.current)).toBe(true);
+	});
+
+	it('keeps the previous event when a reimport fails', () => {
+		expect(
+			recoverFailedEventImport({
+				previousSku: 'VE-V5-26-11111',
+				typedSku: 'VE-V5-26-22222',
+				previousRosterStatus: 'ready',
+				previousRosterFailure: null,
+				failure: 'error'
+			})
+		).toEqual({
+			inputSku: 'VE-V5-26-11111',
+			keepPreviousImport: true,
+			rosterStatus: 'ready',
+			rosterFailure: null
+		});
+		expect(
+			recoverFailedEventImport({
+				previousSku: 'VE-V5-26-11111',
+				typedSku: 'VE-V5-26-22222',
+				previousRosterStatus: 'idle',
+				previousRosterFailure: null,
+				failure: 'empty'
+			})
+		).toEqual({
+			inputSku: 'VE-V5-26-11111',
+			keepPreviousImport: true,
+			rosterStatus: 'idle',
+			rosterFailure: null
+		});
+	});
+
+	it('clears a first event import that fails', () => {
+		expect(
+			recoverFailedEventImport({
+				previousSku: null,
+				typedSku: 'VE-V5-26-22222',
+				previousRosterStatus: 'idle',
+				previousRosterFailure: null,
+				failure: 'error'
+			})
+		).toEqual({
+			inputSku: 'VE-V5-26-22222',
+			keepPreviousImport: false,
+			rosterStatus: 'failed',
+			rosterFailure: 'error'
+		});
+		expect(vexEventCodeMatches('VE-V5-26-22222', 'VE-V5-26-11111')).toBe(false);
+		expect(vexEventCodeMatches('VE-V5-26-11111', 'VE-V5-26-11111')).toBe(true);
+		expect(vexEventCodeMatches('VE-V5-26-22222', null)).toBe(true);
 	});
 
 	it('reports an empty team import as kept or empty instead of a successful import', () => {
