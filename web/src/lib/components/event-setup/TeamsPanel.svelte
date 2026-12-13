@@ -3,7 +3,7 @@
 	import { dialogs } from '#lib/index.svelte.ts';
 	import { mergeImportedTeams, rosterFromTournamentManagerCsv, type TeamInfoAndData } from '#lib/team.svelte.ts';
 	import type { NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
-	import { rosterImportIsCurrent, startRosterImport } from '#lib/event-setup.ts';
+	import { importedRosterOutcome, rosterImportIsCurrent, startRosterImport } from '#lib/event-setup.ts';
 	import TeamGroups from './TeamGroups.svelte';
 	import VexEventLinkDialog, { type VexEventLinkResult } from './VexEventLinkDialog.svelte';
 
@@ -47,14 +47,18 @@
 		return next.request;
 	}
 
-	function replaceTeams(nextTeams: TeamInfoAndData[]) {
-		if (nextTeams.length === 0) {
+	function replaceTeams(nextTeams: TeamInfoAndData[]): boolean {
+		const outcome = importedRosterOutcome(nextTeams.length, teams.length);
+		if (outcome !== 'applied') {
 			uploadSuccess = '';
-			uploadError = teams.length > 0 ? m.import_kept_current_teams() : m.import_found_no_teams();
-			return;
+			uploadError = outcome === 'kept' ? m.import_kept_current_teams() : m.import_found_no_teams();
+			return false;
 		}
 		teams = nextTeams;
 		localRosterRevision += 1;
+		uploadError = '';
+		uploadSuccess = m.successfully_imported_teams({ count: nextTeams.length });
+		return true;
 	}
 
 	async function importTeams() {
@@ -70,8 +74,6 @@
 		})) as VexEventLinkResult | null;
 		if (!rosterImportIsCurrent(request, rosterRequest) || !result || result.kind !== 'teams') return;
 		replaceTeams(mergeImportedTeams(teams, result.teams, notebookSubmissionMethod));
-		uploadError = '';
-		uploadSuccess = m.successfully_imported_teams({ count: teams.length });
 	}
 
 	function readFile(file: File) {
@@ -87,8 +89,6 @@
 			try {
 				const csv = String(event.target?.result ?? '');
 				replaceTeams(rosterFromTournamentManagerCsv(csv, teams, notebookSubmissionMethod));
-				uploadError = '';
-				uploadSuccess = m.successfully_imported_teams({ count: teams.length });
 			} catch (error) {
 				uploadError = m.error_processing_data({ error: (error as Error).message });
 				uploadSuccess = '';

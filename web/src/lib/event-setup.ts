@@ -137,6 +137,12 @@ export function rosterImportIsCurrent(request: number, current: number): boolean
 	return request === current;
 }
 
+/** An empty import keeps the current roster and must not be reported as a success. */
+export function importedRosterOutcome(importedCount: number, existingCount: number): 'applied' | 'kept' | 'empty' {
+	if (importedCount > 0) return 'applied';
+	return existingCount > 0 ? 'kept' : 'empty';
+}
+
 /** Restore a discarded draft before the next page can render it. */
 export function changeSettingsPage(input: { dirty: boolean; restore: () => void; show: () => void }): void {
 	if (input.dirty) input.restore();

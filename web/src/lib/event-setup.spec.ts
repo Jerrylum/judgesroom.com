@@ -16,6 +16,7 @@ import {
 	removedTeams,
 	resolveEventSettingsBaseline,
 	rosterImportIsCurrent,
+	importedRosterOutcome,
 	sectionEssentialData,
 	sectionIsDirty,
 	changeSettingsPage,
@@ -217,6 +218,12 @@ describe('settings baseline and page changes', () => {
 		const second = startRosterImport(first.current);
 		expect(rosterImportIsCurrent(first.request, second.current)).toBe(false);
 		expect(rosterImportIsCurrent(second.request, second.current)).toBe(true);
+	});
+
+	it('reports an empty team import as kept or empty instead of a successful import', () => {
+		expect(importedRosterOutcome(0, 2)).toBe('kept');
+		expect(importedRosterOutcome(0, 0)).toBe('empty');
+		expect(importedRosterOutcome(3, 2)).toBe('applied');
 	});
 
 	it('restores a discarded draft before the next settings page is shown', () => {
