@@ -14,6 +14,7 @@ import {
 	isRobotEventsRateLimit,
 	settingsImportToken,
 	isVexEventsConnectionDirty,
+	showVexEventsConnectionForm,
 	removedTeams,
 	resolveEventSettingsBaseline,
 	rosterImportIsCurrent,
@@ -115,6 +116,11 @@ describe('isRobotEventsRateLimit', () => {
 });
 
 describe('VEX Events connection mode', () => {
+	it('keeps the connection form hidden until the token status loads', () => {
+		expect(showVexEventsConnectionForm('failed')).toBe(false);
+		expect(showVexEventsConnectionForm('ready')).toBe(true);
+	});
+
 	it('starts on the shared API token pool when no room token is saved and requires a token before saving', () => {
 		expect(initialVexEventsConnectionMode(false, false, '')).toBe('shared');
 		const toOwn = selectVexEventsConnectionMode('own', false, '');

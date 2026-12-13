@@ -98,6 +98,8 @@
 	"use_own_vex_events_api_token": "使用你自己的 VEX Events API 令牌",
 	"use_own_vex_events_api_token_description": "此評審室下載隊伍、排名、技能賽和賽程時會使用你的 API 令牌。",
 	"vex_events_connection": "VEX Events 連線",
+	"vex_events_connection_status_failed": "無法載入此評審室的 VEX Events 連線設定。請重試以查看或更改。",
+	"retry": "重試",
 	"using_shared_vex_events_connection": "使用共用的 API 令牌池",
 	"using_own_vex_events_api_token": "使用你自己的 API 令牌",
 	"manage": "管理",

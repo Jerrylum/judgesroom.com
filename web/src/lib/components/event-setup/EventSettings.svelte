@@ -22,12 +22,14 @@
 		isEventStepReady,
 		isVexEventsConnectionDirty,
 		removedTeams,
+		showVexEventsConnectionForm,
 		resolveEventSettingsBaseline,
 		sectionEssentialData,
 		sectionIsDirty,
 		teamDataForEventSave,
 		type RosterStatus,
-		type SetupSection
+		type SetupSection,
+		type VexEventsTokenStatus
 	} from '#lib/event-setup.ts';
 	import { DEFAULT_RUBRIC_SCORE_STEP, type EssentialData, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 	import { translateConnectionCloseReason } from '#lib/app.svelte.ts';
@@ -54,6 +56,8 @@
 	let robotEventsApiToken = $state('');
 	let removeRobotEventsApiToken = $state(false);
 	let robotEventsApiTokenConfigured = $state(false);
+	let tokenStatus = $state<VexEventsTokenStatus>('failed');
+	let tokenStatusLoading = $state(false);
 	let importMethod = $state<'robotevents' | 'manual'>('manual');
 	let rosterStatus = $state<RosterStatus>('idle');
 	let divisionLabel = $state<string | null>(null);
@@ -442,18 +446,28 @@
 		if (app.isJudgesRoomJoined()) AppUI.appPhase = 'workspace';
 	}
 
+	async function loadTokenStatus() {
+		if (tokenStatusLoading) return;
+		tokenStatusLoading = true;
+		try {
+			const status = await app.wrpcClient.robotevents.getRobotEventsApiTokenStatus.query();
+			robotEventsApiTokenConfigured = status.configured;
+			tokenStatus = 'ready';
+		} catch (error) {
+			console.error('Error loading VEX Events API Token status:', error);
+			tokenStatus = 'failed';
+		} finally {
+			tokenStatusLoading = false;
+		}
+	}
+
 	onMount(async () => {
 		loadCurrentData();
 		if (!app.getEssentialData() || !app.isJudgesRoomJoined()) {
 			AppUI.appPhase = 'workspace';
 			return;
 		}
-		try {
-			const status = await app.wrpcClient.robotevents.getRobotEventsApiTokenStatus.query();
-			robotEventsApiTokenConfigured = status.configured;
-		} catch (error) {
-			console.error('Error loading VEX Events API Token status:', error);
-		}
+		await loadTokenStatus();
 		loaded = true;
 	});
 </script>
@@ -542,7 +556,7 @@
 					/>
 				{:else if currentPage === 'miscellaneous'}
 					<MiscellaneousPanel bind:accessControlEnabled onSave={() => saveSection('review')} saveDisabled={!pageDirty} />
-				{:else}
+				{:else if showVexEventsConnectionForm(tokenStatus)}
 					<VexEventsConnectionPanel
 						configured={robotEventsApiTokenConfigured}
 						bind:token={robotEventsApiToken}
@@ -550,6 +564,19 @@
 						onSave={saveConnection}
 						saveDisabled={!tokenPending}
 					/>
+				{:else}
+					<div class="space-y-4">
+						<h2 class="text-xl font-semibold text-gray-900">{m.vex_events_connection()}</h2>
+						<p class="text-sm text-red-700">{m.vex_events_connection_status_failed()}</p>
+						<button
+							type="button"
+							class={['primary', tokenStatusLoading && 'cursor-not-allowed opacity-50']}
+							disabled={tokenStatusLoading}
+							onclick={() => void loadTokenStatus()}
+						>
+							{tokenStatusLoading ? m.loading() : m.retry()}
+						</button>
+					</div>
 				{/if}
 			</div>
 		{/if}

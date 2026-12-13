@@ -98,6 +98,8 @@
 	"use_own_vex_events_api_token": "Use your own VEX Events API token",
 	"use_own_vex_events_api_token_description": "This room uses your API token when it downloads teams, rankings, skills, and matches.",
 	"vex_events_connection": "VEX Events connection",
+	"vex_events_connection_status_failed": "Could not load this room's VEX Events connection setting. Try again to view or change it.",
+	"retry": "Retry",
 	"using_shared_vex_events_connection": "Using the shared API token pool",
 	"using_own_vex_events_api_token": "Using your own API token",
 	"manage": "Manage",

@@ -14,6 +14,13 @@ export type RosterFailure = 'empty' | 'error' | null;
 export type SetupSection = 'event' | 'judging' | 'teams' | 'awards' | 'review';
 export type VexEventsConnectionMode = 'shared' | 'own';
 
+export type VexEventsTokenStatus = 'ready' | 'failed';
+
+/** The connection form is shown only after the token status loads. A failed load is not the shared pool. */
+export function showVexEventsConnectionForm(status: VexEventsTokenStatus): boolean {
+	return status === 'ready';
+}
+
 export function initialVexEventsConnectionMode(configured: boolean, remove: boolean, token: string): VexEventsConnectionMode {
 	return (configured && !remove) || token.trim().length > 0 ? 'own' : 'shared';
 }

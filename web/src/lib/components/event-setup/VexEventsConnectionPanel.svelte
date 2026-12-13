@@ -17,6 +17,7 @@
 	let saving = $state(false);
 
 	function selectMode(next: VexEventsConnectionMode) {
+		if (saving) return;
 		const updated = selectVexEventsConnectionMode(next, configured, token);
 		mode = updated.mode;
 		token = updated.token;
@@ -40,16 +41,17 @@
 		<p class="mt-1 text-sm text-gray-600">{m.advanced_import_options_description()}</p>
 	</div>
 
-	<fieldset class="space-y-4">
+	<fieldset class="space-y-4" disabled={saving}>
 		<legend class="sr-only">{m.vex_events_connection()}</legend>
 
-		<label class="flex cursor-pointer items-start space-x-3">
+		<label class={['flex items-start space-x-3', saving ? 'cursor-not-allowed' : 'cursor-pointer']}>
 			<input
 				type="radio"
 				name="vexEventsConnectionMode"
 				value="shared"
 				class="mt-1"
 				checked={mode === 'shared'}
+				disabled={saving}
 				onchange={() => selectMode('shared')}
 			/>
 			<div>
@@ -62,13 +64,14 @@
 		</label>
 
 		<div class="space-y-3">
-			<label class="flex cursor-pointer items-start space-x-3">
+			<label class={['flex items-start space-x-3', saving ? 'cursor-not-allowed' : 'cursor-pointer']}>
 				<input
 					type="radio"
 					name="vexEventsConnectionMode"
 					value="own"
 					class="mt-1"
 					checked={mode === 'own'}
+					disabled={saving}
 					onchange={() => selectMode('own')}
 				/>
 				<div>
@@ -90,6 +93,7 @@
 						spellcheck="false"
 						maxlength="2048"
 						class="classic block w-full max-w-xl"
+						disabled={saving}
 						bind:value={token}
 					/>
 				</div>
