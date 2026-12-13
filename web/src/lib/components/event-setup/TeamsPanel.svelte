@@ -161,9 +161,9 @@
 			}}
 			class="hidden"
 		/>
-		{#if uploadError}
-			<div class="rounded border border-red-400 bg-red-100 px-4 py-3 text-red-700">{uploadError}</div>
-		{/if}
+	{/if}
+	{#if uploadError}
+		<div class="rounded border border-red-400 bg-red-100 px-4 py-3 text-red-700">{uploadError}</div>
 	{/if}
 	{#if uploadSuccess}
 		<div class="rounded border border-green-400 bg-green-100 px-4 py-3 text-green-700">{uploadSuccess}</div>
