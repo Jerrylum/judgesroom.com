@@ -4,12 +4,15 @@ import { List } from './list.svelte';
 import { SvelteSet } from 'svelte/reactivity';
 import { type Grade } from '@judgesroom.com/protocol/src/award';
 import {
+	initialNotebookDevelopmentStatus,
 	type TeamInfo,
 	type TeamData,
 	type NotebookDevelopmentStatus,
+	type NotebookSubmissionMethod,
 	TeamNumberSchema,
 	TeamGroupNameSchema
 } from '@judgesroom.com/protocol/src/team';
+import { v4 as uuidv4 } from 'uuid';
 import z from 'zod';
 
 export type TeamInfoAndData = TeamInfo & TeamData;
@@ -34,6 +37,55 @@ interface TMCSVRow {
 	'Primary Coach Name': string;
 	'Primary Coach Email': string;
 	Location: string;
+}
+
+/** Keep judging data for a team number that is already in the room. */
+export function mergeImportedTeams(
+	existing: readonly TeamInfoAndData[],
+	incoming: readonly TeamInfoAndData[],
+	notebookSubmissionMethod: NotebookSubmissionMethod
+): TeamInfoAndData[] {
+	return incoming.map((team) => {
+		const existingTeam = existing.find((item) => item.number === team.number);
+		return {
+			...team,
+			id: existingTeam?.id ?? team.id,
+			group: existingTeam?.group ?? team.group,
+			notebookLink: existingTeam?.notebookLink ?? team.notebookLink,
+			hasInnovateAwardSubmissionForm: existingTeam?.hasInnovateAwardSubmissionForm ?? team.hasInnovateAwardSubmissionForm,
+			notebookDevelopmentStatus:
+				existingTeam?.notebookDevelopmentStatus ?? initialNotebookDevelopmentStatus(notebookSubmissionMethod, team.notebookLink),
+			absent: existingTeam?.absent ?? team.absent
+		};
+	});
+}
+
+export function rosterFromTournamentManagerCsv(
+	csvContent: string,
+	existing: readonly TeamInfoAndData[],
+	notebookSubmissionMethod: NotebookSubmissionMethod
+): TeamInfoAndData[] {
+	const csvTeams = parseTournamentManagerCSV(csvContent);
+	return csvTeams.map((team) => {
+		const teamNumber = team.number!;
+		const existingTeam = existing.find((item) => item.number === teamNumber);
+		return {
+			id: existingTeam?.id ?? uuidv4(),
+			number: teamNumber,
+			name: team.name || '',
+			city: team.city || '',
+			state: team.state || '',
+			country: team.country || '',
+			shortName: team.shortName || '',
+			school: team.school || '',
+			grade: team.grade || 'College',
+			group: existingTeam?.group ?? team.group ?? '',
+			notebookLink: existingTeam?.notebookLink ?? '',
+			hasInnovateAwardSubmissionForm: existingTeam?.hasInnovateAwardSubmissionForm ?? false,
+			notebookDevelopmentStatus: existingTeam?.notebookDevelopmentStatus ?? initialNotebookDevelopmentStatus(notebookSubmissionMethod, ''),
+			absent: existingTeam?.absent ?? false
+		} satisfies TeamInfoAndData;
+	});
 }
 
 export function parseTournamentManagerCSV(csvContent: string): Partial<TeamInfoAndData>[] {

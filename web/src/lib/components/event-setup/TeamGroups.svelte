@@ -8,19 +8,26 @@
 
 	interface Props {
 		teams: TeamInfoAndData[];
+		rosterRevision?: number;
+		emptyMessage?: string;
 	}
 
-	let { teams = $bindable() }: Props = $props();
+	let { teams = $bindable(), rosterRevision = 0, emptyMessage = m.no_teams_available() }: Props = $props();
 
-	// Team management states
 	let teamGroups = $state<Record<string, TeamInfoAndData[]>>(groupTeamsByGroup(teams));
 	let newGroupName = $state('');
-
-	// Multi-select drag and drop states
 	let selectedItems = $state(new EditingTeamList());
 	let activeZoneId = $state('');
+	let seenRevision = -1;
 
 	const allTeamsHaveSameGrade = $derived(teams.every((team) => team.grade === teams[0]?.grade));
+
+	$effect(() => {
+		const revision = rosterRevision;
+		if (revision === seenRevision) return;
+		seenRevision = revision;
+		teamGroups = groupTeamsByGroup(teams);
+	});
 
 	function createNewGroup() {
 		const trimmedName = newGroupName.trim();
@@ -64,13 +71,11 @@
 			<h3 class="text-lg font-medium text-gray-800">{m.organize_teams()}</h3>
 			<div class="flex items-center gap-2">
 				<input type="text" bind:value={newGroupName} placeholder={m.new_group_name()} maxlength="100" class="classic" />
-				<button onclick={createNewGroup} disabled={!newGroupName.trim()} class="primary tiny">{m.create_group()}</button>
+				<button type="button" onclick={createNewGroup} disabled={!newGroupName.trim()} class="primary tiny">{m.create_group()}</button>
 			</div>
 		</div>
 
-		<p class="text-sm text-gray-600">
-			{m.organize_teams_description()}
-		</p>
+		<p class="text-sm text-gray-600">{m.organize_teams_description()}</p>
 
 		{#if Object.keys(teamGroups).length > 0}
 			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -88,11 +93,10 @@
 			</div>
 		{:else}
 			<div class="rounded-lg bg-gray-50 p-8 text-center">
-				<p class="text-gray-500">{m.no_teams_available()}</p>
+				<p class="text-gray-500">{emptyMessage}</p>
 			</div>
 		{/if}
 
-		<!-- Summary -->
 		{#if teams.length > 0}
 			<div class="rounded-lg bg-slate-50 p-4">
 				<h4 class="mb-2 font-medium text-slate-900">{m.team_summary()}</h4>

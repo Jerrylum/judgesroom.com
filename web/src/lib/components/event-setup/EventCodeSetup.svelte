@@ -6,14 +6,13 @@
 	import { Client } from 'events.vex';
 	import { getEventDivisionRankings } from '@judgesroom.com/robotevents/src/download';
 	import { getRobotEventsClient, importFromRobotEvents, type RobotEventsImportedData } from '#lib/robotevents-source.ts';
-	import { parseTournamentManagerCSV, type TeamInfoAndData } from '#lib/team.svelte.ts';
+	import { mergeImportedTeams, rosterFromTournamentManagerCsv, type TeamInfoAndData } from '#lib/team.svelte.ts';
 	import { type Program, ProgramSchema } from '@judgesroom.com/protocol/src/award';
 	import { RobotEventsSkuSchema, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
 	import { isEventStepReady, isRobotEventsRateLimit, type RosterStatus } from '#lib/event-setup.ts';
-	import { initialNotebookDevelopmentStatus, type NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
+	import { type NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
 	import { untrack } from 'svelte';
-	import { v4 as uuidv4 } from 'uuid';
 	import AdvancedImportDialog from './AdvancedImportDialog.svelte';
 	import RobotEventsImportDialog, { type ImportChoice } from './RobotEventsImportDialog.svelte';
 
@@ -40,6 +39,7 @@
 		onManualProgramGradeChange?: () => void;
 		onNext: () => void;
 		onSave?: () => Promise<boolean>;
+		saveDisabled?: boolean;
 	}
 
 	let {
@@ -62,7 +62,8 @@
 		divisionLabel = $bindable(null),
 		onManualProgramGradeChange,
 		onNext,
-		onSave
+		onSave,
+		saveDisabled = false
 	}: Props = $props();
 
 	let skipAwardReset = false;
@@ -198,22 +199,8 @@
 		}
 	}
 
-	async function handleUpdateTeams(newTeams: TeamInfoAndData[]) {
-		// Reuse the id of the existing team if it exists, otherwise generate a new one
-		teams = newTeams.map((team) => {
-			const existingTeam = teams.find((t) => t.number === team.number);
-
-			return {
-				...team,
-				id: existingTeam?.id ?? uuidv4(),
-				group: existingTeam?.group ?? team.group,
-				notebookLink: existingTeam?.notebookLink ?? team.notebookLink,
-				hasInnovateAwardSubmissionForm: existingTeam?.hasInnovateAwardSubmissionForm ?? team.hasInnovateAwardSubmissionForm,
-				notebookDevelopmentStatus:
-					existingTeam?.notebookDevelopmentStatus ?? initialNotebookDevelopmentStatus(notebookSubmissionMethod, team.notebookLink),
-				absent: existingTeam?.absent ?? team.absent
-			};
-		});
+	function handleUpdateTeams(newTeams: TeamInfoAndData[]) {
+		teams = mergeImportedTeams(teams, newTeams, notebookSubmissionMethod);
 	}
 
 	function syncImportRoster(method: 'robotevents' | 'manual') {
@@ -242,7 +229,7 @@
 	}
 
 	async function handleSave() {
-		if (!onSave || !canProceed || saving) return;
+		if (!onSave || !canProceed || saving || saveDisabled) return;
 		saving = true;
 		try {
 			await onSave();
@@ -367,28 +354,7 @@
 		}
 
 		try {
-			const csvTeams = parseTournamentManagerCSV(csvContent);
-			const newTeams = csvTeams.map((team) => {
-				const teamNumber = team.number!;
-				const existingTeam = teams.find((existing) => existing.number === teamNumber);
-				return {
-					id: existingTeam?.id ?? uuidv4(),
-					number: teamNumber,
-					name: team.name || '',
-					city: team.city || '',
-					state: team.state || '',
-					country: team.country || '',
-					shortName: team.shortName || '',
-					school: team.school || '',
-					grade: team.grade || 'College',
-					group: existingTeam?.group ?? team.group ?? '',
-					notebookLink: existingTeam?.notebookLink ?? '',
-					hasInnovateAwardSubmissionForm: existingTeam?.hasInnovateAwardSubmissionForm ?? false,
-					notebookDevelopmentStatus:
-						existingTeam?.notebookDevelopmentStatus ?? initialNotebookDevelopmentStatus(notebookSubmissionMethod, ''),
-					absent: existingTeam?.absent ?? false
-				} satisfies TeamInfoAndData;
-			});
+			const newTeams = rosterFromTournamentManagerCsv(csvContent, teams, notebookSubmissionMethod);
 			teams = newTeams;
 			rosterStatus = newTeams.length > 0 ? 'ready' : 'idle';
 			rosterFailure = newTeams.length > 0 ? null : 'empty';
@@ -694,8 +660,8 @@
 			<button
 				type="button"
 				onclick={() => void handleSave()}
-				class={['primary', (!canProceed || saving) && 'cursor-not-allowed opacity-50']}
-				disabled={!canProceed || saving}
+				class={['primary', (!canProceed || saving || saveDisabled) && 'cursor-not-allowed opacity-50']}
+				disabled={!canProceed || saving || saveDisabled}
 			>
 				{saving ? m.saving() : m.save_section()}
 			</button>

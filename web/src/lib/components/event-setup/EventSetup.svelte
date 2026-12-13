@@ -3,7 +3,7 @@
 	import AwardSelectionStep from './AwardSelectionStep.svelte';
 	import JudgingSettingsStep from './JudgingSettingsStep.svelte';
 	import MiscellaneousStep from './MiscellaneousStep.svelte';
-	import { onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
 	import { app, AppUI, dialogs, gtag } from '#lib/index.svelte.ts';
 	import { AwardOptions, getOfficialAwardOptionsList, restoreAwardOptions } from '#lib/award.svelte.ts';
 	import { EditingJudgeGroup } from '#lib/judging.svelte.ts';
@@ -23,17 +23,9 @@
 		type JudgingStep
 	} from '@judgesroom.com/protocol/src/judging';
 	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
-	import {
-		isEventStepReady,
-		sectionEssentialData,
-		shouldWriteEventAwards,
-		teamDataForEventSave,
-		type RosterStatus,
-		type SetupSection
-	} from '#lib/event-setup.ts';
+	import { isEventStepReady, type RosterStatus } from '#lib/event-setup.ts';
 	import { DEFAULT_RUBRIC_SCORE_STEP, type EssentialData, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 	import EventCodeSetup from './EventCodeSetup.svelte';
-	import RemoveAwardsDialog from './RemoveAwardsDialog.svelte';
 	import AccessLinkVerifyDialog from '#lib/components/access/AccessLinkVerifyDialog.svelte';
 	import { translateConnectionCloseReason } from '#lib/app.svelte.ts';
 	import { errorToString } from '#lib/utils.svelte.ts';
@@ -73,8 +65,6 @@
 	let judgingStep: JudgingStep = $state('beginning');
 	let judgeGuideVersion: JudgeGuideVersion = $state(LATEST_JUDGE_GUIDE_VERSION);
 	let judgeGroups: EditingJudgeGroup[] = $state([]);
-	let savingSection = false;
-	let savedSetup: EssentialData | null = null;
 
 	// Award state - will be managed by the AwardSelectionStep
 	let awardOptions: AwardOptions[] = $state([]);
@@ -138,27 +128,12 @@
 		}
 	}
 
-	const canJumpSteps = $derived(isEditingEventSetup && app.isJudgesRoomJoined());
 	const totalSteps = 4;
 	const eventStepReady = $derived(isEventStepReady({ importMethod, eventName, rosterStatus, teamCount: teams.length }));
 	const setupBlockers = $derived.by(() => {
-		if (eventStepReady) return [];
-		if (!canJumpSteps && currentStep !== totalSteps) return [];
+		if (eventStepReady || currentStep !== totalSteps) return [];
 		return [{ step: 1, label: m.event_and_teams() }];
 	});
-
-	function stepLabel(step: number): string {
-		switch (step) {
-			case 1:
-				return m.event_and_teams();
-			case 2:
-				return m.judging_settings();
-			case 3:
-				return m.awards_setup();
-			default:
-				return m.miscellaneous();
-		}
-	}
 
 	function judgeRosterForSave(): {
 		groups: { id: string; name: string; assignedTeams: string[] }[];
@@ -210,101 +185,20 @@
 		return saved.awards.map((award) => award.name).filter((name) => !kept.has(name));
 	});
 
-	function savedRoom(): EssentialData | null {
-		return savedSetup ?? app.getEssentialData();
-	}
-
-	function teamInfoOf(team: TeamInfoAndData, group: string) {
-		return {
-			id: team.id,
-			number: team.number,
-			name: team.name,
-			city: team.city,
-			state: team.state,
-			country: team.country,
-			shortName: team.shortName,
-			school: team.school,
-			grade: team.grade,
-			group
-		};
-	}
-
-	function teamsFromEssential(saved: EssentialData): TeamInfoAndData[] {
-		const allTeamData = app.getAllTeamData();
-		return saved.teamInfos.map((teamInfo) => {
-			const teamData = allTeamData[teamInfo.id] || {
-				id: teamInfo.id,
-				notebookLink: '',
-				hasInnovateAwardSubmissionForm: false,
-				notebookDevelopmentStatus: initialNotebookDevelopmentStatus(saved.notebookSubmissionMethod, ''),
-				absent: false
-			};
-			return { ...teamInfo, ...teamData } satisfies TeamInfoAndData;
-		});
-	}
-
-	function restoreAwards(saved: EssentialData) {
-		const gradeOptions = getEventGradeLevelOptions(saved.program);
-		const possibleGrades = gradeOptions.find((grade) => grade.value === saved.eventGradeLevel)?.grades ?? [];
-		awardOptions = restoreAwardOptions(saved.awards, getOfficialAwardOptionsList(saved.program, possibleGrades), saved.program);
-	}
-
-	function restoreSection(step: number) {
-		const saved = savedRoom();
-		if (!saved) return;
-		if (step === 1) {
-			robotEventsSku = saved.robotEventsSku;
-			robotEventsEventId = saved.robotEventsEventId;
-			divisionId = saved.divisionId;
-			eventName = saved.eventName;
-			selectedProgram = saved.program;
-			selectedEventGradeLevel = saved.eventGradeLevel;
-			teams = teamsFromEssential(saved);
-			robotEventsApiToken = '';
-			removeRobotEventsApiToken = false;
-			restoreAwards(saved);
-			return;
+	function nextStep() {
+		if (currentStep < totalSteps) {
+			currentStep++;
 		}
-		if (step === 2) {
-			judgingMethod = saved.judgingMethod;
-			notebookSubmissionMethod = saved.notebookSubmissionMethod;
-			notebookRubricScoreStep = saved.notebookRubricScoreStep;
-			interviewRubricScoreStep = saved.interviewRubricScoreStep;
-			return;
-		}
-		if (step === 3) {
-			const groupById = new Map(saved.teamInfos.map((team) => [team.id, team.group]));
-			teams = teams.map((team) => (groupById.has(team.id) ? { ...team, group: groupById.get(team.id)! } : team));
-			restoreAwards(saved);
-			return;
-		}
-		accessControlEnabled = saved.accessControlEnabled;
 	}
 
-	function judgeGroupsForSave(teamIds: Set<string>, saved: EssentialData) {
-		const live = app.getAllJudgeGroups();
-		const source = live.length > 0 ? live : saved.judgeGroups;
-		return source.map((group) => ({
-			id: group.id,
-			name: group.name,
-			assignedTeams: group.assignedTeams.filter((teamId) => teamIds.has(teamId))
-		}));
+	function goToStep(step: number) {
+		if (step < 1 || step > totalSteps || step === currentStep) return;
+		currentStep = step;
 	}
 
-	async function confirmRemovedAwards(nextAwards: { name: string }[], saved: EssentialData): Promise<boolean> {
-		const kept = new Set(nextAwards.map((award) => award.name));
-		const removed = saved.awards.map((award) => award.name).filter((name) => !kept.has(name));
-		if (removed.length === 0) return true;
-		const confirmed = await dialogs.showCustom(RemoveAwardsDialog, {
-			props: {
-				title: m.remove_saved_awards_title(),
-				message: m.remove_saved_awards_on_save_message(),
-				awardNames: removed,
-				detail: m.removed_awards_consequence(),
-				confirmText: m.remove_awards_and_save()
-			}
-		});
-		return confirmed === true;
+	function prevStep() {
+		if (currentStep <= 1) return;
+		currentStep--;
 	}
 
 	async function trySaveRobotEventsApiToken(): Promise<boolean> {
@@ -332,135 +226,6 @@
 		const possibleGrades =
 			getEventGradeLevelOptions(selectedProgram).find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? [];
 		awardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
-	}
-
-	async function saveSection(section: SetupSection): Promise<boolean> {
-		if (savingSection) return false;
-		const live = app.getEssentialData();
-		if (!live || !app.isJudgesRoomJoined()) return false;
-		if (section === 'event' && !eventStepReady) return false;
-
-		savingSection = true;
-		try {
-			const programChanged = selectedProgram !== live.program || selectedEventGradeLevel !== live.eventGradeLevel;
-			const selectedAwards = awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward());
-			const writeEventAwards = shouldWriteEventAwards(programChanged, selectedAwards, live.awards);
-			const savedGroupById = new Map(live.teamInfos.map((team) => [team.id, team.group]));
-			const eventTeamInfos = teams.map((team) => teamInfoOf(team, savedGroupById.get(team.id) ?? team.group));
-			const groupById = new Map(teams.map((team) => [team.id, team.group]));
-			const awardTeamInfos = live.teamInfos.map((team) => ({ ...team, group: groupById.get(team.id) ?? team.group }));
-			const nextAwards = section === 'awards' || (section === 'event' && writeEventAwards) ? selectedAwards : live.awards;
-
-			if ((section === 'event' && writeEventAwards) || section === 'awards') {
-				const confirmed = await confirmRemovedAwards(nextAwards, live);
-				if (!confirmed) return false;
-			}
-
-			const teamInfos = section === 'event' ? eventTeamInfos : section === 'awards' ? awardTeamInfos : live.teamInfos;
-			const teamIds = new Set(teamInfos.map((team) => team.id));
-			const essentialData = sectionEssentialData({
-				section,
-				live,
-				event: {
-					robotEventsSku,
-					robotEventsEventId,
-					divisionId,
-					eventName,
-					program: selectedProgram,
-					eventGradeLevel: selectedEventGradeLevel
-				},
-				judging: {
-					judgingMethod,
-					notebookSubmissionMethod,
-					notebookRubricScoreStep,
-					interviewRubricScoreStep
-				},
-				accessControlEnabled,
-				eventTeamInfos,
-				awardTeamInfos,
-				awards: selectedAwards,
-				writeEventAwards,
-				judgeGroups: judgeGroupsForSave(teamIds, live)
-			});
-
-			await app.wrpcClient.essential.updateEssentialData.mutation(essentialData);
-
-			let tokenSaved = true;
-			if (section === 'event') {
-				const teamData = teamDataForEventSave(
-					teamInfos.map((team) => team.id),
-					app.getAllTeamData(),
-					live.notebookSubmissionMethod
-				);
-				await app.wrpcClient.team.updateAllTeamData.mutation(teamData);
-				tokenSaved = await trySaveRobotEventsApiToken();
-			}
-
-			app.handleEssentialDataUpdate(essentialData);
-			savedSetup = app.getEssentialData() ?? essentialData;
-
-			if (section === 'review' && accessControlEnabled && !wasAccessControlEnabled) {
-				wasAccessControlEnabled = true;
-				const accessLink = app.getJudgesRoomUrl();
-				await dialogs.showCustom(AccessLinkVerifyDialog, {
-					props: { accessLink },
-					maxWidth: 'max-w-xl'
-				});
-			} else if (section === 'review') {
-				wasAccessControlEnabled = accessControlEnabled;
-			}
-
-			if (!tokenSaved) app.addErrorNotice(m.event_saved_token_not_saved());
-			else app.addSuccessNotice(m.section_saved());
-			return true;
-		} catch (error) {
-			console.error('Failed to save setup section:', error);
-			const message = translateConnectionCloseReason(errorToString(error));
-			if (message) app.addErrorNotice(message);
-			return false;
-		} finally {
-			savingSection = false;
-		}
-	}
-
-	async function goToStep(step: number) {
-		if (step < 1 || step > totalSteps || step === currentStep) return;
-		const leaving = currentStep;
-		currentStep = step;
-		await tick();
-		restoreSection(leaving);
-	}
-
-	async function requestExit() {
-		const confirmed = await dialogs.showConfirmation({
-			title: m.discard_event_setup_changes_title(),
-			message: m.discard_event_setup_changes_message(),
-			confirmText: m.back_to_judges_room(),
-			cancelText: m.cancel(),
-			confirmButtonClass: 'danger'
-		});
-		if (confirmed) cancelSetup();
-	}
-
-	function nextStep() {
-		if (currentStep < totalSteps) {
-			currentStep++;
-		}
-	}
-
-	async function prevStep() {
-		if (currentStep <= 1) return;
-		const leaving = currentStep;
-		currentStep--;
-		await tick();
-		restoreSection(leaving);
-	}
-
-	function cancelSetup() {
-		// Only allow cancel if user is in Judges' Room
-		if (app.isJudgesRoomJoined()) {
-			AppUI.appPhase = 'workspace';
-		}
 	}
 
 	async function completeSetup(turnstileToken?: string): Promise<boolean> {
@@ -601,6 +366,7 @@
 		// Load current data from app
 		loadCurrentData();
 		if (!app.getEssentialData()) replaceAwardsForCurrentProgram();
+		currentStep = 1;
 		if (app.isJudgesRoomJoined()) {
 			try {
 				const status = await app.wrpcClient.robotevents.getRobotEventsApiTokenStatus.query();
@@ -610,8 +376,6 @@
 			}
 		}
 		loaded = true;
-
-		currentStep = 1; // IMPORTANT: set to 1 after loading current data
 	});
 </script>
 
@@ -621,41 +385,19 @@
 
 <div class="h-full overflow-auto bg-slate-100 p-2 md:p-6">
 	<div class="mx-auto max-w-5xl space-y-2 md:space-y-6">
-		<!-- Step Indicator -->
 		<div class="mb-4 md:mb-8">
-			<!-- Mobile -->
-			<div class="space-y-3 md:hidden">
-				<div class="flex items-center justify-between gap-3">
-					<h1 class="text-xl font-bold text-gray-900">{m.event_setup()}</h1>
-					{#if !canJumpSteps}
-						<div class="text-sm font-medium text-gray-600">
-							{m.step_of({ current: currentStep, total: totalSteps })}
-						</div>
-					{/if}
+			<div class="flex items-center justify-between gap-3 md:hidden">
+				<h1 class="text-xl font-bold text-gray-900">{m.event_setup()}</h1>
+				<div class="text-sm font-medium text-gray-600">
+					{m.step_of({ current: currentStep, total: totalSteps })}
 				</div>
-				{#if canJumpSteps}
-					<button type="button" onclick={requestExit} class="text-sm font-medium text-slate-600 underline hover:text-slate-900">
-						{m.back_to_judges_room()}
-					</button>
-					{@render setupSteps(true)}
-				{/if}
 			</div>
-
-			<!-- Desktop -->
 			<div class="hidden items-center justify-between gap-6 md:flex">
-				<div class="space-y-2">
-					<h1 class="text-3xl font-bold text-gray-900">{m.event_setup()}</h1>
-					{#if canJumpSteps}
-						<button type="button" onclick={requestExit} class="text-sm font-medium text-slate-600 underline hover:text-slate-900">
-							{m.back_to_judges_room()}
-						</button>
-					{/if}
-				</div>
-				{@render setupSteps(false)}
+				<h1 class="text-3xl font-bold text-gray-900">{m.event_setup()}</h1>
+				{@render setupSteps()}
 			</div>
 		</div>
 
-		<!-- Step Content -->
 		<div class="rounded-lg bg-white p-6 shadow-sm">
 			{#if currentStep === 1}
 				<EventCodeSetup
@@ -676,9 +418,7 @@
 					bind:rosterStatus
 					bind:divisionLabel
 					onManualProgramGradeChange={replaceAwardsForCurrentProgram}
-					allowIncompleteNext={canJumpSteps}
 					onNext={nextStep}
-					onSave={canJumpSteps ? () => saveSection('event') : undefined}
 				/>
 			{:else if currentStep === 2}
 				<JudgingSettingsStep
@@ -688,23 +428,19 @@
 					bind:interviewRubricScoreStep
 					onNext={nextStep}
 					onPrev={prevStep}
-					onSave={canJumpSteps ? () => saveSection('judging') : undefined}
 				/>
 			{:else if currentStep === 3}
 				<AwardSelectionStep
 					{selectedProgram}
 					{selectedEventGradeLevel}
 					bind:allAwardOptions={awardOptions}
-					bind:teams
 					onNext={nextStep}
 					onPrev={prevStep}
-					onSave={canJumpSteps ? () => saveSection('awards') : undefined}
 				/>
 			{:else if currentStep === 4}
 				<MiscellaneousStep
 					onPrev={prevStep}
 					onComplete={completeSetup}
-					onSave={canJumpSteps ? () => saveSection('review') : undefined}
 					onJumpToStep={goToStep}
 					removedAwardNames={removedSavedAwardNames}
 					blockers={setupBlockers}
@@ -716,41 +452,22 @@
 	</div>
 </div>
 
-{#snippet setupSteps(compact: boolean)}
-	<div class={['flex items-center', compact && 'overflow-x-auto p-1.5']}>
+{#snippet setupSteps()}
+	<div class="flex items-center">
 		{#each Array(totalSteps) as _, i (i)}
 			{@const step = i + 1}
 			{@const reached = step <= currentStep}
-			{@const incomplete = setupBlockers.some((blocker) => blocker.step === step)}
 			<div class="flex items-center">
-				{#if canJumpSteps}
-					<button
-						type="button"
-						aria-current={step === currentStep ? 'step' : undefined}
-						aria-label={m.go_to_step({ step, name: stepLabel(step) })}
-						onclick={() => goToStep(step)}
-						class={[
-							'flex items-center justify-center rounded-full font-medium transition-colors',
-							compact ? 'h-7 w-7 text-xs' : 'h-8 w-8 text-sm',
-							incomplete ? 'bg-amber-500 text-white' : 'bg-slate-900 text-white',
-							step === currentStep && 'ring-2 ring-slate-900 ring-offset-2'
-						]}
-					>
-						{step}
-					</button>
-				{:else}
-					<div
-						class={[
-							'flex items-center justify-center rounded-full font-medium',
-							compact ? 'h-7 w-7 text-xs' : 'h-8 w-8 text-sm',
-							reached ? 'bg-slate-900 text-white' : 'bg-gray-200 text-gray-500'
-						]}
-					>
-						{step}
-					</div>
-				{/if}
+				<div
+					class={[
+						'flex h-8 w-8 items-center justify-center rounded-full text-sm font-medium',
+						reached ? 'bg-slate-900 text-white' : 'bg-gray-200 text-gray-500'
+					]}
+				>
+					{step}
+				</div>
 				{#if step < totalSteps}
-					<div class={['mx-2 h-0.5', compact ? 'w-3' : 'w-12', !canJumpSteps && step < currentStep ? 'bg-slate-900' : 'bg-gray-200']}></div>
+					<div class={['mx-2 h-0.5 w-12', step < currentStep ? 'bg-slate-900' : 'bg-gray-200']}></div>
 				{/if}
 			</div>
 		{/each}

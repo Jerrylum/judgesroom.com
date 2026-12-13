@@ -4,6 +4,7 @@
 	import { goto } from '$app/navigation';
 	import { app, AppUI, dialogs, googleAnalytics } from '#lib/index.svelte.ts';
 	import EventSetup from '#lib/components/event-setup/EventSetup.svelte';
+	import EventSettings from '#lib/components/event-setup/EventSettings.svelte';
 	import Workspace from '#lib/components/workspace/Workspace.svelte';
 	import RoleSelection from '#lib/components/role-selection/RoleSelection.svelte';
 	import Loading from '#lib/components/loading/Loading.svelte';
@@ -144,6 +145,8 @@
 		<JoiningJudgesRoom />
 	{:else if AppUI.appPhase === 'event_setup'}
 		<EventSetup />
+	{:else if AppUI.appPhase === 'event_settings'}
+		<EventSettings />
 	{:else if AppUI.appPhase === 'role_selection'}
 		<RoleSelection />
 	{:else if AppUI.appPhase === 'workspace'}

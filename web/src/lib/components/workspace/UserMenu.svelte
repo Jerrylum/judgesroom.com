@@ -113,7 +113,7 @@
 		});
 	}
 
-	async function handleChangeEventSetup() {
+	async function handleEventSettings() {
 		closeMenu();
 
 		if (!isJudgeAdvisor) {
@@ -126,16 +126,7 @@
 			return;
 		}
 
-		const confirmed = await dialogs.showConfirmation({
-			title: m.change_event_setup(),
-			message: m.are_you_sure_you_want_to_modify_the_event_setup_this_could_disrupt_ongoing_judging_activities(),
-			confirmText: m.continue_btn(),
-			confirmButtonClass: 'primary'
-		});
-
-		if (confirmed) {
-			AppUI.appPhase = 'event_setup';
-		}
+		AppUI.appPhase = 'event_settings';
 	}
 
 	// Close menu when clicking outside
@@ -271,9 +262,8 @@
 				<span>{m.api_keys()}</span>
 			</button>
 
-			<!-- Change Event Setup -->
 			<button
-				onclick={handleChangeEventSetup}
+				onclick={handleEventSettings}
 				disabled={!isJudgeAdvisor}
 				class="menu-item"
 				class:text-gray-400={!isJudgeAdvisor}
@@ -283,7 +273,7 @@
 				<span class="mr-3">
 					<GearIcon />
 				</span>
-				<span>{m.change_event_setup()}</span>
+				<span>{m.event_settings()}</span>
 			</button>
 		</div>
 	{/if}

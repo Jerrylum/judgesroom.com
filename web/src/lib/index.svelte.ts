@@ -13,6 +13,7 @@ export type AppPhase =
 	| 'loading'
 	| 'begin'
 	| 'event_setup'
+	| 'event_settings'
 	| 'judges_room_setup'
 	| 'joining_judges_room'
 	| 'role_selection'

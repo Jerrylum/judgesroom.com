@@ -7,6 +7,7 @@ import {
 	isEventStepReady,
 	isRobotEventsRateLimit,
 	sectionEssentialData,
+	sectionIsDirty,
 	shouldWriteEventAwards,
 	teamDataForEventSave
 } from './event-setup';
@@ -99,6 +100,75 @@ describe('shouldWriteEventAwards', () => {
 	});
 });
 
+describe('sectionIsDirty', () => {
+	function form(saved: EssentialData) {
+		return {
+			saved,
+			event: {
+				robotEventsSku: saved.robotEventsSku,
+				robotEventsEventId: saved.robotEventsEventId,
+				divisionId: saved.divisionId,
+				eventName: saved.eventName,
+				program: saved.program,
+				eventGradeLevel: saved.eventGradeLevel
+			},
+			judging: {
+				judgingMethod: saved.judgingMethod,
+				notebookSubmissionMethod: saved.notebookSubmissionMethod,
+				notebookRubricScoreStep: saved.notebookRubricScoreStep,
+				interviewRubricScoreStep: saved.interviewRubricScoreStep
+			},
+			accessControlEnabled: saved.accessControlEnabled,
+			teams: saved.teamInfos,
+			awards: saved.awards
+		};
+	}
+
+	it('stays clean when the form matches the saved room', () => {
+		const saved = liveRoom([award('Think Award')]);
+		expect(sectionIsDirty({ ...form(saved), section: 'event' })).toBe(false);
+		expect(sectionIsDirty({ ...form(saved), section: 'judging' })).toBe(false);
+		expect(sectionIsDirty({ ...form(saved), section: 'teams' })).toBe(false);
+		expect(sectionIsDirty({ ...form(saved), section: 'awards' })).toBe(false);
+		expect(sectionIsDirty({ ...form(saved), section: 'review' })).toBe(false);
+	});
+
+	it('treats a reverted value as clean and a real edit as dirty', () => {
+		const saved = liveRoom([award('Think Award')]);
+		const edited = form(saved);
+		edited.judging = { ...edited.judging, notebookRubricScoreStep: 0.5 };
+		expect(sectionIsDirty({ ...edited, section: 'judging' })).toBe(true);
+		expect(sectionIsDirty({ ...form(saved), section: 'judging' })).toBe(false);
+		expect(sectionIsDirty({ ...edited, section: 'event' })).toBe(false);
+	});
+
+	it('marks the event section dirty for a team identity change', () => {
+		const saved = liveRoom([award('Think Award')]);
+		const renamed = form(saved);
+		renamed.teams = [{ ...saved.teamInfos[0], name: 'Renamed' }];
+		expect(sectionIsDirty({ ...renamed, section: 'event' })).toBe(true);
+		expect(sectionIsDirty({ ...renamed, section: 'awards' })).toBe(false);
+	});
+
+	it('keeps a team group change on the teams section', () => {
+		const saved = liveRoom([award('Think Award')]);
+		const regrouped = form(saved);
+		regrouped.teams = [{ ...saved.teamInfos[0], group: '456' }];
+		expect(sectionIsDirty({ ...regrouped, section: 'event' })).toBe(false);
+		expect(sectionIsDirty({ ...regrouped, section: 'awards' })).toBe(false);
+		expect(sectionIsDirty({ ...regrouped, section: 'teams' })).toBe(true);
+	});
+
+	it('marks awards and access control independently', () => {
+		const saved = liveRoom([award('Think Award')]);
+		const nextAwards = form(saved);
+		nextAwards.awards = [award('Innovate Award')];
+		expect(sectionIsDirty({ ...nextAwards, section: 'awards' })).toBe(true);
+		expect(sectionIsDirty({ ...nextAwards, section: 'review' })).toBe(false);
+		expect(sectionIsDirty({ ...form(saved), section: 'review', accessControlEnabled: true })).toBe(true);
+	});
+});
+
 describe('section saves', () => {
 	it('keeps live notebook data for an existing team and initializes a new team', () => {
 		const live: TeamData = {
@@ -139,7 +209,7 @@ describe('section saves', () => {
 			},
 			accessControlEnabled: true,
 			eventTeamInfos: [],
-			awardTeamInfos: [],
+			groupTeamInfos: [],
 			awards: [award('Innovate Award')],
 			writeEventAwards: true,
 			judgeGroups: live.judgeGroups

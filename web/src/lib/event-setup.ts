@@ -10,7 +10,7 @@ import {
 import { isCompetitionSetupReady } from './event.svelte';
 
 export type RosterStatus = 'idle' | 'loading' | 'ready' | 'failed';
-export type SetupSection = 'event' | 'judging' | 'awards' | 'review';
+export type SetupSection = 'event' | 'judging' | 'teams' | 'awards' | 'review';
 
 export function isEventStepReady(input: {
 	importMethod: 'robotevents' | 'manual';
@@ -48,6 +48,79 @@ export function awardsSelectionChanged(current: readonly Award[], saved: readonl
 /** Imported awards are written even when the program and grade did not change. */
 export function shouldWriteEventAwards(programChanged: boolean, current: readonly Award[], saved: readonly Award[]): boolean {
 	return programChanged || awardsSelectionChanged(current, saved);
+}
+
+const TEAM_FIELDS = ['id', 'number', 'name', 'city', 'state', 'country', 'shortName', 'school', 'grade', 'group'] as const;
+
+function sameTeam(a: TeamInfo, b: TeamInfo): boolean {
+	return TEAM_FIELDS.every((field) => a[field] === b[field]);
+}
+
+function sameTeams(current: readonly TeamInfo[], saved: readonly TeamInfo[]): boolean {
+	return current.length === saved.length && current.every((team, index) => sameTeam(team, saved[index]));
+}
+
+/** Event save keeps the saved group for a team that already exists. */
+function eventTeams(teams: readonly TeamInfo[], saved: EssentialData): TeamInfo[] {
+	const savedGroupById = new Map(saved.teamInfos.map((team) => [team.id, team.group]));
+	return teams.map((team) => ({
+		id: team.id,
+		number: team.number,
+		name: team.name,
+		city: team.city,
+		state: team.state,
+		country: team.country,
+		shortName: team.shortName,
+		school: team.school,
+		grade: team.grade,
+		group: savedGroupById.get(team.id) ?? team.group
+	}));
+}
+
+export function sectionIsDirty(input: {
+	section: SetupSection;
+	saved: EssentialData;
+	event: {
+		robotEventsSku: string | null;
+		robotEventsEventId: number | null;
+		divisionId: number | null;
+		eventName: string;
+		program: Program;
+		eventGradeLevel: EventGradeLevel;
+	};
+	judging: {
+		judgingMethod: JudgingMethod;
+		notebookSubmissionMethod: NotebookSubmissionMethod;
+		notebookRubricScoreStep: number;
+		interviewRubricScoreStep: number;
+	};
+	accessControlEnabled: boolean;
+	teams: readonly TeamInfo[];
+	awards: readonly Award[];
+}): boolean {
+	const { section, saved } = input;
+	if (section === 'judging') {
+		return (
+			input.judging.judgingMethod !== saved.judgingMethod ||
+			input.judging.notebookSubmissionMethod !== saved.notebookSubmissionMethod ||
+			input.judging.notebookRubricScoreStep !== saved.notebookRubricScoreStep ||
+			input.judging.interviewRubricScoreStep !== saved.interviewRubricScoreStep
+		);
+	}
+	if (section === 'teams') return !sameTeams(input.teams, saved.teamInfos);
+	if (section === 'awards') return awardsSelectionChanged(input.awards, saved.awards);
+	if (section === 'review') return input.accessControlEnabled !== saved.accessControlEnabled;
+	const { event } = input;
+	return (
+		event.robotEventsSku !== saved.robotEventsSku ||
+		event.robotEventsEventId !== saved.robotEventsEventId ||
+		event.divisionId !== saved.divisionId ||
+		event.eventName !== saved.eventName ||
+		event.program !== saved.program ||
+		event.eventGradeLevel !== saved.eventGradeLevel ||
+		!sameTeams(eventTeams(input.teams, saved), saved.teamInfos) ||
+		awardsSelectionChanged(input.awards, saved.awards)
+	);
 }
 
 export function teamDataForEventSave(
@@ -95,7 +168,7 @@ export function sectionEssentialData(input: {
 	};
 	accessControlEnabled: boolean;
 	eventTeamInfos: TeamInfo[];
-	awardTeamInfos: TeamInfo[];
+	groupTeamInfos: TeamInfo[];
 	awards: Award[];
 	writeEventAwards: boolean;
 	judgeGroups: EssentialData['judgeGroups'];
@@ -115,7 +188,7 @@ export function sectionEssentialData(input: {
 		notebookRubricScoreStep: section === 'judging' ? input.judging.notebookRubricScoreStep : live.notebookRubricScoreStep,
 		interviewRubricScoreStep: section === 'judging' ? input.judging.interviewRubricScoreStep : live.interviewRubricScoreStep,
 		notebookSubmissionMethod: section === 'judging' ? input.judging.notebookSubmissionMethod : live.notebookSubmissionMethod,
-		teamInfos: section === 'event' ? input.eventTeamInfos : section === 'awards' ? input.awardTeamInfos : live.teamInfos,
+		teamInfos: section === 'event' ? input.eventTeamInfos : section === 'teams' ? input.groupTeamInfos : live.teamInfos,
 		judgeGroups: input.judgeGroups,
 		awards: section === 'awards' || (section === 'event' && input.writeEventAwards) ? input.awards : live.awards
 	};

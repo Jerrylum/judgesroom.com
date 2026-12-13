@@ -1,0 +1,527 @@
+<script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import AwardsPanel from './AwardsPanel.svelte';
+	import EventPanel from './EventPanel.svelte';
+	import JudgingPanel from './JudgingPanel.svelte';
+	import MiscellaneousPanel from './MiscellaneousPanel.svelte';
+	import TeamsPanel from './TeamsPanel.svelte';
+	import VexEventsConnectionPanel from './VexEventsConnectionPanel.svelte';
+	import RemoveAwardsDialog from './RemoveAwardsDialog.svelte';
+	import AccessLinkVerifyDialog from '#lib/components/access/AccessLinkVerifyDialog.svelte';
+	import { onMount, tick } from 'svelte';
+	import { app, AppUI, dialogs } from '#lib/index.svelte.ts';
+	import { AwardOptions, getOfficialAwardOptionsList, restoreAwardOptions } from '#lib/award.svelte.ts';
+	import { type TeamInfoAndData } from '#lib/team.svelte.ts';
+	import type { Program } from '@judgesroom.com/protocol/src/award';
+	import { initialNotebookDevelopmentStatus, type NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
+	import { type JudgingMethod } from '@judgesroom.com/protocol/src/judging';
+	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
+	import {
+		isEventStepReady,
+		sectionEssentialData,
+		sectionIsDirty,
+		shouldWriteEventAwards,
+		teamDataForEventSave,
+		type RosterStatus,
+		type SetupSection
+	} from '#lib/event-setup.ts';
+	import { DEFAULT_RUBRIC_SCORE_STEP, type EssentialData, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
+	import { translateConnectionCloseReason } from '#lib/app.svelte.ts';
+	import { errorToString } from '#lib/utils.svelte.ts';
+
+	type SettingsPage = 'event' | 'judging' | 'teams' | 'awards' | 'miscellaneous' | 'connection';
+
+	const pages: { id: SettingsPage; label: () => string }[] = [
+		{ id: 'event', label: () => m.event_and_teams() },
+		{ id: 'judging', label: () => m.judging_settings() },
+		{ id: 'teams', label: () => m.settings_teams() },
+		{ id: 'awards', label: () => m.awards_setup() },
+		{ id: 'miscellaneous', label: () => m.miscellaneous() },
+		{ id: 'connection', label: () => m.vex_events_connection() }
+	];
+
+	let currentPage = $state<SettingsPage>('event');
+	let loaded = $state(false);
+	let accessControlEnabled = $state(false);
+	let wasAccessControlEnabled = $state(false);
+	let notebookRubricScoreStep = $state(DEFAULT_RUBRIC_SCORE_STEP);
+	let interviewRubricScoreStep = $state(DEFAULT_RUBRIC_SCORE_STEP);
+	let notebookSubmissionMethod: NotebookSubmissionMethod = $state('digital');
+	let robotEventsApiToken = $state('');
+	let removeRobotEventsApiToken = $state(false);
+	let robotEventsApiTokenConfigured = $state(false);
+	let importMethod = $state<'robotevents' | 'manual'>('manual');
+	let rosterStatus = $state<RosterStatus>('idle');
+	let divisionLabel = $state<string | null>(null);
+	let robotEventsSku: string | null = $state(null);
+	let robotEventsEventId: number | null = $state(null);
+	let divisionId: number | null = $state(null);
+	let eventName: string = $state('My Event');
+	let selectedProgram: Program = $state('V5RC');
+	let selectedEventGradeLevel: EventGradeLevel = $state('Blended');
+	let teams: TeamInfoAndData[] = $state([]);
+	let judgingMethod: JudgingMethod = $state('assigned');
+	let savingSection = false;
+	let savedSetup: EssentialData | null = null;
+	let awardOptions: AwardOptions[] = $state([]);
+
+	const eventStepReady = $derived(isEventStepReady({ importMethod, eventName, rosterStatus, teamCount: teams.length }));
+	const selectedAwards = $derived(awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward()));
+	const tokenPending = $derived(removeRobotEventsApiToken || robotEventsApiToken.trim().length > 0);
+
+	function savedRoom(): EssentialData | null {
+		return savedSetup ?? app.getEssentialData();
+	}
+
+	function pageSection(page: SettingsPage): SetupSection | null {
+		if (page === 'event') return 'event';
+		if (page === 'judging') return 'judging';
+		if (page === 'teams') return 'teams';
+		if (page === 'awards') return 'awards';
+		if (page === 'miscellaneous') return 'review';
+		return null;
+	}
+
+	const pageDirty = $derived.by(() => {
+		const section = pageSection(currentPage);
+		const saved = savedRoom();
+		if (!section || !saved) return false;
+		return sectionIsDirty({
+			section,
+			saved,
+			event: {
+				robotEventsSku,
+				robotEventsEventId,
+				divisionId,
+				eventName,
+				program: selectedProgram,
+				eventGradeLevel: selectedEventGradeLevel
+			},
+			judging: {
+				judgingMethod,
+				notebookSubmissionMethod,
+				notebookRubricScoreStep,
+				interviewRubricScoreStep
+			},
+			accessControlEnabled,
+			teams,
+			awards: selectedAwards
+		});
+	});
+	const sectionDirty = $derived(currentPage === 'connection' ? tokenPending : pageDirty || tokenPending);
+
+	function loadCurrentData() {
+		const eventSetup = app.getEssentialData();
+		const allTeamData = app.getAllTeamData();
+		if (!eventSetup) return;
+
+		robotEventsSku = eventSetup.robotEventsSku;
+		robotEventsEventId = eventSetup.robotEventsEventId;
+		divisionId = eventSetup.divisionId;
+		eventName = eventSetup.eventName;
+		selectedProgram = eventSetup.program;
+		selectedEventGradeLevel = eventSetup.eventGradeLevel;
+		const gradeOptions = getEventGradeLevelOptions(selectedProgram);
+		const possibleGrades = gradeOptions.find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? [];
+		awardOptions = restoreAwardOptions(eventSetup.awards, getOfficialAwardOptionsList(selectedProgram, possibleGrades), selectedProgram);
+		teams = eventSetup.teamInfos.map((teamInfo) => {
+			const teamData = allTeamData[teamInfo.id] || {
+				id: teamInfo.id,
+				notebookLink: '',
+				hasInnovateAwardSubmissionForm: false,
+				notebookDevelopmentStatus: initialNotebookDevelopmentStatus(eventSetup.notebookSubmissionMethod, ''),
+				absent: false
+			};
+			return { ...teamInfo, ...teamData } satisfies TeamInfoAndData;
+		});
+		judgingMethod = eventSetup.judgingMethod;
+		accessControlEnabled = eventSetup.accessControlEnabled;
+		wasAccessControlEnabled = eventSetup.accessControlEnabled;
+		notebookRubricScoreStep = eventSetup.notebookRubricScoreStep;
+		interviewRubricScoreStep = eventSetup.interviewRubricScoreStep;
+		notebookSubmissionMethod = eventSetup.notebookSubmissionMethod;
+		importMethod = eventSetup.robotEventsSku && eventSetup.robotEventsEventId && eventSetup.divisionId ? 'robotevents' : 'manual';
+		if (teams.length > 0) rosterStatus = 'ready';
+	}
+
+	function teamInfoOf(team: TeamInfoAndData, group: string) {
+		return {
+			id: team.id,
+			number: team.number,
+			name: team.name,
+			city: team.city,
+			state: team.state,
+			country: team.country,
+			shortName: team.shortName,
+			school: team.school,
+			grade: team.grade,
+			group
+		};
+	}
+
+	function teamsFromEssential(saved: EssentialData): TeamInfoAndData[] {
+		const allTeamData = app.getAllTeamData();
+		return saved.teamInfos.map((teamInfo) => {
+			const teamData = allTeamData[teamInfo.id] || {
+				id: teamInfo.id,
+				notebookLink: '',
+				hasInnovateAwardSubmissionForm: false,
+				notebookDevelopmentStatus: initialNotebookDevelopmentStatus(saved.notebookSubmissionMethod, ''),
+				absent: false
+			};
+			return { ...teamInfo, ...teamData } satisfies TeamInfoAndData;
+		});
+	}
+
+	function restoreAwards(saved: EssentialData) {
+		const gradeOptions = getEventGradeLevelOptions(saved.program);
+		const possibleGrades = gradeOptions.find((grade) => grade.value === saved.eventGradeLevel)?.grades ?? [];
+		awardOptions = restoreAwardOptions(saved.awards, getOfficialAwardOptionsList(saved.program, possibleGrades), saved.program);
+	}
+
+	function restorePage(page: SettingsPage) {
+		const saved = savedRoom();
+		if (!saved) return;
+		if (page === 'event') {
+			robotEventsSku = saved.robotEventsSku;
+			robotEventsEventId = saved.robotEventsEventId;
+			divisionId = saved.divisionId;
+			eventName = saved.eventName;
+			selectedProgram = saved.program;
+			selectedEventGradeLevel = saved.eventGradeLevel;
+			teams = teamsFromEssential(saved);
+			importMethod = saved.robotEventsSku && saved.robotEventsEventId && saved.divisionId ? 'robotevents' : 'manual';
+			rosterStatus = saved.teamInfos.length > 0 ? 'ready' : 'idle';
+			restoreAwards(saved);
+			return;
+		}
+		if (page === 'judging') {
+			judgingMethod = saved.judgingMethod;
+			notebookSubmissionMethod = saved.notebookSubmissionMethod;
+			notebookRubricScoreStep = saved.notebookRubricScoreStep;
+			interviewRubricScoreStep = saved.interviewRubricScoreStep;
+			return;
+		}
+		if (page === 'teams') {
+			const groupById = new Map(saved.teamInfos.map((team) => [team.id, team.group]));
+			teams = teams.map((team) => (groupById.has(team.id) ? { ...team, group: groupById.get(team.id)! } : team));
+			return;
+		}
+		if (page === 'awards') {
+			restoreAwards(saved);
+			return;
+		}
+		if (page === 'miscellaneous') {
+			accessControlEnabled = saved.accessControlEnabled;
+			return;
+		}
+		robotEventsApiToken = '';
+		removeRobotEventsApiToken = false;
+	}
+
+	function judgeGroupsForSave(teamIds: Set<string>, saved: EssentialData) {
+		const live = app.getAllJudgeGroups();
+		const source = live.length > 0 ? live : saved.judgeGroups;
+		return source.map((group) => ({
+			id: group.id,
+			name: group.name,
+			assignedTeams: group.assignedTeams.filter((teamId) => teamIds.has(teamId))
+		}));
+	}
+
+	async function confirmRemovedAwards(nextAwards: { name: string }[], saved: EssentialData): Promise<boolean> {
+		const kept = new Set(nextAwards.map((award) => award.name));
+		const removed = saved.awards.map((award) => award.name).filter((name) => !kept.has(name));
+		if (removed.length === 0) return true;
+		const confirmed = await dialogs.showCustom(RemoveAwardsDialog, {
+			props: {
+				title: m.remove_saved_awards_title(),
+				message: m.remove_saved_awards_on_save_message(),
+				awardNames: removed,
+				detail: m.removed_awards_consequence(),
+				confirmText: m.remove_awards_and_save()
+			}
+		});
+		return confirmed === true;
+	}
+
+	async function trySaveRobotEventsApiToken(): Promise<boolean> {
+		try {
+			if (removeRobotEventsApiToken) {
+				await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token: '' });
+				robotEventsApiTokenConfigured = false;
+				removeRobotEventsApiToken = false;
+				robotEventsApiToken = '';
+				return true;
+			}
+			const token = robotEventsApiToken.trim();
+			if (!token) return true;
+			await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token });
+			robotEventsApiTokenConfigured = true;
+			robotEventsApiToken = '';
+			return true;
+		} catch (error) {
+			console.error('Failed to save VEX Events API Token:', error);
+			return false;
+		}
+	}
+
+	function replaceAwardsForCurrentProgram() {
+		const possibleGrades =
+			getEventGradeLevelOptions(selectedProgram).find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? [];
+		awardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+	}
+
+	async function saveConnection(): Promise<boolean> {
+		if (savingSection || !tokenPending) return false;
+		savingSection = true;
+		try {
+			const tokenSaved = await trySaveRobotEventsApiToken();
+			if (!tokenSaved) {
+				app.addErrorNotice(m.event_saved_token_not_saved());
+				return false;
+			}
+			app.addSuccessNotice(m.section_saved());
+			return true;
+		} finally {
+			savingSection = false;
+		}
+	}
+
+	async function saveSection(section: SetupSection): Promise<boolean> {
+		if (savingSection) return false;
+		const live = app.getEssentialData();
+		if (!live || !app.isJudgesRoomJoined()) return false;
+		if (section === 'event' && !eventStepReady) return false;
+
+		savingSection = true;
+		try {
+			const programChanged = selectedProgram !== live.program || selectedEventGradeLevel !== live.eventGradeLevel;
+			const nextSelectedAwards = awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward());
+			const writeEventAwards = shouldWriteEventAwards(programChanged, nextSelectedAwards, live.awards);
+			const savedGroupById = new Map(live.teamInfos.map((team) => [team.id, team.group]));
+			const eventTeamInfos = teams.map((team) => teamInfoOf(team, savedGroupById.get(team.id) ?? team.group));
+			const groupTeamInfos = teams.map((team) => teamInfoOf(team, team.group));
+			const nextAwards = section === 'awards' || (section === 'event' && writeEventAwards) ? nextSelectedAwards : live.awards;
+
+			if ((section === 'event' && writeEventAwards) || section === 'awards') {
+				const confirmed = await confirmRemovedAwards(nextAwards, live);
+				if (!confirmed) return false;
+			}
+
+			const teamInfos = section === 'event' ? eventTeamInfos : section === 'teams' ? groupTeamInfos : live.teamInfos;
+			const teamIds = new Set(teamInfos.map((team) => team.id));
+			const essentialData = sectionEssentialData({
+				section,
+				live,
+				event: {
+					robotEventsSku,
+					robotEventsEventId,
+					divisionId,
+					eventName,
+					program: selectedProgram,
+					eventGradeLevel: selectedEventGradeLevel
+				},
+				judging: {
+					judgingMethod,
+					notebookSubmissionMethod,
+					notebookRubricScoreStep,
+					interviewRubricScoreStep
+				},
+				accessControlEnabled,
+				eventTeamInfos,
+				groupTeamInfos,
+				awards: nextSelectedAwards,
+				writeEventAwards,
+				judgeGroups: judgeGroupsForSave(teamIds, live)
+			});
+
+			await app.wrpcClient.essential.updateEssentialData.mutation(essentialData);
+			if (section === 'event' || section === 'teams') {
+				const teamData = teamDataForEventSave(
+					teamInfos.map((team) => team.id),
+					app.getAllTeamData(),
+					live.notebookSubmissionMethod
+				);
+				await app.wrpcClient.team.updateAllTeamData.mutation(teamData);
+			}
+
+			app.handleEssentialDataUpdate(essentialData);
+			savedSetup = app.getEssentialData() ?? essentialData;
+
+			if (section === 'review' && accessControlEnabled && !wasAccessControlEnabled) {
+				wasAccessControlEnabled = true;
+				const accessLink = app.getJudgesRoomUrl();
+				await dialogs.showCustom(AccessLinkVerifyDialog, {
+					props: { accessLink },
+					maxWidth: 'max-w-xl'
+				});
+			} else if (section === 'review') {
+				wasAccessControlEnabled = accessControlEnabled;
+			}
+
+			app.addSuccessNotice(m.section_saved());
+			return true;
+		} catch (error) {
+			console.error('Failed to save setup section:', error);
+			const message = translateConnectionCloseReason(errorToString(error));
+			if (message) app.addErrorNotice(message);
+			return false;
+		} finally {
+			savingSection = false;
+		}
+	}
+
+	async function confirmDiscard(): Promise<boolean> {
+		if (!sectionDirty) return true;
+		return dialogs.showConfirmation({
+			title: m.discard_event_setup_changes_title(),
+			message: m.discard_event_setup_changes_message(),
+			confirmText: m.discard_changes(),
+			cancelText: m.cancel(),
+			confirmButtonClass: 'danger'
+		});
+	}
+
+	async function openPage(page: SettingsPage) {
+		if (page === currentPage) return;
+		const leavingDirty = pageDirty;
+		const leavingToken = tokenPending && currentPage !== 'connection';
+		if (!(await confirmDiscard())) return;
+		const leaving = currentPage;
+		currentPage = page;
+		await tick();
+		if (leavingDirty) restorePage(leaving);
+		if (leaving === 'connection' || leavingToken) {
+			robotEventsApiToken = '';
+			removeRobotEventsApiToken = false;
+		}
+	}
+
+	async function requestExit() {
+		if (!(await confirmDiscard())) return;
+		if (app.isJudgesRoomJoined()) AppUI.appPhase = 'workspace';
+	}
+
+	onMount(async () => {
+		loadCurrentData();
+		if (!app.getEssentialData() || !app.isJudgesRoomJoined()) {
+			AppUI.appPhase = 'workspace';
+			return;
+		}
+		try {
+			const status = await app.wrpcClient.robotevents.getRobotEventsApiTokenStatus.query();
+			robotEventsApiTokenConfigured = status.configured;
+		} catch (error) {
+			console.error('Error loading VEX Events API Token status:', error);
+		}
+		loaded = true;
+	});
+</script>
+
+<svelte:head>
+	<title>{m.event_settings()} | Judges' Room</title>
+</svelte:head>
+
+<div class="flex min-h-screen flex-col bg-slate-100 md:flex-row">
+	<aside
+		class="w-full shrink-0 border-b border-slate-200 bg-white md:sticky md:top-0 md:h-screen md:w-64 md:overflow-auto md:border-r md:border-b-0"
+	>
+		<div class="space-y-4 p-4">
+			<h1 class="text-xl font-bold text-gray-900">{m.event_settings()}</h1>
+			<button type="button" onclick={requestExit} class="text-sm font-medium text-slate-600 underline hover:text-slate-900">
+				{m.back_to_judges_room()}
+			</button>
+			<nav class="flex gap-2 overflow-x-auto md:flex-col">
+				{#each pages as page (page.id)}
+					<button
+						type="button"
+						aria-current={page.id === currentPage ? 'page' : undefined}
+						onclick={() => void openPage(page.id)}
+						class={[
+							'rounded-md px-3 py-2 text-left text-sm font-medium whitespace-nowrap',
+							page.id === currentPage ? 'bg-slate-900 text-white' : 'text-slate-700 hover:bg-slate-100'
+						]}
+					>
+						{page.label()}
+					</button>
+				{/each}
+			</nav>
+		</div>
+	</aside>
+
+	<main class="min-w-0 flex-1 p-4 md:p-8">
+		{#if loaded}
+				<div class="mx-auto max-w-5xl rounded-lg bg-white p-6 shadow-sm">
+				{#if currentPage === 'event'}
+					<EventPanel
+						bind:robotEventsSku
+						bind:robotEventsEventId
+						bind:divisionId
+						bind:divisionLabel
+						bind:eventName
+						bind:selectedProgram
+						bind:selectedEventGradeLevel
+						bind:teams
+						bind:awardOptions
+						{notebookSubmissionMethod}
+						{robotEventsApiToken}
+						bind:importMethod
+						bind:rosterStatus
+						onAwardsReset={replaceAwardsForCurrentProgram}
+						onSave={() => saveSection('event')}
+						saveDisabled={!pageDirty || !eventStepReady}
+					/>
+				{:else if currentPage === 'judging'}
+					<JudgingPanel
+						bind:judgingMethod
+						bind:notebookSubmissionMethod
+						bind:notebookRubricScoreStep
+						bind:interviewRubricScoreStep
+						onSave={() => saveSection('judging')}
+						saveDisabled={!pageDirty}
+					/>
+				{:else if currentPage === 'teams'}
+					<TeamsPanel
+						bind:teams
+						{notebookSubmissionMethod}
+						{robotEventsSku}
+						{robotEventsEventId}
+						{divisionId}
+						{robotEventsApiToken}
+						onSave={() => saveSection('teams')}
+						saveDisabled={!pageDirty}
+					/>
+				{:else if currentPage === 'awards'}
+					<AwardsPanel
+						{selectedProgram}
+						{selectedEventGradeLevel}
+						bind:allAwardOptions={awardOptions}
+						onSave={() => saveSection('awards')}
+						saveDisabled={!pageDirty}
+					/>
+				{:else if currentPage === 'miscellaneous'}
+					<MiscellaneousPanel bind:accessControlEnabled onSave={() => saveSection('review')} saveDisabled={!pageDirty} />
+				{:else}
+					<VexEventsConnectionPanel
+						configured={robotEventsApiTokenConfigured}
+						bind:token={robotEventsApiToken}
+						bind:remove={removeRobotEventsApiToken}
+						onSave={saveConnection}
+						saveDisabled={!tokenPending}
+					/>
+				{/if}
+			</div>
+		{/if}
+	</main>
+</div>
+
+<style lang="postcss">
+	@reference 'tailwindcss';
+
+	:global {
+		body {
+			@apply bg-slate-100;
+		}
+	}
+</style>

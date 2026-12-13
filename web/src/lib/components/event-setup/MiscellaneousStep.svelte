@@ -2,6 +2,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { PUBLIC_TURNSTILE_SITE_KEY } from '$app/env/public';
 	import { dialogs } from '#lib/index.svelte.ts';
+	import AccessControlField from './AccessControlField.svelte';
 	import RemoveAwardsDialog from './RemoveAwardsDialog.svelte';
 	import TurnstileWidget from './TurnstileWidget.svelte';
 
@@ -9,24 +10,24 @@
 		onPrev: () => void;
 		onComplete: (turnstileToken?: string) => Promise<boolean>;
 		onSave?: () => Promise<boolean>;
+		saveDisabled?: boolean;
 		onJumpToStep: (step: number) => void;
 		removedAwardNames?: string[];
 		blockers?: { step: number; label: string }[];
 		isJudgesRoomJoined: boolean;
 		accessControlEnabled?: boolean;
-		onAccessControlEnabledChange?: (value: boolean) => void;
 	}
 
 	let {
 		onPrev,
 		onComplete,
 		onSave,
+		saveDisabled = false,
 		onJumpToStep,
 		removedAwardNames = [],
 		blockers = [],
 		isJudgesRoomJoined,
-		accessControlEnabled = $bindable(false),
-		onAccessControlEnabledChange
+		accessControlEnabled = $bindable(false)
 	}: Props = $props();
 
 	let isLoading = $state(false);
@@ -37,41 +38,8 @@
 	const turnstileRequired = $derived(!isJudgesRoomJoined && turnstileSiteKey.length > 0);
 	const turnstileError = $derived(turnstileToken ? null : turnstileFailure);
 
-	async function handleAccessControlChange(input: HTMLInputElement) {
-		const checked = input.checked;
-
-		if (checked) {
-			const confirmed = await dialogs.showConfirmation({
-				title: m.enable_access_control_confirm_title(),
-				message: isJudgesRoomJoined ? m.enable_access_control_confirm_message() : m.enable_access_control_confirm_message_new_room(),
-				confirmText: m.enable_access_control_confirm_title(),
-				cancelText: m.cancel(),
-				confirmButtonClass: 'danger'
-			});
-			if (!confirmed) {
-				input.checked = accessControlEnabled;
-				return;
-			}
-		} else if (isJudgesRoomJoined) {
-			const confirmed = await dialogs.showConfirmation({
-				title: m.disable_access_control_confirm_title(),
-				message: m.disable_access_control_confirm_message(),
-				confirmText: m.disable_access_control_confirm_title(),
-				cancelText: m.cancel(),
-				confirmButtonClass: 'danger'
-			});
-			if (!confirmed) {
-				input.checked = accessControlEnabled;
-				return;
-			}
-		}
-
-		accessControlEnabled = checked;
-		onAccessControlEnabledChange?.(checked);
-	}
-
 	async function handleSave() {
-		if (!onSave || isLoading) return;
+		if (!onSave || isLoading || saveDisabled) return;
 		isLoading = true;
 		try {
 			await onSave();
@@ -111,21 +79,7 @@
 <div class="space-y-6">
 	<h2 class="text-xl font-semibold text-gray-900">{m.miscellaneous()}</h2>
 
-	<label class="flex cursor-pointer items-start space-x-3">
-		<input
-			type="checkbox"
-			checked={accessControlEnabled}
-			onchange={(event) => {
-				void handleAccessControlChange(event.currentTarget as HTMLInputElement);
-			}}
-			class="mt-1"
-			disabled={isLoading}
-		/>
-		<div class="flex-1">
-			<div class="font-medium text-gray-900">{m.enable_access_control()}</div>
-			<p class="mt-1 text-sm text-gray-600">{m.enable_access_control_description()}</p>
-		</div>
-	</label>
+	<AccessControlField bind:accessControlEnabled {isJudgesRoomJoined} disabled={isLoading} />
 
 	<div class="space-y-4 text-sm text-gray-700">
 		<div class="space-y-2">
@@ -169,12 +123,18 @@
 
 	<div class="flex justify-between pt-4">
 		{#if !isLoading}
-			<div class="flex space-x-3">
-				<button type="button" onclick={onPrev} class="secondary">{m.back()}</button>
-			</div>
 			{#if onSave}
-				<button type="button" onclick={() => void handleSave()} class="primary">{m.save_section()}</button>
+				<div></div>
+				<button
+					type="button"
+					onclick={() => void handleSave()}
+					class={['primary', saveDisabled && 'cursor-not-allowed opacity-50']}
+					disabled={saveDisabled}>{m.save_section()}</button
+				>
 			{:else}
+				<div class="flex space-x-3">
+					<button type="button" onclick={onPrev} class="secondary">{m.back()}</button>
+				</div>
 				<button
 					type="button"
 					onclick={handleComplete}

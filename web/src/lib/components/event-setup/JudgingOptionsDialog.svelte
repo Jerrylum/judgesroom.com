@@ -3,7 +3,7 @@
 	import { dialogs } from '#lib/index.svelte.ts';
 	import Dialog from '#lib/components/dialog/Dialog.svelte';
 	import { untrack } from 'svelte';
-	import JudgingSettingsStep from './JudgingSettingsStep.svelte';
+	import JudgingSettings from './JudgingSettings.svelte';
 	import type { JudgingMethod } from '@judgesroom.com/protocol/src/judging';
 	import type { NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
 
@@ -36,13 +36,15 @@
 </script>
 
 <Dialog open={true} onClose={cancel} innerContainerClass="max-w-xl">
-	<JudgingSettingsStep
+	<h3 id="dialog-title" class="mb-4 text-lg font-semibold text-gray-900">{m.judging_settings()}</h3>
+	<JudgingSettings
 		bind:judgingMethod={method}
 		bind:notebookSubmissionMethod={notebooks}
 		bind:notebookRubricScoreStep={notebookStep}
 		bind:interviewRubricScoreStep={interviewStep}
-		onNext={done}
-		onPrev={cancel}
-		onDone={done}
 	/>
+	<div class="mt-6 flex justify-end gap-2">
+		<button type="button" onclick={cancel} class="secondary">{m.cancel()}</button>
+		<button type="button" onclick={done} class="primary">{m.done()}</button>
+	</div>
 </Dialog>
