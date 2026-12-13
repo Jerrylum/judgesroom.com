@@ -226,7 +226,7 @@
 	"import_from_robotevents": "Import from VEX Events",
 	"how_do_you_want_to_import_from_robotevents": "How do you want to import from VEX Events?",
 	"import_teams": "Import Teams",
-	"import_teams_description": "Import team list only. Existing teams not in the import will be removed along with their judging data. Teams with matching numbers will preserve their existing data.",
+	"import_teams_description": "Existing teams not in the import will be removed along with their judging data. Teams with matching numbers will preserve their existing data.",
 	"import_full_setup": "Import Full Setup",
 	"import_full_setup_description": "Import both teams and awards. The award list will be reset and you'll need to reconfigure custom awards. Awards with matching names will preserve their rankings.",
 	"team_groups": "Team Groups",

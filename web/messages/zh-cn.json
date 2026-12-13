@@ -219,7 +219,7 @@
 	"import_from_robotevents": "从 VEX Events 导入",
 	"how_do_you_want_to_import_from_robotevents": "你想如何从 VEX Events 导入？",
 	"import_teams": "导入队伍",
-	"import_teams_description": "只导入队伍列表。未在导入中的队伍将被删除，包括他们的评审数据。匹配号码的队伍将保留其现有数据。",
+	"import_teams_description": "未在导入中的队伍将被删除，包括他们的评审数据。匹配号码的队伍将保留其现有数据。",
 	"import_full_setup": "导入完整设置",
 	"import_full_setup_description": "导入队伍和奖项。奖项列表将被重置，你需要重新配置自定义奖项。匹配名称的奖项将保留其排名。",
 	"team_groups": "队伍分组",

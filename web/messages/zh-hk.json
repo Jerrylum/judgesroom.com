@@ -219,7 +219,7 @@
 	"import_from_robotevents": "從 VEX Events 導入",
 	"how_do_you_want_to_import_from_robotevents": "你想如何從 VEX Events 導入？",
 	"import_teams": "導入隊伍",
-	"import_teams_description": "只導入隊伍列表。未在導入中的隊伍將被刪除，包括他們的評判數據。匹配號碼的隊伍將保留其現有數據。",
+	"import_teams_description": "未在導入中的隊伍將被刪除，包括他們的評判數據。匹配號碼的隊伍將保留其現有數據。",
 	"import_full_setup": "導入完整設置",
 	"import_full_setup_description": "導入隊伍和獎項。獎項列表將被重置，你需要重新配置自定義獎項。匹配名稱的獎項將保留其數據。",
 	"team_groups": "隊伍分組",
