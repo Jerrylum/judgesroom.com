@@ -23,6 +23,8 @@ import {
 	sectionEssentialData,
 	sectionIsDirty,
 	changeSettingsPage,
+	openEventSettings,
+	takeEventSettingsPage,
 	selectVexEventsConnectionMode,
 	shouldWriteEventAwards,
 	startRosterImport,
@@ -467,5 +469,14 @@ describe('section saves', () => {
 		expect(next.teamInfos).toEqual(live.teamInfos);
 		expect(next.eventName).toBe(live.eventName);
 		expect(next.accessControlEnabled).toBe(false);
+	});
+});
+
+describe('takeEventSettingsPage', () => {
+	it('opens the requested page once, then returns to Event', () => {
+		expect(takeEventSettingsPage()).toBe('event');
+		openEventSettings('awards');
+		expect(takeEventSettingsPage()).toBe('awards');
+		expect(takeEventSettingsPage()).toBe('event');
 	});
 });

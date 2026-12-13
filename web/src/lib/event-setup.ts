@@ -318,3 +318,18 @@ export function sectionEssentialData(input: {
 		awards: section === 'awards' || (section === 'event' && input.writeEventAwards) ? input.awards : live.awards
 	};
 }
+
+export type EventSettingsEntryPage = 'event' | 'awards';
+
+let requestedEventSettingsPage: EventSettingsEntryPage = 'event';
+
+/** The next Event Settings visit opens on this page, then returns to Event. */
+export function openEventSettings(page: EventSettingsEntryPage): void {
+	requestedEventSettingsPage = page;
+}
+
+export function takeEventSettingsPage(): EventSettingsEntryPage {
+	const page = requestedEventSettingsPage;
+	requestedEventSettingsPage = 'event';
+	return page;
+}

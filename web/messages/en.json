@@ -1039,6 +1039,38 @@
 			}
 		}
 	],
+	"prepare_for_judging": "Prepare for judging",
+	"preparation_add_teams": "Add teams",
+	"preparation_teams_added": [
+		{
+			"match": {
+				"count=1": "Teams added — 1 team",
+				"count=*": "Teams added — {count} teams"
+			}
+		}
+	],
+	"preparation_choose_awards": "Choose awards",
+	"preparation_set_up_judges": "Set up judge groups and judges",
+	"preparation_judges_ready": [
+		{
+			"match": {
+				"count=1": "Judges ready — 1 judge",
+				"count=*": "Judges ready — {count} judges"
+			}
+		}
+	],
+	"preparation_assign_teams": "Assign teams to judge groups",
+	"preparation_teams_assigned": "All teams are on a judge group",
+	"preparation_import_notebook_links": "Import engineering notebook links",
+	"preparation_notebook_links_missing": [
+		{
+			"match": {
+				"count=1": "Import engineering notebook links — 1 team is missing a link",
+				"count=*": "Import engineering notebook links — {count} teams are missing a link"
+			}
+		}
+	],
+	"preparation_notebook_links_added": "Notebook links added",
 	"notebook_done": "Notebook",
 	"interview_done": "Interview",
 	"not_done": "Not done",

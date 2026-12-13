@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { app, dialogs, subscriptions, tabs } from '#lib/index.svelte.ts';
+	import { app, dialogs, subscriptions, tabs, AppUI } from '#lib/index.svelte.ts';
+	import { openEventSettings } from '#lib/event-setup.ts';
+	import { preparationChecklist, type PreparationItem } from '#lib/preparation-checklist.ts';
 	import {
 		AwardNominationTab,
 		AwardRankingTab,
@@ -44,6 +46,59 @@
 	const groupsWithoutJudgesCount = $derived(
 		judgeGroups.filter((group) => group.assignedTeams.length > 0 && (judgesByGroup[group.id]?.length ?? 0) === 0).length
 	);
+	const preparation = $derived.by(() => {
+		if (!essentialData) return { status: 'hidden' as const };
+		const teams = Object.values(teamsById);
+		return preparationChecklist({
+			judgingStep,
+			hasRubric: Object.values(subscriptions.allSubmissionCaches).some((cache) => cache.enrId != null || cache.tiId != null || cache.tnId != null),
+			connected: essentialData.robotEventsSku != null,
+			teamCount: teams.length,
+			teamsWithNotebookLink: teams.filter((team) => team.notebookLink.trim().length > 0).length,
+			awardCount: essentialData.awards.length,
+			judgeCount: app.getJudgeCount(),
+			groupsWithTeamsMissingJudges: groupsWithoutJudgesCount,
+			unassignedTeamCount,
+			judgingMethod: essentialData.judgingMethod,
+			notebookSubmissionMethod: essentialData.notebookSubmissionMethod
+		});
+	});
+
+	function preparationItemLabel(item: PreparationItem): string {
+		if (item.id === 'teams') {
+			if (!item.complete) return m.preparation_add_teams();
+			return m.preparation_teams_added({ count: item.count });
+		}
+		if (item.id === 'awards') {
+			return m.preparation_choose_awards();
+		}
+		if (item.id === 'judges') {
+			if (item.complete) return m.preparation_judges_ready({ count: item.count });
+			if (item.detailCount > 0) return m.overview_judge_groups_without_judges_warning({ count: item.detailCount });
+			return m.preparation_set_up_judges();
+		}
+		if (item.id === 'assignments') {
+			if (item.complete) return m.preparation_teams_assigned();
+			if (item.detailCount > 0) return m.overview_unassigned_teams_warning({ count: item.detailCount });
+			return m.preparation_assign_teams();
+		}
+		if (item.complete) return m.preparation_notebook_links_added();
+		if (item.detailCount > 0) return m.preparation_notebook_links_missing({ count: item.detailCount });
+		return m.preparation_import_notebook_links();
+	}
+
+	function openPreparationItem(item: PreparationItem) {
+		if (item.destination === 'judges') {
+			openJudgesTab();
+			return;
+		}
+		if (item.destination === 'notebook_sorting') {
+			addNotebookSortingTab();
+			return;
+		}
+		openEventSettings(item.destination === 'event_settings_awards' ? 'awards' : 'event');
+		AppUI.appPhase = 'event_settings';
+	}
 
 	function openJudgesTab() {
 		tabs.addOrReuseTab(new JudgesTab());
@@ -136,26 +191,23 @@
 		<div class="flex flex-col gap-2 md:gap-6 lg:flex-row">
 			<div class="min-w-0 flex-1 rounded-lg bg-white p-6 shadow-sm">
 				<h2 class="text-lg font-medium text-gray-900">{m.start()}</h2>
-				{#if isJudgeAdvisor && (unassignedTeamCount > 0 || groupsWithoutJudgesCount > 0)}
+				{#if isJudgeAdvisor && preparation.status === 'incomplete'}
 					<div class="mt-4 space-y-2">
-						{#if unassignedTeamCount > 0}
+						<h3 class="text-sm font-medium text-gray-900">{m.prepare_for_judging()}</h3>
+						{#each preparation.items as item (item.id)}
 							<button
 								type="button"
-								class="block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm text-amber-900 hover:bg-amber-100"
-								onclick={openJudgesTab}
+								class={[
+									'block w-full rounded-lg border px-3 py-2 text-left text-sm',
+									item.complete
+										? 'border-slate-200 bg-slate-50 text-slate-500'
+										: 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
+								]}
+								onclick={() => openPreparationItem(item)}
 							>
-								{m.overview_unassigned_teams_warning({ count: unassignedTeamCount })}
+								{preparationItemLabel(item)}
 							</button>
-						{/if}
-						{#if groupsWithoutJudgesCount > 0}
-							<button
-								type="button"
-								class="block w-full rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-left text-sm text-amber-900 hover:bg-amber-100"
-								onclick={openJudgesTab}
-							>
-								{m.overview_judge_groups_without_judges_warning({ count: groupsWithoutJudgesCount })}
-							</button>
-						{/if}
+						{/each}
 					</div>
 				{/if}
 				<div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">

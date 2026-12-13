@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { app, AppUI, dialogs } from '#lib/index.svelte.ts';
+	import { openEventSettings } from '#lib/event-setup.ts';
 	import GearIcon from '#lib/icon/GearIcon.svelte';
 	import LeaveDoorIcon from '#lib/icon/LeaveDoorIcon.svelte';
 	import SettingsIcon from '#lib/icon/SettingsIcon.svelte';
@@ -126,6 +127,7 @@
 			return;
 		}
 
+		openEventSettings('event');
 		AppUI.appPhase = 'event_settings';
 	}
 

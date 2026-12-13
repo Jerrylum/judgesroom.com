@@ -24,6 +24,7 @@
 		removedTeams,
 		showVexEventsConnectionForm,
 		resolveEventSettingsBaseline,
+		takeEventSettingsPage,
 		sectionEssentialData,
 		sectionIsDirty,
 		teamDataForEventSave,
@@ -46,7 +47,7 @@
 		{ id: 'connection', label: () => m.vex_events_connection() }
 	];
 
-	let currentPage = $state<SettingsPage>('event');
+	let currentPage = $state<SettingsPage>(takeEventSettingsPage());
 	let loaded = $state(false);
 	let accessControlEnabled = $state(false);
 	let wasAccessControlEnabled = $state(false);
