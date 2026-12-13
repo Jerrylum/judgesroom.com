@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import type { Award } from '@judgesroom.com/protocol/src/award';
+import type { EssentialData } from '@judgesroom.com/protocol/src/event';
+import type { TeamData, TeamInfo } from '@judgesroom.com/protocol/src/team';
+import {
+	awardsSelectionChanged,
+	isEventStepReady,
+	isRobotEventsRateLimit,
+	sectionEssentialData,
+	shouldWriteEventAwards,
+	teamDataForEventSave
+} from './event-setup';
+
+const TEAM_ID = '11111111-1111-4111-8111-111111111111';
+const GROUP_ID = '22222222-2222-4222-8222-222222222222';
+
+function award(name: string): Award {
+	return {
+		name,
+		type: 'judged',
+		acceptedGrades: ['High School'],
+		winnersCount: 1,
+		requireNotebook: false,
+		requireTeamInterview: true
+	};
+}
+
+function team(id = TEAM_ID): TeamInfo {
+	return {
+		id,
+		number: '123A',
+		name: 'Team',
+		city: 'City',
+		state: '',
+		country: 'Country',
+		shortName: 'Team',
+		school: 'School',
+		grade: 'High School',
+		group: '123'
+	};
+}
+
+function liveRoom(awards: Award[]): EssentialData {
+	return {
+		robotEventsSku: null,
+		robotEventsEventId: null,
+		divisionId: null,
+		eventName: 'My Event',
+		program: 'V5RC',
+		eventGradeLevel: 'Blended',
+		judgingMethod: 'assigned',
+		judgingStep: 'beginning',
+		accessControlEnabled: false,
+		judgeGuideVersion: '2.0',
+		notebookRubricScoreStep: 0.1,
+		interviewRubricScoreStep: 0.1,
+		notebookSubmissionMethod: 'digital',
+		teamInfos: [team()],
+		judgeGroups: [{ id: GROUP_ID, name: 'Group 1', assignedTeams: [TEAM_ID] }],
+		awards
+	};
+}
+
+describe('isEventStepReady', () => {
+	it('accepts a manual room once it has a team', () => {
+		expect(isEventStepReady({ importMethod: 'manual', eventName: 'My Event', rosterStatus: 'idle', teamCount: 2 })).toBe(true);
+		expect(isEventStepReady({ importMethod: 'manual', eventName: 'My Event', rosterStatus: 'ready', teamCount: 0 })).toBe(false);
+	});
+
+	it('accepts an official room only after a roster with teams is ready', () => {
+		const base = { importMethod: 'robotevents' as const, eventName: 'My Event', teamCount: 2 };
+		expect(isEventStepReady({ ...base, rosterStatus: 'idle' })).toBe(false);
+		expect(isEventStepReady({ ...base, rosterStatus: 'loading' })).toBe(false);
+		expect(isEventStepReady({ ...base, rosterStatus: 'failed' })).toBe(false);
+		expect(isEventStepReady({ ...base, rosterStatus: 'ready', teamCount: 0 })).toBe(false);
+		expect(isEventStepReady({ ...base, rosterStatus: 'ready' })).toBe(true);
+	});
+
+	it('rejects an event name with surrounding spaces', () => {
+		expect(isEventStepReady({ importMethod: 'manual', eventName: ' My Event', rosterStatus: 'ready', teamCount: 1 })).toBe(false);
+	});
+});
+
+describe('isRobotEventsRateLimit', () => {
+	it('recognizes a rate-limit failure', () => {
+		expect(isRobotEventsRateLimit(new Error('429 Too Many Requests'))).toBe(true);
+		expect(isRobotEventsRateLimit({ status: 429 })).toBe(true);
+		expect(isRobotEventsRateLimit(new Error('Event not found'))).toBe(false);
+	});
+});
+
+describe('shouldWriteEventAwards', () => {
+	it('keeps an imported selection when the program did not change', () => {
+		const imported = [award('Innovate Award')];
+		const saved = [award('Think Award')];
+		expect(awardsSelectionChanged(imported, saved)).toBe(true);
+		expect(shouldWriteEventAwards(false, imported, saved)).toBe(true);
+		expect(shouldWriteEventAwards(false, saved, saved)).toBe(false);
+	});
+});
+
+describe('section saves', () => {
+	it('keeps live notebook data for an existing team and initializes a new team', () => {
+		const live: TeamData = {
+			id: TEAM_ID,
+			notebookLink: 'https://notes.example/123',
+			hasInnovateAwardSubmissionForm: true,
+			notebookDevelopmentStatus: 'fully_developed',
+			absent: true
+		};
+		const saved = teamDataForEventSave([TEAM_ID, '33333333-3333-4333-8333-333333333333'], { [TEAM_ID]: live }, 'digital');
+		expect(saved[0]).toEqual(live);
+		expect(saved[1]).toMatchObject({
+			notebookLink: '',
+			hasInnovateAwardSubmissionForm: false,
+			notebookDevelopmentStatus: 'not_submitted',
+			absent: false
+		});
+	});
+
+	it('changes judging settings without rewriting live awards or teams', () => {
+		const live = liveRoom([award('Think Award')]);
+		const next = sectionEssentialData({
+			section: 'judging',
+			live,
+			event: {
+				robotEventsSku: 'RE-V5-26-0001',
+				robotEventsEventId: 10,
+				divisionId: 2,
+				eventName: 'Changed',
+				program: 'VIQRC',
+				eventGradeLevel: 'ES Only'
+			},
+			judging: {
+				judgingMethod: 'walk_in',
+				notebookSubmissionMethod: 'physical',
+				notebookRubricScoreStep: 0.5,
+				interviewRubricScoreStep: 1
+			},
+			accessControlEnabled: true,
+			eventTeamInfos: [],
+			awardTeamInfos: [],
+			awards: [award('Innovate Award')],
+			writeEventAwards: true,
+			judgeGroups: live.judgeGroups
+		});
+		expect(next.judgingMethod).toBe('walk_in');
+		expect(next.notebookSubmissionMethod).toBe('physical');
+		expect(next.awards).toEqual(live.awards);
+		expect(next.teamInfos).toEqual(live.teamInfos);
+		expect(next.eventName).toBe(live.eventName);
+		expect(next.accessControlEnabled).toBe(false);
+	});
+});

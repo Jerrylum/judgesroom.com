@@ -2,15 +2,13 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import AwardSelectionStep from './AwardSelectionStep.svelte';
 	import JudgingSettingsStep from './JudgingSettingsStep.svelte';
-	import ReviewStep from './ReviewStep.svelte';
+	import MiscellaneousStep from './MiscellaneousStep.svelte';
 	import { onMount, tick } from 'svelte';
 	import { app, AppUI, dialogs, gtag } from '#lib/index.svelte.ts';
 	import { AwardOptions, getOfficialAwardOptionsList, restoreAwardOptions } from '#lib/award.svelte.ts';
 	import { EditingJudgeGroup } from '#lib/judging.svelte.ts';
 	import { type TeamInfoAndData } from '#lib/team.svelte.ts';
 	import type { Program } from '@judgesroom.com/protocol/src/award';
-	import type { EssentialData, EventGradeLevel } from '@judgesroom.com/protocol/src/event';
-	import type { Award } from '@judgesroom.com/protocol/src/award';
 	import {
 		initialNotebookDevelopmentStatus,
 		notebookDevelopmentStatusForSetupSave,
@@ -24,8 +22,16 @@
 		type Judge,
 		type JudgingStep
 	} from '@judgesroom.com/protocol/src/judging';
-	import { getEventGradeLevelOptions, isCompetitionSetupReady } from '#lib/event.svelte.ts';
-	import { DEFAULT_RUBRIC_SCORE_STEP } from '@judgesroom.com/protocol/src/event';
+	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
+	import {
+		isEventStepReady,
+		sectionEssentialData,
+		shouldWriteEventAwards,
+		teamDataForEventSave,
+		type RosterStatus,
+		type SetupSection
+	} from '#lib/event-setup.ts';
+	import { DEFAULT_RUBRIC_SCORE_STEP, type EssentialData, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 	import EventCodeSetup from './EventCodeSetup.svelte';
 	import RemoveAwardsDialog from './RemoveAwardsDialog.svelte';
 	import AccessLinkVerifyDialog from '#lib/components/access/AccessLinkVerifyDialog.svelte';
@@ -34,7 +40,6 @@
 
 	// Step management
 	let currentStep = $state(0);
-	const totalSteps = 4;
 
 	let isEditingEventSetup = $state(false);
 	let loaded = $state(false);
@@ -46,6 +51,9 @@
 	let robotEventsApiToken = $state('');
 	let removeRobotEventsApiToken = $state(false);
 	let robotEventsApiTokenConfigured = $state(false);
+	let importMethod = $state<'robotevents' | 'manual'>('robotevents');
+	let rosterStatus = $state<RosterStatus>('idle');
+	let divisionLabel = $state<string | null>(null);
 
 	// RobotEvents import state
 	let robotEventsSku: string | null = $state(null);
@@ -131,12 +139,12 @@
 	}
 
 	const canJumpSteps = $derived(isEditingEventSetup && app.isJudgesRoomJoined());
-	const competitionReady = $derived(isCompetitionSetupReady(eventName, robotEventsEventId, teams.length));
+	const totalSteps = 4;
+	const eventStepReady = $derived(isEventStepReady({ importMethod, eventName, rosterStatus, teamCount: teams.length }));
 	const setupBlockers = $derived.by(() => {
-		if (!canJumpSteps) return [];
-		const blockers: { step: number; label: string }[] = [];
-		if (!competitionReady) blockers.push({ step: 1, label: m.event_and_teams() });
-		return blockers;
+		if (eventStepReady) return [];
+		if (!canJumpSteps && currentStep !== totalSteps) return [];
+		return [{ step: 1, label: m.event_and_teams() }];
 	});
 
 	function stepLabel(step: number): string {
@@ -148,7 +156,7 @@
 			case 3:
 				return m.awards_setup();
 			default:
-				return m.review();
+				return m.miscellaneous();
 		}
 	}
 
@@ -299,96 +307,98 @@
 		return confirmed === true;
 	}
 
-	async function saveRobotEventsApiToken() {
-		if (removeRobotEventsApiToken) {
-			await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token: '' });
-			robotEventsApiTokenConfigured = false;
-			removeRobotEventsApiToken = false;
+	async function trySaveRobotEventsApiToken(): Promise<boolean> {
+		try {
+			if (removeRobotEventsApiToken) {
+				await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token: '' });
+				robotEventsApiTokenConfigured = false;
+				removeRobotEventsApiToken = false;
+				robotEventsApiToken = '';
+				return true;
+			}
+			const token = robotEventsApiToken.trim();
+			if (!token) return true;
+			await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token });
+			robotEventsApiTokenConfigured = true;
 			robotEventsApiToken = '';
-			return;
+			return true;
+		} catch (error) {
+			console.error('Failed to save VEX Events API Token:', error);
+			return false;
 		}
-		const token = robotEventsApiToken.trim();
-		if (!token) return;
-		await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token });
-		robotEventsApiTokenConfigured = true;
-		robotEventsApiToken = '';
 	}
 
-	async function saveSection(section: 'event' | 'judging' | 'awards' | 'review'): Promise<boolean> {
+	function replaceAwardsForCurrentProgram() {
+		const possibleGrades =
+			getEventGradeLevelOptions(selectedProgram).find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? [];
+		awardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+	}
+
+	async function saveSection(section: SetupSection): Promise<boolean> {
 		if (savingSection) return false;
-		const saved = savedRoom();
-		if (!saved || !app.isJudgesRoomJoined()) return false;
-		if (section === 'event' && !isCompetitionSetupReady(eventName, robotEventsEventId, teams.length)) return false;
+		const live = app.getEssentialData();
+		if (!live || !app.isJudgesRoomJoined()) return false;
+		if (section === 'event' && !eventStepReady) return false;
 
 		savingSection = true;
 		try {
-			const programChanged = selectedProgram !== saved.program || selectedEventGradeLevel !== saved.eventGradeLevel;
-			let nextAwards: Award[] = saved.awards;
-			let teamInfos = saved.teamInfos;
-			let replacementAwards: AwardOptions[] | null = null;
+			const programChanged = selectedProgram !== live.program || selectedEventGradeLevel !== live.eventGradeLevel;
+			const selectedAwards = awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward());
+			const writeEventAwards = shouldWriteEventAwards(programChanged, selectedAwards, live.awards);
+			const savedGroupById = new Map(live.teamInfos.map((team) => [team.id, team.group]));
+			const eventTeamInfos = teams.map((team) => teamInfoOf(team, savedGroupById.get(team.id) ?? team.group));
+			const groupById = new Map(teams.map((team) => [team.id, team.group]));
+			const awardTeamInfos = live.teamInfos.map((team) => ({ ...team, group: groupById.get(team.id) ?? team.group }));
+			const nextAwards = section === 'awards' || (section === 'event' && writeEventAwards) ? selectedAwards : live.awards;
 
-			if (section === 'event') {
-				const savedGroupById = new Map(saved.teamInfos.map((team) => [team.id, team.group]));
-				teamInfos = teams.map((team) => teamInfoOf(team, savedGroupById.get(team.id) ?? team.group));
-				if (programChanged) {
-					const possibleGrades =
-						getEventGradeLevelOptions(selectedProgram).find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? [];
-					replacementAwards = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
-					nextAwards = replacementAwards.filter((award) => award.isSelected).map((award) => award.generateAward());
-				}
-			} else if (section === 'awards') {
-				const groupById = new Map(teams.map((team) => [team.id, team.group]));
-				teamInfos = saved.teamInfos.map((team) => ({ ...team, group: groupById.get(team.id) ?? team.group }));
-				nextAwards = awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward());
-			}
-
-			if ((section === 'event' && programChanged) || section === 'awards') {
-				const confirmed = await confirmRemovedAwards(nextAwards, saved);
+			if ((section === 'event' && writeEventAwards) || section === 'awards') {
+				const confirmed = await confirmRemovedAwards(nextAwards, live);
 				if (!confirmed) return false;
-				if (replacementAwards) awardOptions = replacementAwards;
 			}
 
+			const teamInfos = section === 'event' ? eventTeamInfos : section === 'awards' ? awardTeamInfos : live.teamInfos;
 			const teamIds = new Set(teamInfos.map((team) => team.id));
-			const essentialData = {
-				robotEventsSku: section === 'event' ? robotEventsSku : saved.robotEventsSku,
-				robotEventsEventId: section === 'event' ? robotEventsEventId : saved.robotEventsEventId,
-				divisionId: section === 'event' ? divisionId : saved.divisionId,
-				eventName: section === 'event' ? eventName : saved.eventName,
-				program: section === 'event' ? selectedProgram : saved.program,
-				eventGradeLevel: section === 'event' ? selectedEventGradeLevel : saved.eventGradeLevel,
-				judgingMethod: section === 'judging' ? judgingMethod : saved.judgingMethod,
-				judgingStep: saved.judgingStep,
-				accessControlEnabled: section === 'review' ? accessControlEnabled : saved.accessControlEnabled,
-				judgeGuideVersion: saved.judgeGuideVersion,
-				notebookRubricScoreStep: section === 'judging' ? notebookRubricScoreStep : saved.notebookRubricScoreStep,
-				interviewRubricScoreStep: section === 'judging' ? interviewRubricScoreStep : saved.interviewRubricScoreStep,
-				notebookSubmissionMethod: section === 'judging' ? notebookSubmissionMethod : saved.notebookSubmissionMethod,
-				teamInfos,
-				judgeGroups: judgeGroupsForSave(teamIds, saved),
-				awards: nextAwards
-			} satisfies EssentialData;
+			const essentialData = sectionEssentialData({
+				section,
+				live,
+				event: {
+					robotEventsSku,
+					robotEventsEventId,
+					divisionId,
+					eventName,
+					program: selectedProgram,
+					eventGradeLevel: selectedEventGradeLevel
+				},
+				judging: {
+					judgingMethod,
+					notebookSubmissionMethod,
+					notebookRubricScoreStep,
+					interviewRubricScoreStep
+				},
+				accessControlEnabled,
+				eventTeamInfos,
+				awardTeamInfos,
+				awards: selectedAwards,
+				writeEventAwards,
+				judgeGroups: judgeGroupsForSave(teamIds, live)
+			});
 
 			await app.wrpcClient.essential.updateEssentialData.mutation(essentialData);
 
+			let tokenSaved = true;
 			if (section === 'event') {
-				const teamData = teams.map((team) => ({
-					id: team.id,
-					notebookLink: team.notebookLink,
-					hasInnovateAwardSubmissionForm: team.hasInnovateAwardSubmissionForm,
-					notebookDevelopmentStatus: notebookDevelopmentStatusForSetupSave({
-						isNewRoom: false,
-						previousMethod: saved.notebookSubmissionMethod,
-						nextMethod: saved.notebookSubmissionMethod,
-						notebookLink: team.notebookLink,
-						status: team.notebookDevelopmentStatus
-					}),
-					absent: team.absent
-				}));
+				const teamData = teamDataForEventSave(
+					teamInfos.map((team) => team.id),
+					app.getAllTeamData(),
+					live.notebookSubmissionMethod
+				);
 				await app.wrpcClient.team.updateAllTeamData.mutation(teamData);
-				await saveRobotEventsApiToken();
+				tokenSaved = await trySaveRobotEventsApiToken();
 			}
 
-			savedSetup = essentialData;
+			app.handleEssentialDataUpdate(essentialData);
+			savedSetup = app.getEssentialData() ?? essentialData;
+
 			if (section === 'review' && accessControlEnabled && !wasAccessControlEnabled) {
 				wasAccessControlEnabled = true;
 				const accessLink = app.getJudgesRoomUrl();
@@ -400,7 +410,8 @@
 				wasAccessControlEnabled = accessControlEnabled;
 			}
 
-			app.addSuccessNotice(m.section_saved());
+			if (!tokenSaved) app.addErrorNotice(m.event_saved_token_not_saved());
+			else app.addSuccessNotice(m.section_saved());
 			return true;
 		} catch (error) {
 			console.error('Failed to save setup section:', error);
@@ -413,7 +424,7 @@
 	}
 
 	async function goToStep(step: number) {
-		if (!canJumpSteps || step < 1 || step > totalSteps || step === currentStep) return;
+		if (step < 1 || step > totalSteps || step === currentStep) return;
 		const leaving = currentStep;
 		currentStep = step;
 		await tick();
@@ -439,10 +450,6 @@
 
 	async function prevStep() {
 		if (currentStep <= 1) return;
-		if (!canJumpSteps) {
-			currentStep--;
-			return;
-		}
 		const leaving = currentStep;
 		currentStep--;
 		await tick();
@@ -466,6 +473,7 @@
 			app.addErrorNotice(m.too_many_judge_groups({ count: MAX_JUDGE_GROUPS_PER_ROOM }));
 			return false;
 		}
+		if (!app.isJudgesRoomJoined() && !eventStepReady) return false;
 
 		try {
 			// Create the event setup object
@@ -499,15 +507,6 @@
 				awards: awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward())
 			} satisfies EssentialData;
 
-			async function saveRobotEventsApiToken() {
-				if (removeRobotEventsApiToken) {
-					await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token: '' });
-					return;
-				}
-				const token = robotEventsApiToken.trim();
-				if (token) await app.wrpcClient.robotevents.setRobotEventsApiToken.mutation({ token });
-			}
-
 			const previousMethod = app.getEssentialData()?.notebookSubmissionMethod ?? notebookSubmissionMethod;
 			const isNewRoom = !app.isJudgesRoomJoined();
 			const teamData = teams.map((team) => ({
@@ -524,14 +523,14 @@
 				absent: team.absent
 			}));
 
-			// Redirect based on whether user is judging ready
 			if (app.isJudgesRoomJoined()) {
 				await app.wrpcClient.essential.updateEssentialData.mutation(essentialData);
 				await app.wrpcClient.team.updateAllTeamData.mutation(teamData);
 				await app.wrpcClient.judge.updateAllJudges.mutation(roster.judges);
-				await saveRobotEventsApiToken();
-
+				app.handleEssentialDataUpdate(essentialData);
 				AppUI.appPhase = 'workspace';
+				const tokenSaved = await trySaveRobotEventsApiToken();
+				if (!tokenSaved) app.addErrorNotice(m.event_saved_token_not_saved());
 
 				if (accessControlEnabled && !wasAccessControlEnabled) {
 					const accessLink = app.getJudgesRoomUrl();
@@ -547,7 +546,6 @@
 					judges: roster.judges,
 					turnstileToken
 				});
-				await saveRobotEventsApiToken();
 				if (accessControlEnabled) {
 					app.setCurrentUserLocally({ role: 'judge_advisor' });
 				} else {
@@ -555,6 +553,8 @@
 				}
 
 				AppUI.appPhase = 'workspace';
+				const tokenSaved = await trySaveRobotEventsApiToken();
+				if (!tokenSaved) app.addErrorNotice(m.room_created_token_not_saved());
 
 				if (accessControlEnabled) {
 					const accessLink = app.getJudgesRoomUrl();
@@ -600,6 +600,7 @@
 	onMount(async () => {
 		// Load current data from app
 		loadCurrentData();
+		if (!app.getEssentialData()) replaceAwardsForCurrentProgram();
 		if (app.isJudgesRoomJoined()) {
 			try {
 				const status = await app.wrpcClient.robotevents.getRobotEventsApiTokenStatus.query();
@@ -671,6 +672,10 @@
 					bind:robotEventsApiToken
 					bind:removeRobotEventsApiToken
 					{robotEventsApiTokenConfigured}
+					bind:importMethod
+					bind:rosterStatus
+					bind:divisionLabel
+					onManualProgramGradeChange={replaceAwardsForCurrentProgram}
 					allowIncompleteNext={canJumpSteps}
 					onNext={nextStep}
 					onSave={canJumpSteps ? () => saveSection('event') : undefined}
@@ -696,7 +701,7 @@
 					onSave={canJumpSteps ? () => saveSection('awards') : undefined}
 				/>
 			{:else if currentStep === 4}
-				<ReviewStep
+				<MiscellaneousStep
 					onPrev={prevStep}
 					onComplete={completeSetup}
 					onSave={canJumpSteps ? () => saveSection('review') : undefined}

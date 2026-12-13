@@ -78,7 +78,6 @@
 	"error_getting_event_teams_in_division": "Error Getting Event Teams in Division",
 	"event_and_teams": "Event",
 	"event_code_setup": "Event Code Setup",
-	"event_code_setup_description": "If your event is listed on events.vex.com, enter the event code below which can be found in the event page on events.vex.com.",
 	"event_code_setup_description_2": "Judges' Room will automatically import many settings for your event. In addition, please enable the feature to publish live results to VEX Events in the Web Publish Setup page of Tournament Manager. This way, Judges' Room can automatically calculate the team eligibility for Excellence Awards and Think Award based on the latest rankings and skills scores.",
 	"event_code_setup_description_3": "If your event will have two or more divisions:",
 	"event_code_setup_description_4": "Please use Tournament Manager to set the division for each team and publish the division results to VEX Events first. Judges' Room needs to know which teams belong to which division before it starts.",
@@ -88,6 +87,32 @@
 	"official_event_description": "Connect to VEX Events and determine the team eligibility based on the live results.",
 	"unofficial_event": "Unofficial Event",
 	"unofficial_event_description": "Continue without connecting to VEX Events.",
+	"import_from_vex_events": "Import from VEX Events",
+	"import_from_vex_events_description": "Automatically import event information, teams, and awards.",
+	"set_up_manually": "Set up manually",
+	"set_up_manually_description": "Enter the event information and upload a team list.",
+	"advanced_import_options": "Advanced import options",
+	"advanced_import_options_description": "Judges' Room connects to VEX Events automatically. Most events do not need to change this setting.",
+	"use_own_vex_events_api_token": "Use your own VEX Events API Token",
+	"apply": "Apply",
+	"multiple_divisions_help": "Using more than one division",
+	"how_to_get_team_list": "How do I get a team list?",
+	"select_division": "Select a division",
+	"no_teams_found_in_division": "No teams were found for this division. Publish the division results to VEX Events, then try again.",
+	"loading_division_teams": "Loading teams for this division...",
+	"selected_award_count": [
+		{
+			"match": {
+				"count=1": "1 award",
+				"count=*": "{count} awards"
+			}
+		}
+	],
+	"miscellaneous": "Miscellaneous",
+	"next_miscellaneous": "Next: Miscellaneous",
+	"room_created_token_not_saved": "The room was created, but the VEX Events API Token was not saved. You can add it later from Event Setup.",
+	"event_saved_token_not_saved": "The event was saved, but the VEX Events API Token was not saved. Enter it again to retry.",
+	"done": "Done",
 	"event_code": "Event Code",
 	"vex_events_api_token": "VEX Events API Token",
 	"vex_events_api_token_description": "Optional. This room uses your token when it downloads teams, rankings, skills, and matches. Leave this blank to use the shared tokens.",

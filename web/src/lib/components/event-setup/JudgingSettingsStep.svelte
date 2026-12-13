@@ -12,6 +12,7 @@
 		onNext: () => void;
 		onPrev: () => void;
 		onSave?: () => Promise<boolean>;
+		onDone?: () => void;
 	}
 
 	let {
@@ -21,7 +22,8 @@
 		interviewRubricScoreStep = $bindable(),
 		onNext,
 		onPrev,
-		onSave
+		onSave,
+		onDone
 	}: Props = $props();
 
 	let saving = $state(false);
@@ -113,13 +115,18 @@
 	</label>
 
 	<div class="flex justify-between pt-4">
-		<button type="button" onclick={onPrev} class="secondary">{m.back()}</button>
-		{#if onSave}
-			<button type="button" onclick={() => void handleSave()} class="primary" disabled={saving}>
-				{saving ? m.saving() : m.save_section()}
-			</button>
+		{#if onDone}
+			<div></div>
+			<button type="button" onclick={onDone} class="primary">{m.done()}</button>
 		{:else}
-			<button type="button" onclick={onNext} class="primary">{m.next_awards_setup()}</button>
+			<button type="button" onclick={onPrev} class="secondary">{m.back()}</button>
+			{#if onSave}
+				<button type="button" onclick={() => void handleSave()} class="primary" disabled={saving}>
+					{saving ? m.saving() : m.save_section()}
+				</button>
+			{:else}
+				<button type="button" onclick={onNext} class="primary">{m.next_awards_setup()}</button>
+			{/if}
 		{/if}
 	</div>
 </div>

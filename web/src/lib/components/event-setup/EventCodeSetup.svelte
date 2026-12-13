@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { AppUI, dialogs, gtag } from '#lib/index.svelte.ts';
-	import { getOfficialAwardOptionsList, type AwardOptions } from '#lib/award.svelte.ts';
+	import { type AwardOptions } from '#lib/award.svelte.ts';
 	import RefreshIcon from '#lib/icon/RefreshIcon.svelte';
 	import { Client } from 'events.vex';
 	import { getEventDivisionRankings } from '@judgesroom.com/robotevents/src/download';
@@ -9,10 +9,12 @@
 	import { parseTournamentManagerCSV, type TeamInfoAndData } from '#lib/team.svelte.ts';
 	import { type Program, ProgramSchema } from '@judgesroom.com/protocol/src/award';
 	import { RobotEventsSkuSchema, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
-	import { getEventGradeLevelOptions, isCompetitionSetupReady } from '#lib/event.svelte.ts';
+	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
+	import { isEventStepReady, isRobotEventsRateLimit, type RosterStatus } from '#lib/event-setup.ts';
 	import { initialNotebookDevelopmentStatus, type NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
-	import { onDestroy, untrack } from 'svelte';
+	import { untrack } from 'svelte';
 	import { v4 as uuidv4 } from 'uuid';
+	import AdvancedImportDialog from './AdvancedImportDialog.svelte';
 	import RobotEventsImportDialog, { type ImportChoice } from './RobotEventsImportDialog.svelte';
 
 	gtag('event', 'event_code_setup_loaded');
@@ -32,6 +34,10 @@
 		removeRobotEventsApiToken: boolean;
 		robotEventsApiTokenConfigured: boolean;
 		allowIncompleteNext?: boolean;
+		importMethod: 'robotevents' | 'manual';
+		rosterStatus: RosterStatus;
+		divisionLabel: string | null;
+		onManualProgramGradeChange?: () => void;
 		onNext: () => void;
 		onSave?: () => Promise<boolean>;
 	}
@@ -51,17 +57,27 @@
 		removeRobotEventsApiToken = $bindable(),
 		robotEventsApiTokenConfigured,
 		allowIncompleteNext = false,
+		importMethod = $bindable('robotevents'),
+		rosterStatus = $bindable('idle'),
+		divisionLabel = $bindable(null),
+		onManualProgramGradeChange,
 		onNext,
 		onSave
 	}: Props = $props();
 
-	const originalSelectedProgram = selectedProgram;
-	const originalSelectedEventGradeLevel = selectedEventGradeLevel;
-	let tokenOpen = $state(untrack(() => robotEventsApiTokenConfigured));
-
-	let importMethod = $state<'robotevents' | 'manual'>(
-		untrack(() => (isEditingEventSetup ? (robotEventsSku && robotEventsEventId && divisionId ? 'robotevents' : 'manual') : 'robotevents'))
+	let skipAwardReset = false;
+	importMethod = untrack(() =>
+		isEditingEventSetup ? (robotEventsSku && robotEventsEventId && divisionId ? 'robotevents' : 'manual') : importMethod
 	);
+	if (
+		rosterStatus === 'idle' &&
+		untrack(
+			() => isEditingEventSetup && teams.length > 0 && (importMethod === 'manual' || (robotEventsEventId !== null && divisionId !== null))
+		)
+	) {
+		rosterStatus = 'ready';
+	}
+	if (divisionLabel === null && divisionId !== null) divisionLabel = String(divisionId);
 	let inputRobotEventsSku = $state(robotEventsSku);
 	let inputDivisionId = $state(divisionId);
 	let isImporting = $state(false);
@@ -76,12 +92,18 @@
 		gradeOptions.find((option) => option.value === selectedEventGradeLevel)?.label ?? selectedEventGradeLevel
 	);
 	const showOfficialEventInfo = $derived(importMethod === 'robotevents' && robotEventsEventId !== null);
-	const eventSourceReady = $derived(
-		importMethod === 'manual' || importedData !== null || Boolean(robotEventsSku && robotEventsEventId && divisionId)
+	const canProceed = $derived(
+		isEventStepReady({
+			importMethod,
+			eventName,
+			rosterStatus,
+			teamCount: teams.length
+		})
 	);
-	const competitionReady = $derived(isCompetitionSetupReady(eventName, robotEventsEventId, teams.length));
-	const canProceed = $derived(eventSourceReady && competitionReady);
 	const nextDisabled = $derived(!canProceed && !allowIncompleteNext);
+	const selectedAwardCount = $derived(awardOptions.filter((award) => award.isSelected).length);
+	let rosterFailure = $state<'empty' | 'error' | null>(null);
+	let rosterRequest = 0;
 
 	let csvContent = $state('');
 	let isDragOver = $state(false);
@@ -112,16 +134,19 @@
 		const searching = RobotEventsSkuSchema.parse(inputRobotEventsSku);
 
 		isImporting = true;
+		rosterStatus = 'loading';
+		rosterFailure = null;
 
 		try {
 			const client = vexEventsClient();
 			const data = await importFromRobotEvents(client, searching.trim());
 
-			// Select first division by default
 			if (data.divisionInfos.length < 1) {
 				gtag('event', 'no_divisions_found_in_robotevents', { isEditingEventSetup });
 
 				importedData = null;
+				rosterStatus = 'failed';
+				rosterFailure = 'empty';
 				dialogs.showConfirmation({
 					title: m.no_divisions_found_in_robotevents(),
 					message: m.no_divisions_found_in_robotevents_message(),
@@ -133,42 +158,41 @@
 			robotEventsSku = data.robotEventsSku;
 			robotEventsEventId = data.robotEventsEventId;
 
-			// Update event info
+			// A program change from the import must not replace the imported award list.
+			skipAwardReset = true;
 			eventName = data.eventName;
 			selectedProgram = data.program;
 			selectedEventGradeLevel = data.eventGradeLevel;
 
-			// Only update award options if user chose full setup, or if not editing
 			if (!isEditingEventSetup || importChoice === 'full') {
 				awardOptions = data.awardOptions;
 			}
 
 			inputRobotEventsSku = data.robotEventsSku;
-			inputDivisionId = data.divisionInfos[0].id;
+			inputDivisionId = data.divisionInfos.length === 1 ? data.divisionInfos[0].id : null;
+			divisionId = null;
+			divisionLabel = null;
 			importedData = data;
+			applyImportedRoster(data);
 
 			gtag('event', 'successfully_imported_event', {
 				isEditingEventSetup,
 				awardCount: data.awardOptions.length,
 				teamCount: data.teamInfos.length
 			});
-
-			dialogs.showConfirmation({
-				title: m.successfully_imported_event(),
-				message: m.successfully_imported_event_message({ eventName: data.eventName }),
-				confirmText: 'OK',
-				cancelButtonClass: 'hidden'
-			});
 		} catch (error) {
 			console.error('Error importing from RobotEvents:', error);
 			gtag('event', 'error_importing_from_robotevents', { isEditingEventSetup });
+			rosterStatus = 'failed';
+			rosterFailure = 'error';
 
-			dialogs.showConfirmation({
+			await dialogs.showConfirmation({
 				title: m.error_importing_from_robotevents(),
 				message: `${error instanceof Error ? error.message : 'Unknown error'}`,
 				confirmText: 'OK',
 				cancelButtonClass: 'hidden'
 			});
+			if (isRobotEventsRateLimit(error)) await openAdvancedImport();
 		} finally {
 			isImporting = false;
 		}
@@ -192,6 +216,22 @@
 		});
 	}
 
+	function syncImportRoster(method: 'robotevents' | 'manual') {
+		importMethod = method;
+		if (method === 'manual') {
+			robotEventsSku = null;
+			robotEventsEventId = null;
+			divisionId = null;
+			divisionLabel = null;
+			importedData = null;
+			rosterStatus = teams.length > 0 ? 'ready' : 'idle';
+			return;
+		}
+		if (importedData) return;
+		if (robotEventsEventId !== null && divisionId !== null && teams.length > 0) rosterStatus = 'ready';
+		else rosterStatus = 'idle';
+	}
+
 	function handleBackToBegin() {
 		AppUI.appPhase = 'begin';
 	}
@@ -211,10 +251,80 @@
 		}
 	}
 
-	function commitProgramChange() {
-		if (originalSelectedEventGradeLevel === selectedEventGradeLevel && originalSelectedProgram === selectedProgram) return;
-		const possibleGrades = gradeOptions.find((option) => option.value === selectedEventGradeLevel)?.grades ?? [];
-		awardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+	async function openAdvancedImport() {
+		const result = (await dialogs.showCustom(AdvancedImportDialog, {
+			props: {
+				token: robotEventsApiToken,
+				remove: removeRobotEventsApiToken,
+				configured: robotEventsApiTokenConfigured
+			},
+			maxWidth: 'max-w-xl'
+		})) as { token: string; remove: boolean } | null;
+		if (!result) return;
+		robotEventsApiToken = result.token;
+		removeRobotEventsApiToken = result.remove;
+	}
+
+	function finishRoster(nextTeams: TeamInfoAndData[], nextDivisionId: number, label: string) {
+		divisionId = nextDivisionId;
+		divisionLabel = label;
+		if (nextTeams.length === 0) {
+			teams = [];
+			rosterStatus = 'failed';
+			rosterFailure = 'empty';
+			return;
+		}
+		handleUpdateTeams(nextTeams);
+		rosterStatus = 'ready';
+		rosterFailure = null;
+	}
+
+	function applyImportedRoster(data: RobotEventsImportedData) {
+		if (data.divisionInfos.length <= 1) {
+			const only = data.divisionInfos[0];
+			if (!only) {
+				teams = [];
+				rosterStatus = 'failed';
+				rosterFailure = 'empty';
+				return;
+			}
+			finishRoster(data.teamInfos, only.id, only.name);
+			return;
+		}
+		teams = [];
+		divisionId = null;
+		divisionLabel = null;
+		rosterStatus = 'idle';
+		rosterFailure = null;
+	}
+
+	async function loadSelectedDivision(division: number) {
+		const data = importedData;
+		if (!data) return;
+		const request = ++rosterRequest;
+		rosterStatus = 'loading';
+		rosterFailure = null;
+		try {
+			const divisionRanking = await getEventDivisionRankings(vexEventsClient(), data.robotEventsEventId, division);
+			if (request !== rosterRequest) return;
+			const label = data.divisionInfos.find((item) => item.id === division)?.name ?? String(division);
+			finishRoster(
+				data.teamInfos.filter((team) => divisionRanking.some((ranking) => ranking.teamNumber === team.number)),
+				division,
+				label
+			);
+		} catch (error) {
+			if (request !== rosterRequest) return;
+			console.error('Error getting event division rankings:', error);
+			rosterStatus = 'failed';
+			rosterFailure = 'error';
+			dialogs.showConfirmation({
+				title: m.error_getting_event_teams_in_division(),
+				message: `${error instanceof Error ? error.message : 'Unknown error'}`,
+				confirmText: 'OK',
+				cancelButtonClass: 'hidden'
+			});
+		}
 	}
 
 	function handleFileSelect(event: Event) {
@@ -280,6 +390,8 @@
 				} satisfies TeamInfoAndData;
 			});
 			teams = newTeams;
+			rosterStatus = newTeams.length > 0 ? 'ready' : 'idle';
+			rosterFailure = newTeams.length > 0 ? null : 'empty';
 			uploadSuccess = m.successfully_imported_teams({ count: newTeams.length });
 			uploadError = '';
 		} catch (error) {
@@ -288,82 +400,25 @@
 		}
 	}
 
-	onDestroy(commitProgramChange);
-
 	$effect(() => {
-		if (importedData && inputDivisionId) {
-			if (importedData.divisionInfos.length > 1) {
-				const client = vexEventsClient();
-
-				isImporting = true;
-				getEventDivisionRankings(client, importedData.robotEventsEventId, inputDivisionId)
-					.then((divisionRanking) => {
-						isImporting = false;
-
-						if (!importedData) return;
-
-						divisionId = inputDivisionId;
-						handleUpdateTeams(
-							importedData.teamInfos.filter((team) => divisionRanking.some((ranking) => ranking.teamNumber === team.number))
-						);
-					})
-					.catch((error) => {
-						isImporting = false;
-						console.error('Error getting event division rankings:', error);
-						dialogs.showConfirmation({
-							title: m.error_getting_event_teams_in_division(),
-							message: `${error instanceof Error ? error.message : 'Unknown error'}`,
-							confirmText: 'OK',
-							cancelButtonClass: 'hidden'
-						});
-					});
-			} else {
-				untrack(() => {
-					divisionId = inputDivisionId;
-					handleUpdateTeams(importedData?.teamInfos ?? []);
-				});
-			}
+		const options = gradeOptions;
+		const current = selectedEventGradeLevel;
+		if (options.length === 0) return;
+		if (options.some((option) => option.value === current)) {
+			skipAwardReset = false;
+			return;
 		}
-	});
-
-	$effect(() => {
-		if (!gradeOptions.some((option) => option.value === selectedEventGradeLevel)) {
-			selectedEventGradeLevel = gradeOptions[gradeOptions.length - 1].value;
+		selectedEventGradeLevel = options[options.length - 1].value;
+		if (skipAwardReset) {
+			skipAwardReset = false;
+			return;
 		}
-	});
-
-	$effect(() => {
-		if (importMethod === 'manual') {
-			robotEventsSku = null;
-			robotEventsEventId = null;
-			divisionId = null;
-			importedData = null;
-		}
+		onManualProgramGradeChange?.();
 	});
 </script>
 
 <div class="space-y-6">
 	<h2 class="text-xl font-semibold text-gray-900">{m.event_and_teams()}</h2>
-	<div class="space-y-2">
-		<p class="text-sm text-gray-600">
-			{m.event_code_setup_description()}
-		</p>
-		<p class="text-sm text-gray-600">
-			{m.event_code_setup_description_2()}
-		</p>
-		<p class="text-sm text-gray-600">{m.event_code_setup_description_3()}</p>
-		<ul class="list-disc pl-5 text-sm text-gray-600">
-			<li>
-				{m.event_code_setup_description_4()}
-			</li>
-			<li>
-				{m.event_code_setup_description_5()}
-			</li>
-			<li>
-				{m.event_code_setup_description_6()}
-			</li>
-		</ul>
-	</div>
 	<div class="space-y-4">
 		<div class="space-y-3">
 			<label class="flex cursor-pointer items-stretch space-x-3">
@@ -374,10 +429,11 @@
 					checked={importMethod === 'robotevents'}
 					class="mt-0.5"
 					bind:group={importMethod}
+					onchange={() => syncImportRoster('robotevents')}
 				/>
 				<div>
-					<div class="font-medium">{m.official_event()}</div>
-					<div class="text-sm text-gray-600">{m.official_event_description()}</div>
+					<div class="font-medium">{m.import_from_vex_events()}</div>
+					<div class="text-sm text-gray-600">{m.import_from_vex_events_description()}</div>
 				</div>
 			</label>
 
@@ -388,11 +444,12 @@
 					value="manual"
 					checked={importMethod === 'manual'}
 					bind:group={importMethod}
+					onchange={() => syncImportRoster('manual')}
 					class="mt-0.5"
 				/>
 				<div>
-					<div class="font-medium">{m.unofficial_event()}</div>
-					<div class="text-sm text-gray-600">{m.unofficial_event_description()}</div>
+					<div class="font-medium">{m.set_up_manually()}</div>
+					<div class="text-sm text-gray-600">{m.set_up_manually_description()}</div>
 				</div>
 			</label>
 		</div>
@@ -401,35 +458,8 @@
 	<div class="space-y-4 border-t pt-6">
 		{#if importMethod === 'robotevents'}
 			{@const isRobotEventsSkuValid = RobotEventsSkuSchema.safeParse(inputRobotEventsSku).success}
-			<details class="max-w-xl rounded-lg border border-gray-200 p-4" bind:open={tokenOpen}>
-				<summary class="cursor-pointer text-sm font-medium text-gray-900">{m.vex_events_api_token()}</summary>
-				{#if tokenOpen}
-					<div class="mt-3 space-y-2">
-						<p class="text-sm text-gray-600">{m.vex_events_api_token_description()}</p>
-						{#if robotEventsApiTokenConfigured}
-							<p class="text-sm text-gray-600">{m.vex_events_api_token_saved()}</p>
-							<label class="flex items-center gap-2 text-sm text-gray-700">
-								<input type="checkbox" bind:checked={removeRobotEventsApiToken} />
-								{m.remove_vex_events_api_token()}
-							</label>
-						{/if}
-						<input
-							id="vex-events-api-token"
-							type="text"
-							autocomplete="off"
-							spellcheck="false"
-							maxlength="2048"
-							class="classic block w-full"
-							disabled={removeRobotEventsApiToken}
-							bind:value={robotEventsApiToken}
-						/>
-					</div>
-				{/if}
-			</details>
-
 			<div class="flex items-end gap-2">
 				<div>
-					<!-- For public, it is called "Event Code" -->
 					<label for="robotevents-sku" class="mb-2 block text-sm font-medium text-gray-700">{m.event_code()}</label>
 					<input
 						type="text"
@@ -454,25 +484,61 @@
 					{/if}
 				</button>
 			</div>
-			{#if importedData}
-				<div class="flex items-end gap-2">
-					<div>
-						<label for="division" class="mb-2 block text-sm font-medium text-gray-700">{m.division()}</label>
-						<select id="division" bind:value={inputDivisionId} class="classic block w-80" disabled={isImporting}>
-							{#each importedData.divisionInfos as division (division.id)}
-								<option value={division.id}>{division.id}: {division.name}</option>
-							{/each}
-						</select>
-					</div>
-					<div class="flex h-10 items-center">
-						<p>{teams.length} {m.teams()}</p>
-					</div>
+			<button type="button" class="text-sm text-slate-600 underline" onclick={() => void openAdvancedImport()}>
+				{m.advanced_import_options()}
+			</button>
+			<p class="text-sm text-gray-600">{m.event_code_setup_description_2()}</p>
+			<details class="text-sm text-gray-600">
+				<summary class="cursor-pointer">{m.multiple_divisions_help()}</summary>
+				<div class="mt-2 space-y-2">
+					<p>{m.event_code_setup_description_3()}</p>
+					<ul class="list-disc pl-5">
+						<li>{m.event_code_setup_description_4()}</li>
+						<li>{m.event_code_setup_description_5()}</li>
+						<li>{m.event_code_setup_description_6()}</li>
+					</ul>
 				</div>
-			{:else if robotEventsSku && robotEventsEventId && divisionId}
+			</details>
+			{#if importedData && importedData.divisionInfos.length > 1}
+				<div class="max-w-xl space-y-3">
+					<label for="division" class="block text-sm font-medium text-gray-700">{m.division()}</label>
+					<select
+						id="division"
+						class="classic block w-80"
+						disabled={rosterStatus === 'loading'}
+						value={inputDivisionId ?? ''}
+						onchange={(event) => {
+							const value = event.currentTarget.value;
+							inputDivisionId = value === '' ? null : Number(value);
+							if (inputDivisionId == null) {
+								teams = [];
+								divisionId = null;
+								divisionLabel = null;
+								rosterStatus = 'idle';
+								rosterFailure = null;
+								rosterRequest += 1;
+								return;
+							}
+							void loadSelectedDivision(inputDivisionId);
+						}}
+					>
+						<option value="">{m.select_division()}</option>
+						{#each importedData.divisionInfos as division (division.id)}
+							<option value={division.id}>{division.id}: {division.name}</option>
+						{/each}
+					</select>
+					{#if rosterStatus === 'loading'}
+						<p class="text-sm text-gray-600">{m.loading_division_teams()}</p>
+					{/if}
+				</div>
+			{:else if divisionLabel && !importedData}
 				<div>
 					<p class="mb-2 text-sm text-gray-600">{m.division()}</p>
-					<p>{m.division()} {divisionId}</p>
+					<p>{divisionLabel}</p>
 				</div>
+			{/if}
+			{#if rosterFailure === 'empty'}
+				<p class="text-sm text-red-600">{m.no_teams_found_in_division()}</p>
 			{/if}
 
 			{#if showOfficialEventInfo}
@@ -489,6 +555,14 @@
 					<div>
 						<p class="text-sm font-medium text-gray-700">{m.grade_level()}</p>
 						<p class="mt-1 text-gray-900">{selectedGradeLabel}</p>
+					</div>
+					<div>
+						<p class="text-sm font-medium text-gray-700">{m.total_teams()}</p>
+						<p class="mt-1 text-gray-900">{teams.length}</p>
+					</div>
+					<div>
+						<p class="text-sm font-medium text-gray-700">{m.awards_setup()}</p>
+						<p class="mt-1 text-gray-900">{m.selected_award_count({ count: selectedAwardCount })}</p>
 					</div>
 				</div>
 			{/if}
@@ -520,7 +594,12 @@
 
 				<div>
 					<label for="competition-type" class="mb-2 block text-sm font-medium text-gray-700">{m.program()}</label>
-					<select id="competition-type" bind:value={selectedProgram} class="classic block w-full">
+					<select
+						id="competition-type"
+						bind:value={selectedProgram}
+						class="classic block w-full"
+						onchange={() => onManualProgramGradeChange?.()}
+					>
 						{#each ProgramSchema.options as type (type)}
 							<option value={type}>{type}</option>
 						{/each}
@@ -529,7 +608,12 @@
 
 				<div>
 					<label for="grade-level" class="mb-2 block text-sm font-medium text-gray-700">{m.grade_level()}</label>
-					<select id="grade-level" bind:value={selectedEventGradeLevel} class="classic block w-full">
+					<select
+						id="grade-level"
+						bind:value={selectedEventGradeLevel}
+						class="classic block w-full"
+						onchange={() => onManualProgramGradeChange?.()}
+					>
 						{#each gradeOptions as option (option.value)}
 							<option value={option.value}>{option.label}</option>
 						{/each}
@@ -542,11 +626,14 @@
 	{#if importMethod === 'manual'}
 		<div class="space-y-4">
 			<h3 class="text-lg font-medium text-gray-800">{m.team_import()}</h3>
-			<div class="space-y-2">
-				<p class="text-sm text-gray-600">{m.team_import_description()}</p>
-				<p class="text-sm text-gray-600">{m.download_csv_from_robotevents()}</p>
-				<p class="text-sm text-gray-600">{m.download_csv_from_tournament_manager()}</p>
-			</div>
+			<details class="text-sm text-gray-600">
+				<summary class="cursor-pointer text-slate-600 underline">{m.how_to_get_team_list()}</summary>
+				<div class="mt-2 space-y-2">
+					<p>{m.team_import_description()}</p>
+					<p>{m.download_csv_from_robotevents()}</p>
+					<p>{m.download_csv_from_tournament_manager()}</p>
+				</div>
+			</details>
 
 			<div
 				role="none"
@@ -584,18 +671,11 @@
 		</div>
 	{/if}
 
-	{#if teams.length > 0}
-		{#if importMethod === 'robotevents'}
-			<div>
-				<p class="text-sm font-medium text-gray-700">{m.total_teams()}</p>
-				<p class="mt-1 text-gray-900">{teams.length}</p>
-			</div>
-		{:else}
-			<div class="rounded-lg bg-slate-50 p-4">
-				<h4 class="mb-2 font-medium text-slate-900">{m.team_summary()}</h4>
-				<p class="text-sm text-slate-800">{m.total_teams_count({ count: teams.length })}</p>
-			</div>
-		{/if}
+	{#if importMethod === 'manual' && teams.length > 0}
+		<div class="rounded-lg bg-slate-50 p-4">
+			<h4 class="mb-2 font-medium text-slate-900">{m.team_summary()}</h4>
+			<p class="text-sm text-slate-800">{m.total_teams_count({ count: teams.length })}</p>
+		</div>
 	{/if}
 
 	<div class="flex justify-between pt-4">

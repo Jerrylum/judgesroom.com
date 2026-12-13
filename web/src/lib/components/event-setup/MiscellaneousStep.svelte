@@ -49,7 +49,6 @@
 				confirmButtonClass: 'danger'
 			});
 			if (!confirmed) {
-				// Browser already toggled the input; restore controlled state.
 				input.checked = accessControlEnabled;
 				return;
 			}
@@ -110,7 +109,7 @@
 </script>
 
 <div class="space-y-6">
-	<h2 class="text-xl font-semibold text-gray-900">{m.review()}</h2>
+	<h2 class="text-xl font-semibold text-gray-900">{m.miscellaneous()}</h2>
 
 	<label class="flex cursor-pointer items-start space-x-3">
 		<input

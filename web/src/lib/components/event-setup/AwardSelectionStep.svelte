@@ -24,6 +24,7 @@
 		onNext: () => void;
 		onPrev: () => void;
 		onSave?: () => Promise<boolean>;
+		doneLabel?: string;
 	}
 
 	type DropEvent = CustomEvent<{ items: AwardOptions[] }>;
@@ -35,7 +36,8 @@
 		teams = $bindable(),
 		onNext,
 		onPrev,
-		onSave
+		onSave,
+		doneLabel
 	}: Props = $props();
 
 	let saving = $state(false);
@@ -263,7 +265,7 @@
 					submit();
 					onNext();
 				}}
-				class="primary">{m.next_review()}</button
+				class="primary">{doneLabel ?? m.next_miscellaneous()}</button
 			>
 		{/if}
 	</div>
