@@ -1,6 +1,7 @@
 import type { TeamData, VexEventsClient } from 'events.vex';
 import { GradeSchema } from '@judgesroom.com/protocol/src/award';
 import type { RobotEventsCachePayload, RobotEventsResource } from '@judgesroom.com/protocol/src/robotevents-cache';
+import { DEMO_ROBOT_EVENTS_EVENT_ID, demoRobotEventsResources } from './demo';
 
 export interface TeamQualRanking {
 	teamNumber: string;
@@ -195,6 +196,8 @@ export async function downloadRobotEventsResources(
 	divisionId: number,
 	resources: readonly RobotEventsResource[]
 ): Promise<Partial<RobotEventsCachePayload>> {
+	if (evtId === DEMO_ROBOT_EVENTS_EVENT_ID) return demoRobotEventsResources(divisionId, resources);
+
 	const wanted = new Set(resources);
 	const payload: Partial<RobotEventsCachePayload> = {};
 
