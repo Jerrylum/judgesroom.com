@@ -9,7 +9,7 @@ import {
 	type JudgeGroup
 } from '@judgesroom.com/protocol/src/judging';
 import { WRPCError, type WRPCRootObject } from '@jerrylum/wrpc/server';
-import { and, desc, eq, ne } from 'drizzle-orm';
+import { and, asc, desc, eq, ne, sql } from 'drizzle-orm';
 import { assertAuthenticatedJudgeAdvisor } from '../access/tokens';
 import type { ClientRouter } from '../client-router';
 import { judgeGroups, judgeGroupsAssignedTeams, judgeGroupsSubmissionsCache, judges, teams } from '../db/schema';
@@ -47,7 +47,7 @@ export async function getJudgeGroups(db: DatabaseOrTransaction): Promise<JudgeGr
 		.from(judgeGroups)
 		.leftJoin(judgeGroupsAssignedTeams, eq(judgeGroupsAssignedTeams.judgeGroupId, judgeGroups.id))
 		.leftJoin(teams, eq(teams.id, judgeGroupsAssignedTeams.teamId))
-		.orderBy(judgeGroupsAssignedTeams.order);
+		.orderBy(asc(sql`${judgeGroups}.rowid`), asc(judgeGroupsAssignedTeams.order));
 
 	const groupsMap = new Map<string, JudgeGroup>();
 	for (const row of rows) {

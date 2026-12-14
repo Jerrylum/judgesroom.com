@@ -5,9 +5,11 @@
 
 	interface Props {
 		searchQuery: string;
+		/** Omit card chrome when rendered in the Judges tab detail pane. */
+		bare?: boolean;
 	}
 
-	let { searchQuery }: Props = $props();
+	let { searchQuery, bare = false }: Props = $props();
 
 	const judgingMethod = $derived(app.getEssentialData()?.judgingMethod);
 	const teamsById = $derived(app.getAllTeamInfoAndData());
@@ -42,12 +44,15 @@
 	);
 </script>
 
-{#if visibleTeams.length > 0}
-	<section class="space-y-3 rounded-lg bg-white p-6 shadow-sm">
+{#if teams.length > 0}
+	<section class={bare ? 'space-y-3' : 'space-y-3 rounded-lg bg-white p-6 shadow-sm'}>
 		<div>
 			<h3 class="text-lg font-medium text-gray-900">{m.unassigned_teams_section()}</h3>
 			<p class="mt-1 text-sm text-gray-600">{m.unassigned_teams_section_description()}</p>
 		</div>
+		{#if normalizedQuery && teams.length > 0 && visibleTeams.length === 0}
+			<p class="text-sm text-gray-500">{m.judges_search_no_matches_in_panel({ query: searchQuery.trim() })}</p>
+		{:else}
 		<div class="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
 			{#each visibleTeams as team (team.teamId)}
 				<TeamRow
@@ -63,5 +68,6 @@
 				/>
 			{/each}
 		</div>
+		{/if}
 	</section>
 {/if}

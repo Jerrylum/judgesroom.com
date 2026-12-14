@@ -3,7 +3,6 @@
 	import { app, dialogs, subscriptions } from '#lib/index.svelte.ts';
 	import JudgeRow from './JudgeRow.svelte';
 	import TeamRow from './TeamRow.svelte';
-	import EditIcon from '#lib/icon/EditIcon.svelte';
 	import RowOverflowMenu from './RowOverflowMenu.svelte';
 	import { JudgeGroupNameSchema, JudgeNameSchema } from '@judgesroom.com/protocol/src/judging';
 	import { errorToString, generateUUID } from '#lib/utils.svelte.ts';
@@ -16,9 +15,19 @@
 		selectedRowKey: string | null;
 		onSelectRow: (rowKey: string | null) => void;
 		onAccessLinksChanged?: () => void;
+		/** When true, stay visible in master–detail even if search filters all rows. */
+		detailMode?: boolean;
 	}
 
-	let { groupId, authTokensByJudgeId, searchQuery, selectedRowKey, onSelectRow, onAccessLinksChanged }: Props = $props();
+	let {
+		groupId,
+		authTokensByJudgeId,
+		searchQuery,
+		selectedRowKey,
+		onSelectRow,
+		onAccessLinksChanged,
+		detailMode = false
+	}: Props = $props();
 
 	let newJudgeName = $state('');
 	let adding = $state(false);
@@ -72,7 +81,11 @@
 
 	const sectionVisible = $derived(
 		Boolean(group) &&
-			(!normalizedQuery || visibleJudges.length > 0 || visibleTeams.length > 0 || groupName.toLowerCase().includes(normalizedQuery))
+			(detailMode ||
+				!normalizedQuery ||
+				visibleJudges.length > 0 ||
+				visibleTeams.length > 0 ||
+				groupName.toLowerCase().includes(normalizedQuery))
 	);
 
 	async function renameGroup() {
@@ -147,25 +160,28 @@
 </script>
 
 {#if sectionVisible}
-	<section class="space-y-6 rounded-lg bg-white p-6 shadow-sm">
+	<section class={detailMode ? 'space-y-6' : 'space-y-6 rounded-lg bg-white p-6 shadow-sm'}>
+		{#if normalizedQuery && (visibleJudges.length < judges.length || visibleTeams.length < teams.length)}
+			<p class="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700">{m.judges_search_filtered_rows_hidden()}</p>
+		{/if}
 		<div class="flex flex-wrap items-center justify-between gap-2">
 			<div class="flex min-w-0 items-center gap-1">
 				<h3 class="truncate text-lg font-medium text-gray-900">{groupName}</h3>
-				<button
-					type="button"
-					class="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
-					aria-label={m.rename_judge_group()}
-					title={m.rename_judge_group()}
-					disabled={renaming || removing}
-					onclick={() => {
-						void renameGroup();
-					}}
-				>
-					<EditIcon size={16} />
-				</button>
-				{#if canRemove}
-					<RowOverflowMenu align="left">
-						{#snippet children({ close })}
+				<RowOverflowMenu align="left">
+					{#snippet children({ close })}
+						<button
+							type="button"
+							role="menuitem"
+							class="block text-gray-700"
+							disabled={renaming || removing}
+							onclick={() => {
+								close();
+								void renameGroup();
+							}}
+						>
+							{m.rename_judge_group()}
+						</button>
+						{#if canRemove}
 							<button
 								type="button"
 								role="menuitem"
@@ -178,9 +194,9 @@
 							>
 								{m.remove_judge_group()}
 							</button>
-						{/snippet}
-					</RowOverflowMenu>
-				{/if}
+						{/if}
+					{/snippet}
+				</RowOverflowMenu>
 			</div>
 			{#if isAssignedJudging}
 				<p class="text-sm text-gray-600">
@@ -196,6 +212,9 @@
 
 		<div class="space-y-3">
 			<h4 class="text-sm font-medium text-gray-900">{m.judges_section()}</h4>
+			{#if normalizedQuery && judges.length > 0 && visibleJudges.length === 0}
+				<p class="text-sm text-gray-500">{m.judges_search_no_matches_in_panel({ query: searchQuery.trim() })}</p>
+			{:else}
 			<div class="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
 				{#each visibleJudges as judge (judge.id)}
 					<JudgeRow
@@ -210,6 +229,7 @@
 					/>
 				{/each}
 			</div>
+			{/if}
 			<form
 				class="mt-2 flex flex-wrap items-center gap-2"
 				onsubmit={(event) => {
