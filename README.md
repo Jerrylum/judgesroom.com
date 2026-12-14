@@ -212,10 +212,11 @@ bun run pack:standalone -- --target macos-arm64
 
 ## Architecture
 
-- `@jerrylum/wrpc`: Bidirectional, type‑safe WebSocket RPC (npm)
-- `worker`: Cloudflare Worker with Durable Object for connection/state; serves static assets in production
-- `web`: SvelteKit UI built to static site; connects to Worker via HTTP/WebSocket
-- `protocol`: Zod schemas and shared types
+- `protocol`: Zod schemas and shared types for the room, awards, and VEX Events cache
+- `robotevents`: Shared VEX Events download. The web app and the Worker both call it. Event 59999, the demo room, is bundled here and is returned without calling VEX Events
+- `web`: SvelteKit UI built to a static site. It talks to the Worker over HTTP and WebSocket. A room download uses the browser's public token pool when the room has no token of its own and the server has no private pool. Otherwise the browser asks the Worker to download
+- `worker`: Cloudflare Worker. One Durable Object per Judges' Room holds the room's SQLite database and its WebSocket connections. In production the Worker also serves the static site. Team photos are stored in R2
+- `@jerrylum/wrpc`: Bidirectional, type-safe WebSocket RPC (npm), used by `web` and `worker`
 
 Key configs: `worker/wrangler.jsonc`, `worker/drizzle.config.ts`
 
