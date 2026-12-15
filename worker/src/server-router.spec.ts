@@ -437,34 +437,6 @@ describe('ServerRouter', () => {
 			expect(caches[0]?.judgeGroupId).toBe(groupB);
 		});
 
-		it('leaves assignments unchanged when the write budget is rejected', async () => {
-			const { judgeGroups, judgeGroupsAssignedTeams } = await import('./db/schema');
-			const groupA = '11111111-1111-4111-8111-111111111111';
-			const groupB = '22222222-2222-4222-8222-222222222222';
-			const teamId = sampleTeamInfoAndData[0].id;
-
-			await context.db.insert(judgeGroups).values([
-				{ id: groupA, name: 'Alpha' },
-				{ id: groupB, name: 'Beta' }
-			]);
-			await context.db.insert(judgeGroupsAssignedTeams).values({ order: 0, judgeGroupId: groupA, teamId });
-			context.limits.consumeWriteBudget = async () => {
-				throw new Error('budget');
-			};
-
-			await expect(
-				serverRouter.judgeGroup.randomlyAssignTeams._def._resolver!({
-					input: { assignments: [{ teamId, toJudgeGroupId: groupB }] },
-					session,
-					ctx: context
-				})
-			).rejects.toThrow('budget');
-
-			const essential = await getEssentialData(context.db);
-			expect(essential.judgeGroups.find((group) => group.id === groupA)?.assignedTeams).toContain(teamId);
-			expect(essential.judgeGroups.find((group) => group.id === groupB)?.assignedTeams).not.toContain(teamId);
-		});
-
 		it('renames a judge group without moving its teams', async () => {
 			await serverRouter.judgeGroup.updateJudgeGroup._def._resolver!({
 				input: { id: 'group-1', name: 'Design' },

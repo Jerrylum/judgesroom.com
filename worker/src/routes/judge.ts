@@ -75,7 +75,6 @@ export async function replaceJudges(db: DatabaseOrTransaction, input: Judge[]): 
 export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<string, never>>) {
 	return {
 		getJudges: w.procedure.output(z.array(JudgeSchema)).query(async ({ ctx }) => {
-			await ctx.limits.consumeReadBudget(1);
 			return getJudges(ctx.db);
 		}),
 		updateJudge: w.procedure.input(JudgeSchema).mutation(async ({ ctx, input, session }) => {
@@ -84,7 +83,6 @@ export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<
 			}
 
 			await assertJudgeCanBeSaved(ctx.db, input);
-			await ctx.limits.consumeWriteBudget(1);
 			await upsertJudge(ctx.db, input);
 
 			// Do not wait for the broadcast to complete
@@ -97,7 +95,6 @@ export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<
 				assertAuthenticatedJudgeAdvisor(ctx.auth);
 			}
 
-			await ctx.limits.consumeWriteBudget(2);
 			await removeJudge(ctx.db, input.judgeId);
 			await ctx.network.kickJudge(input.judgeId);
 
@@ -114,7 +111,6 @@ export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<
 			}
 
 			assertJudgeRosterSize(input.length);
-			await ctx.limits.consumeWriteBudget(Math.max(1, input.length)); // Ignore removed judges.
 			const removedJudges = await replaceJudges(ctx.db, input);
 
 			// Do not wait for the broadcast to complete

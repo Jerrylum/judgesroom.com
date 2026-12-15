@@ -66,7 +66,6 @@ async function cleanupExpiredUploadTokens(db: DatabaseOrTransaction): Promise<vo
 export function buildMediaRoute(w: WRPCRootObject<object, ServerContext, Record<string, never>>) {
 	return {
 		listAllTeamPhotos: w.procedure.output(z.array(TeamPhotoSchema)).query(async ({ ctx }) => {
-			await ctx.limits.consumeReadBudget(1);
 			return listAllTeamPhotos(ctx.db);
 		}),
 
@@ -74,7 +73,6 @@ export function buildMediaRoute(w: WRPCRootObject<object, ServerContext, Record<
 			.input(z.object({ teamId: z.uuidv4() }))
 			.output(z.array(TeamPhotoSchema))
 			.query(async ({ ctx, input }) => {
-				await ctx.limits.consumeReadBudget(1);
 				return listTeamPhotos(ctx.db, input.teamId);
 			}),
 
@@ -82,7 +80,6 @@ export function buildMediaRoute(w: WRPCRootObject<object, ServerContext, Record<
 			.input(CreatePhotoUploadInputSchema)
 			.output(CreatePhotoUploadResultSchema)
 			.mutation(async ({ ctx, input, session }) => {
-				await ctx.limits.consumeWriteBudget(2);
 				await cleanupExpiredUploadTokens(ctx.db);
 				// AC-on auth is guaranteed by authorizeConnect + kick-on-AC-toggle (see essential.ts).
 				assertAuthorship(ctx.auth, input.judgeId);
@@ -135,7 +132,6 @@ export function buildMediaRoute(w: WRPCRootObject<object, ServerContext, Record<
 				throw new Error('Photo not found');
 			}
 
-			await ctx.limits.consumeWriteBudget(1);
 			// Drop the DB row first so clients stop listing the photo even if R2/purge fails.
 			await ctx.db.delete(teamPhotos).where(eq(teamPhotos.id, input.photoId));
 			await ctx.photos.delete(photo.id);

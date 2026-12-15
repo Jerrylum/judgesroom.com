@@ -18,7 +18,6 @@ function judge(id: string, name = 'Alex Chen'): Judge {
 
 describe('judge API', () => {
 	let context: ServerContext & { cleanup: () => void };
-	let charges: number[];
 	let published: Judge[][];
 	let kicked: string[];
 	let deviceNotifications: unknown[];
@@ -27,13 +26,9 @@ describe('judge API', () => {
 		context = createTestServerContext();
 		await seedTestDatabase(context);
 		await context.db.insert(judgeGroups).values({ id: groupId, name: 'Group 2' });
-		charges = [];
 		published = [];
 		kicked = [];
 		deviceNotifications = [];
-		context.limits.consumeWriteBudget = async (weight) => {
-			charges.push(weight);
-		};
 		context.network.broadcastNotification = (notification) => {
 			if (notification.path === 'onAllJudgesUpdate') {
 				published.push(notification.input as Judge[]);
@@ -89,7 +84,6 @@ describe('judge API', () => {
 		expect(published.at(-1)).toEqual([judge(judgeId, 'Alex Rivera')]);
 		expect(kicked).toEqual([]);
 		expect(deviceNotifications).toEqual([]);
-		expect(charges).toEqual([2, 2]);
 	});
 
 	it('rejects a missing scope, an unknown group, a bad body, and a roster that is too large', async () => {
@@ -112,7 +106,6 @@ describe('judge API', () => {
 		await context.db.insert(judges).values(roster.map((entry) => ({ ...entry, authToken: `token-${entry.id}` })));
 		const overflow = await updateJudgeForApi(context, 'cd'.repeat(16), judge(judgeId));
 		expect(await overflow.json()).toEqual({ error: 'too_many_judges' });
-		expect(charges).toEqual([2, 2, 2, 2]);
 	});
 
 	it('removes one judge and replaces the roster', async () => {

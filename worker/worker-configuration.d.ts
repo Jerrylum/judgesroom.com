@@ -3,8 +3,6 @@
 // Runtime types generated with workerd@1.20261119.1 2026-07-29 nodejs_compat
 interface __BaseEnv_Env {
 	TEAM_PHOTOS: R2Bucket;
-	DB_WRITE_LIMITER: RateLimit;
-	DB_READ_LIMITER: RateLimit;
 	ROBOTEVENTS_LIMITER: RateLimit;
 	ROBOTEVENTS_ROOM_LIMITER: RateLimit;
 	ASSETS: Fetcher;

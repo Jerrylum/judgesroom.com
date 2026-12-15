@@ -172,7 +172,6 @@ export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, R
 			.input(SubscribeRobotEventsCacheInputSchema)
 			.output(SubscribeRobotEventsCacheResultSchema)
 			.mutation(async ({ ctx, input, session }) => {
-				await ctx.limits.consumeWriteBudget(Math.max(1, 3 * input.resources.length));
 				const { result, updates } = await subscribeRobotEventsCache(ctx.db, session.currentClient.clientId, input.resources, input.refresh);
 				for (const update of updates) await broadcastUpdate(ctx.db, session, update);
 				const refetch = result.some((status) => status.requireRefetch) ? await refetchInstruction(ctx, session.roomId) : undefined;
@@ -191,14 +190,12 @@ export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, R
 				input.state === 'FETCH_FAILED'
 					? input.resources.length
 					: Number(input.teams != null) + Number(input.rankings != null) + Number(input.skills != null) + Number(input.matches != null);
-			await ctx.limits.consumeWriteBudget(Math.max(1, weight));
 			const updates = await provideRobotEventsCache(ctx.db, input);
 			for (const update of updates) await broadcastUpdate(ctx.db, session, update);
 		}),
 
 		getRobotEventsApiTokenStatus: w.procedure.output(z.object({ configured: z.boolean() })).query(async ({ ctx }) => {
 			await assertCanSetRobotEventsApiToken(ctx);
-			await ctx.limits.consumeReadBudget(1);
 			const token = await readRobotEventsApiToken(ctx.db);
 			return { configured: token.length > 0 };
 		}),
@@ -206,7 +203,6 @@ export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, R
 		setRobotEventsApiToken: w.procedure.input(RobotEventsApiTokenInputSchema).mutation(async ({ ctx, input }) => {
 			await assertCanSetRobotEventsApiToken(ctx);
 			const token = RobotEventsApiTokenSchema.parse(input.token);
-			await ctx.limits.consumeWriteBudget(1);
 			await writeRobotEventsApiToken(ctx.db, token);
 		})
 	};

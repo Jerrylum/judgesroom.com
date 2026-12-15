@@ -12,15 +12,10 @@ const groupId = 'group-1';
 
 describe('create an API key from a join link', () => {
 	let context: ServerContext & { cleanup: () => void };
-	let charges: number[];
 
 	beforeEach(async () => {
 		context = createTestServerContext();
 		await seedTestDatabase(context);
-		charges = [];
-		context.limits.consumeWriteBudget = async (weight) => {
-			charges.push(weight);
-		};
 	});
 
 	afterEach(() => {
@@ -38,7 +33,6 @@ describe('create an API key from a join link', () => {
 		expect(body.key.name).toBe('Roster setup');
 		expect(body.key.scopes).toEqual(['event:read', 'judges:write']);
 		expect(decodeApiToken(body.token)?.durableObjectIdHex).toBe(context.network.durableObjectIdHex);
-		expect(charges).toEqual([2]);
 	});
 
 	it('requires the Judge Advisor token when access control is on', async () => {
@@ -55,10 +49,9 @@ describe('create an API key from a join link', () => {
 		const advisor = await getJudgeAdvisorAuthToken(context.db);
 		const created = await createApiKeyFromJoin(context, { name: 'Roster setup', scopes: ['event:read'], auth: advisor });
 		expect(created.status).toBe(200);
-		expect(charges).toEqual([2, 2, 2]);
 	});
 
-	it('does not charge a body that fails the schema, and refuses an 11th key', async () => {
+	it('rejects an invalid body and an 11th key', async () => {
 		const invalid = await createApiKeyFromJoin(context, { name: '', scopes: [] });
 		expect(invalid.status).toBe(400);
 		expect(await invalid.json()).toEqual({ error: 'invalid_request' });
@@ -75,6 +68,5 @@ describe('create an API key from a join link', () => {
 		expect(overflow.status).toBe(400);
 		expect(await overflow.json()).toEqual({ error: 'too_many_api_keys' });
 		expect(await context.db.select().from(apiKeys)).toHaveLength(MAX_API_KEYS_PER_ROOM);
-		expect(charges).toEqual([2]);
 	});
 });

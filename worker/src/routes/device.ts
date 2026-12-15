@@ -40,12 +40,10 @@ export function broadcastDeviceListUpdate(ctx: DeviceListContext, source: Client
 export function buildDeviceRoute(w: WRPCRootObject<object, ServerContext, Record<string, never>>) {
 	return {
 		getDevices: w.procedure.output(z.array(DeviceInfoSchema)).query(async ({ ctx }) => {
-			await ctx.limits.consumeReadBudget(1);
 			return getDevices(ctx);
 		}),
 
 		subscribeDeviceList: w.procedure.output(z.array(DeviceInfoSchema)).mutation(async ({ ctx, session }) => {
-			await ctx.limits.consumeWriteBudget(2);
 			await subscribeTopic(ctx.db, session.currentClient.clientId, 'deviceList');
 			return getDevices(ctx);
 		}),
@@ -58,7 +56,6 @@ export function buildDeviceRoute(w: WRPCRootObject<object, ServerContext, Record
 			if (await ctx.network.isAccessControlEnabled()) {
 				assertAuthenticatedJudgeAdvisor(ctx.auth);
 			}
-			await ctx.limits.consumeWriteBudget(1);
 			await ctx.network.kickDevice(input.deviceId);
 			// Always broadcast: already-offline kicks do not get a webSocketClose update.
 			broadcastDeviceListUpdate(ctx, session);

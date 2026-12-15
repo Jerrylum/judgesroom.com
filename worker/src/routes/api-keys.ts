@@ -75,7 +75,6 @@ export function buildApiKeysRoute(w: WRPCRootObject<object, ServerContext, Recor
 	return {
 		listApiKeys: w.procedure.output(z.array(ApiKeySummarySchema)).query(async ({ ctx }) => {
 			await assertCanManageApiKeys(ctx);
-			await ctx.limits.consumeReadBudget(1);
 
 			const rows = await ctx.db.select().from(apiKeys).orderBy(asc(apiKeys.createdAt));
 			return rows.map(toSummary);
@@ -86,7 +85,6 @@ export function buildApiKeysRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.output(z.object({ token: z.string(), key: ApiKeySummarySchema }))
 			.mutation(async ({ ctx, input }) => {
 				await assertCanManageApiKeys(ctx);
-				await ctx.limits.consumeWriteBudget(1);
 				return insertApiKey(ctx, input);
 			}),
 
@@ -95,7 +93,6 @@ export function buildApiKeysRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.output(z.object({ ok: z.literal(true) }))
 			.mutation(async ({ ctx, input }) => {
 				await assertCanManageApiKeys(ctx);
-				await ctx.limits.consumeWriteBudget(1);
 
 				const deleted = await ctx.db.delete(apiKeys).where(eq(apiKeys.id, input.id)).returning({ id: apiKeys.id });
 				if (deleted.length === 0) {

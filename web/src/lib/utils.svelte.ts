@@ -16,10 +16,10 @@ import { v4 } from 'uuid';
 
 export { isWRPCError };
 
-/** wrpc error code for a room write-budget rejection. */
+/** wrpc error code when the room credit budget is already spent. */
 export const TOO_MANY_REQUESTS = 'TOO_MANY_REQUESTS';
 
-/** wrpc error code for a room read-budget rejection. */
+/** Older servers reported a separate read budget with this code. It now means the same shared budget. */
 export const TOO_MANY_READS = 'TOO_MANY_READS';
 
 export function isTooManyJudges(error: unknown): boolean {
@@ -151,7 +151,7 @@ export function buildJudgesRoomJoinUrl(origin: string, roomId: string, authToken
 }
 
 export function errorToString(error: unknown): string {
-	if (isTooManyRequests(error)) {
+	if (isTooManyRequests(error) || isTooManyReads(error)) {
 		return m.too_many_requests();
 	}
 	if (isTooManyJudges(error)) {
@@ -165,9 +165,6 @@ export function errorToString(error: unknown): string {
 	}
 	if (isTooManyApiKeys(error)) {
 		return m.too_many_api_keys({ count: MAX_API_KEYS_PER_ROOM });
-	}
-	if (isTooManyReads(error)) {
-		return m.too_many_reads();
 	}
 	if (error instanceof Error) {
 		return error.message;

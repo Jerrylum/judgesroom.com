@@ -56,22 +56,6 @@
 			],
 			"ratelimits": [
 				{
-					"name": "DB_WRITE_LIMITER",
-					"namespace_id": "31001",
-					"simple": {
-						"limit": 1000,
-						"period": 60
-					}
-				},
-				{
-					"name": "DB_READ_LIMITER",
-					"namespace_id": "31002",
-					"simple": {
-						"limit": 500,
-						"period": 60
-					}
-				},
-				{
 					"name": "ROBOTEVENTS_LIMITER",
 					"namespace_id": "31003",
 					"simple": {
@@ -127,22 +111,6 @@
 			],
 			"ratelimits": [
 				{
-					"name": "DB_WRITE_LIMITER",
-					"namespace_id": "31001",
-					"simple": {
-						"limit": 500,
-						"period": 60
-					}
-				},
-				{
-					"name": "DB_READ_LIMITER",
-					"namespace_id": "31002",
-					"simple": {
-						"limit": 500,
-						"period": 60
-					}
-				},
-				{
 					"name": "ROBOTEVENTS_LIMITER",
 					"namespace_id": "31003",
 					"simple": {
@@ -197,22 +165,6 @@
 			],
 			"ratelimits": [
 				{
-					"name": "DB_WRITE_LIMITER",
-					"namespace_id": "31001",
-					"simple": {
-						"limit": 500,
-						"period": 60
-					}
-				},
-				{
-					"name": "DB_READ_LIMITER",
-					"namespace_id": "31002",
-					"simple": {
-						"limit": 500,
-						"period": 60
-					}
-				},
-				{
 					"name": "ROBOTEVENTS_LIMITER",
 					"namespace_id": "31003",
 					"simple": {
@@ -266,22 +218,6 @@
 		}
 	],
 	"ratelimits": [
-		{
-			"name": "DB_WRITE_LIMITER",
-			"namespace_id": "31001",
-			"simple": {
-				"limit": 500,
-				"period": 60
-			}
-		},
-		{
-			"name": "DB_READ_LIMITER",
-			"namespace_id": "31002",
-			"simple": {
-				"limit": 500,
-				"period": 60
-			}
-		},
 		{
 			"name": "ROBOTEVENTS_LIMITER",
 			"namespace_id": "31003",

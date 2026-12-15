@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { createWebSocketHandler } from '@jerrylum/wrpc/server';
 import { ConnectionCloseCode } from '@jerrylum/wrpc/client';
-import { ServerRouter, serverRouter, type ServerContext, type ServerLimits } from './server-router';
+import { ServerRouter, serverRouter, type ServerContext } from './server-router';
 import { drizzle, DrizzleSqliteDODatabase } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../drizzle/migrations';
@@ -31,7 +31,15 @@ import { sqliteRoomWasInitialized } from './durable-room-state';
 import { EMPTY_ROOM_TTL_MS, retentionDecision } from './retention';
 import { handleCreateRoom } from './create-room';
 import { createJudgesRoomRecord } from './routes/handshake';
-import { consumeReadBudget, consumeWriteBudget } from './rate-limit';
+import {
+	loadCreditDebt,
+	meterDurableObjectStorage,
+	budgetExceededWebSocketResponse,
+	webSocketBudgetDecision,
+	roomBudgetExceededResponse,
+	saveCreditDebt,
+	RoomCreditBudget
+} from './rate-limit';
 import { roomApi } from './api/app';
 import { dispatchRoomApi, type RoomApiCall } from './api/dispatch';
 import { readRobotEventsApiToken } from './secret-vault';
@@ -61,10 +69,10 @@ function parseIntention(request: Request): ConnectIntention | null {
 export class WebSocketHibernationServer extends DurableObject<Env> {
 	private wsHandler = createWebSocketHandler<ServerRouter>({
 		router: serverRouter,
-		loadData: () => this.ctx.storage.get('wrpc-data'),
-		saveData: (data) => this.ctx.storage.put('wrpc-data', data),
+		loadData: () => this.storage.get('wrpc-data'),
+		saveData: (data) => this.storage.put('wrpc-data', data),
 		destroy: async () => {
-			const data = (await this.ctx.storage.get('wrpc-data')) as { roomId: string | null } | undefined;
+			const data = (await this.storage.get('wrpc-data')) as { roomId: string | null } | undefined;
 			const roomId = data?.roomId ?? null;
 			if (roomId) {
 				const photoIds = Array.from(await listUploads(this.db));
@@ -82,7 +90,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				(async () => {
 					// One turn later the queued Close frame has left with this request.
 					await scheduler.wait(0);
-					await this.ctx.storage.deleteAll();
+					await this.storage.deleteAll();
 				})().catch((error: unknown) => {
 					console.error("Failed to delete a destroyed Judges' Room:", error);
 					throw error;
@@ -98,6 +106,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	private db: DrizzleSqliteDODatabase;
 	private photos: PhotosBucket;
 	private network: JudgesRoomNetwork;
+	private budget: RoomCreditBudget;
+	private storage: DurableObjectStorage;
 	/** Set when setup finishes and left set after destroy, so this live instance is not migrated again. */
 	private isRoomInitialized = false;
 
@@ -111,7 +121,9 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	 */
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
-		this.db = drizzle(this.ctx.storage);
+		this.budget = new RoomCreditBudget(ctx.id.toString());
+		this.storage = meterDurableObjectStorage(ctx.storage, this.budget);
+		this.db = drizzle(this.storage);
 		this.photos = createPhotosBucket(this.env.TEAM_PHOTOS, (photoIds) => this.env.CACHED_MEDIA.purgeTags(photoIds.map(photoCacheTag)));
 		this.network = new JudgesRoomNetwork({
 			inner: this.wsHandler.connectionManager,
@@ -123,7 +135,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		// isRunning() is false until wrpc loads. An existing room must load before its handler runs.
 		// A new id has no schema, so this read returns without writing or taking the concurrency gate.
 		// initializeRoom() registers blockConcurrencyWhile before returning.
-		if (sqliteRoomWasInitialized(this.ctx.storage.sql)) {
+		if (sqliteRoomWasInitialized(this.storage.sql)) {
 			void this.initializeRoom();
 		}
 	}
@@ -135,8 +147,12 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 
 	/** Initialize a new room and write its starter kit. The HTTP handler verifies Turnstile before calling this. */
 	async createJudgesRoom(input: StarterKit): Promise<ClientAuthentication> {
-		await this.initializeRoom();
-		return createJudgesRoomRecord(this.db, input);
+		try {
+			await this.initializeRoom();
+			return await createJudgesRoomRecord(this.db, input);
+		} finally {
+			await this.persistCreditDebt();
+		}
 	}
 
 	/**
@@ -152,18 +168,14 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			if (this.isRoomInitialized) {
 				return;
 			}
+			await loadCreditDebt(this.ctx.storage, this.budget);
 			await migrate(this.db, migrations);
 			await this.wsHandler.initialize();
-			if ((await this.ctx.storage.getAlarm()) === null) {
-				await this.ctx.storage.setAlarm(Date.now() + EMPTY_ROOM_TTL_MS);
+			if ((await this.storage.getAlarm()) === null) {
+				await this.storage.setAlarm(Date.now() + EMPTY_ROOM_TTL_MS);
 			}
 			this.isRoomInitialized = true;
 		});
-	}
-
-	private async roomBudgetKey(): Promise<string> {
-		const stored = (await this.ctx.storage.get('wrpc-data')) as { roomId?: string | null } | undefined;
-		return stored?.roomId || this.ctx.id.toString();
 	}
 
 	private robotEventsEnv() {
@@ -173,20 +185,17 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		};
 	}
 
-	private serverLimits(budgetKey: string): ServerLimits {
-		return {
-			consumeReadBudget: (weight) => consumeReadBudget(this.env.DB_READ_LIMITER, budgetKey, weight),
-			consumeWriteBudget: (weight) => consumeWriteBudget(this.env.DB_WRITE_LIMITER, budgetKey, weight)
-		};
+	/** Store a balance that dropped by 300,000 credits or is empty. A smaller drop writes nothing. */
+	private persistCreditDebt(): Promise<void> {
+		return saveCreditDebt(this.ctx.storage, this.budget);
 	}
 
-	private async httpServerContext(): Promise<ServerContext> {
+	private httpServerContext(): ServerContext {
 		return {
 			db: this.db,
 			network: this.network,
 			photos: this.photos,
 			auth: Authentication.unauthenticated(),
-			limits: this.serverLimits(await this.roomBudgetKey()),
 			robotEvents: this.robotEventsEnv()
 		};
 	}
@@ -197,6 +206,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			throw new Error('CRITICAL: Missing WebSocket attachment');
 		}
 		const attachment = parsed.data;
+		this.budget.setRoomId(attachment.roomId);
 
 		return {
 			db: this.db,
@@ -212,10 +222,6 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 					ws.serializeAttachment({ ...current.data, authentication: nextAuthentication } satisfies WsAttachment);
 				}
 			}),
-			limits: {
-				consumeWriteBudget: (weight) => consumeWriteBudget(this.env.DB_WRITE_LIMITER, attachment.roomId, weight),
-				consumeReadBudget: (weight) => consumeReadBudget(this.env.DB_READ_LIMITER, attachment.roomId, weight)
-			},
 			robotEvents: this.robotEventsEnv()
 		};
 	}
@@ -250,20 +256,39 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 
 	/** Room API. The gateway already resolved this object with idFromString. */
 	async handleApiRequest(call: RoomApiCall): Promise<Response> {
-		if (!this.isRoomInitialized) {
-			return new Response('Unauthorized', { status: 401 });
-		}
+		try {
+			if (!this.isRoomInitialized) {
+				return new Response('Unauthorized', { status: 401 });
+			}
+			if (this.budget.isExhausted()) {
+				return roomBudgetExceededResponse();
+			}
 
-		return dispatchRoomApi(await this.httpServerContext(), call);
+			return await dispatchRoomApi(this.httpServerContext(), call);
+		} finally {
+			await this.persistCreditDebt();
+		}
 	}
 
 	async handleMediaRequest(request: Request): Promise<Response> {
+		try {
+			return await this.handleMediaRequestBody(request);
+		} finally {
+			await this.persistCreditDebt();
+		}
+	}
+
+	private async handleMediaRequestBody(request: Request): Promise<Response> {
 		if (!this.network.isRunning()) {
 			return new Response('Not found', { status: 404 });
 		}
 
+		if (this.budget.isExhausted()) {
+			return roomBudgetExceededResponse();
+		}
+
 		const url = new URL(request.url);
-		const ctx = await this.httpServerContext();
+		const ctx = this.httpServerContext();
 
 		try {
 			if (url.pathname === '/media/upload' && request.method === 'PUT') {
@@ -327,6 +352,14 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	}
 
 	async fetch(request: Request): Promise<Response> {
+		try {
+			return await this.handleFetch(request);
+		} finally {
+			await this.persistCreditDebt();
+		}
+	}
+
+	private async handleFetch(request: Request): Promise<Response> {
 		const url = new URL(request.url);
 		if (url.pathname.startsWith('/media/')) {
 			return this.handleMediaRequest(request);
@@ -403,11 +436,25 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		}
 
 		const messageStr = typeof rawMessage === 'string' ? rawMessage : new TextDecoder().decode(rawMessage);
-		const messageCtx = await this.serverContextForWebSocket(ws);
-		await this.wsHandler.handleMessage(ws, messageStr, messageCtx);
+		try {
+			if (this.budget.isExhausted()) {
+				const decision = webSocketBudgetDecision(messageStr);
+				if (decision === 'reply' && ws.readyState === WebSocket.OPEN) {
+					ws.send(budgetExceededWebSocketResponse);
+				}
+				if (decision !== 'allow') {
+					return;
+				}
+			}
+			const messageCtx = await this.serverContextForWebSocket(ws);
+			await this.wsHandler.handleMessage(ws, messageStr, messageCtx);
+		} finally {
+			await this.persistCreditDebt();
+		}
 	}
 
 	async alarm(): Promise<void> {
+		// Retention does not write the credit balance. setAlarm is free, and this query is a few credits.
 		if (!this.network.isRunning()) {
 			return;
 		}
@@ -423,7 +470,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		if (decision.action === 'adopt') {
 			await this.db.update(metadata).set({ updatedAt: new Date(now) });
 		}
-		await this.ctx.storage.setAlarm(decision.alarmAt);
+		await this.storage.setAlarm(decision.alarmAt);
 	}
 
 	async webSocketClose(ws: WebSocket, code: number, reason: string): Promise<void> {
@@ -442,7 +489,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 
 		// Broadcast device list update to all devices
 		// Do not wait for the broadcast to complete
-		broadcastDeviceListUpdate(await this.httpServerContext(), this.wsHandler);
+		broadcastDeviceListUpdate(this.httpServerContext(), this.wsHandler);
 	}
 
 	async webSocketError(ws: WebSocket, error: Error): Promise<void> {

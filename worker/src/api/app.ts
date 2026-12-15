@@ -76,8 +76,10 @@ function errorResponses(method: string, limit: string) {
 	};
 }
 
-const readLimit = 'Rate limit exceeded: the room has used its 500 API reads in the current 60-second window. Back off before retrying.';
-const writeLimit = 'Rate limit exceeded: the room has used its 500 API writes in the current 60-second window. Back off before retrying.';
+const creditLimit =
+	'Rate limit exceeded: this room has no credits left. One row read costs 1 credit and one row written costs 1,000 credits. The room holds 1,800,000 credits and refills 300,000 every 10 seconds. This request was refused because the balance was already empty. Retry after credits return.';
+const readLimit = creditLimit;
+const writeLimit = creditLimit;
 const readErrors = errorResponses('GET', readLimit);
 const judgeWriteError = {
 	description: 'The request body is invalid, the referenced judge group does not exist, or the room already has 100 judges.',
@@ -109,7 +111,7 @@ const eventRoute = createRoute({
 	summary: 'Get event information',
 	description: [
 		'Returns public event metadata, the current judging stage (`judgingStep`), and the notebook submission method.',
-		'**Scope:** `event:read` · **Cost:** 2 reads.'
+		'**Scope:** `event:read`.'
 	].join('\n\n'),
 	responses: {
 		200: {
@@ -144,7 +146,7 @@ const teamsRoute = createRoute({
 	summary: 'List teams',
 	description: [
 		'Returns the public team directory sorted by team number. Internal IDs and engineering notebook details are omitted.',
-		'**Scope:** `teams:read` · **Cost:** 2 reads.'
+		'**Scope:** `teams:read`.'
 	].join('\n\n'),
 	responses: {
 		200: {
@@ -184,7 +186,7 @@ const awardWinnersRoute = createRoute({
 	summary: 'List published award winners',
 	description: [
 		'Returns award winners in room display order. `awards` is empty (`[]`) until a Judge Advisor publishes winners, and becomes empty again if they are unpublished.',
-		'**Scope:** `award_winners:read` · **Cost:** 2 reads.'
+		'**Scope:** `award_winners:read`.'
 	].join('\n\n'),
 	responses: {
 		200: {
@@ -234,7 +236,7 @@ const judgesRoute = createRoute({
 	summary: 'List judges',
 	description: [
 		'Returns every judge in the room. Judge access tokens are never included.',
-		'**Scope:** `judges:read` · **Cost:** 2 reads.'
+		'**Scope:** `judges:read`.'
 	].join('\n\n'),
 	responses: {
 		200: {
@@ -264,7 +266,7 @@ const updateJudgeRoute = createRoute({
 			'- Updating an existing judge preserves their access token. Access tokens are never returned.',
 			'- The referenced `groupId` must already exist.'
 		].join('\n'),
-		'**Scope:** `judges:write` · **Cost:** 2 writes.'
+		'**Scope:** `judges:write`.'
 	].join('\n\n'),
 	request: {
 		body: {
@@ -296,7 +298,7 @@ const removeJudgeRoute = createRoute({
 			'- Rubrics scored by the judge are permanently deleted.',
 			'- Removing an unknown `judgeId` succeeds with `204`.'
 		].join('\n'),
-		'**Scope:** `judges:write` · **Cost:** 4 writes.'
+		'**Scope:** `judges:write`.'
 	].join('\n\n'),
 	request: {
 		body: {
@@ -329,7 +331,7 @@ const replaceJudgesRoute = createRoute({
 			'- Judges omitted from the list are removed and disconnected, and rubrics they scored are permanently deleted.',
 			'- Existing judges kept in the list retain their access tokens.'
 		].join('\n'),
-		'**Scope:** `judges:write` · **Cost:** 1 write up front, plus 2 writes per judge after validation.'
+		'**Scope:** `judges:write`.'
 	].join('\n\n'),
 	request: {
 		body: {
@@ -368,7 +370,7 @@ const judgeGroupsRoute = createRoute({
 	summary: 'List judge groups',
 	description: [
 		'Returns every judge group along with its judges, its assigned teams, and any `unassignedTeams` not yet placed in a group. Judge access tokens are never included.',
-		'**Scope:** `judge_groups:read` · **Cost:** 2 reads.'
+		'**Scope:** `judge_groups:read`.'
 	].join('\n\n'),
 	responses: {
 		200: {
@@ -401,7 +403,7 @@ const updateJudgeGroupRoute = createRoute({
 			"- An existing `id` updates that group's name. Judges, team assignments, rankings, and final nominations stay on the group.",
 			'- This call does not assign teams.'
 		].join('\n'),
-		'**Scope:** `judge_groups:write` · **Cost:** 2 writes.'
+		'**Scope:** `judge_groups:write`.'
 	].join('\n\n'),
 	request: {
 		body: {
@@ -439,7 +441,7 @@ const removeJudgeGroupRoute = createRoute({
 			'- Rankings and final nominations stored for that group are permanently deleted.',
 			'- The room must keep at least **1** judge group. Removing an unknown `judgeGroupId` succeeds with `204`.'
 		].join('\n'),
-		'**Scope:** `judge_groups:write` · **Cost:** 4 writes.'
+		'**Scope:** `judge_groups:write`.'
 	].join('\n\n'),
 	request: {
 		body: {
@@ -472,7 +474,7 @@ const reassignJudgeGroupTeamsRoute = createRoute({
 			'- Use `teamId` values returned by `GET /api/v1/judge-groups`.',
 			'- Reviewed teams, award rankings, and final nominations remain with the previous group.'
 		].join('\n'),
-		'**Scope:** `judge_groups:write` · **Cost:** 1 write up front, plus 4 writes per team after validation.'
+		'**Scope:** `judge_groups:write`.'
 	].join('\n\n'),
 	request: {
 		body: {
@@ -591,7 +593,7 @@ const issueApiKeyRoute = createRoute({
 			'- **Access control off:** `auth` is ignored.',
 			'- The returned `token` is shown only once. A room can hold up to **10 API keys**.'
 		].join('\n'),
-		'**Cost:** 2 writes after the body passes validation (before checking auth or the key limit). Invalid bodies are not charged.'
+		'The room shares one credit budget with every other request. A body that fails validation does not run the write.'
 	].join('\n\n'),
 	request: {
 		params: z.object({

@@ -94,17 +94,14 @@ export async function reconcileNotebookStatusesForMethodChange(
 export function buildTeamRoute(w: WRPCRootObject<object, ServerContext, Record<string, never>>) {
 	return {
 		getTeamData: w.procedure.output(z.array(TeamDataSchema)).query(async ({ ctx }) => {
-			await ctx.limits.consumeReadBudget(1);
 			return getTeamData(ctx.db);
 		}),
 		updateTeamData: w.procedure.input(TeamDataSchema).mutation(async ({ ctx, input, session }) => {
-			await ctx.limits.consumeWriteBudget(1);
 			const stored = await updateTeamData(ctx.db, input);
 			// Do not wait for the broadcast to complete
 			session.broadcast<ClientRouter>().onTeamDataUpdate.notify(stored);
 		}),
 		updateAllTeamData: w.procedure.input(z.array(TeamDataSchema)).mutation(async ({ ctx, input, session }) => {
-			await ctx.limits.consumeWriteBudget(Math.max(1, input.length));
 			await transaction(ctx.db, async (tx) => {
 				const method = await readNotebookSubmissionMethod(tx);
 				const existingRows = await tx

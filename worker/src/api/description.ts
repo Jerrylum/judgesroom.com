@@ -20,13 +20,9 @@ export const ROOM_API_DESCRIPTION = [
 	'## VEX Events',
 	"Use `POST /api/v1/robotevents/fetch` to fetch public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) on behalf of a room without a room API key. When a room asks a browser to refetch, it tells the browser how to proceed: call this endpoint when the room has its own VEX Events API Token (BYOT) or the server has a private token pool (using a short-lived **seal** on deployments with a seal key, or room credentials on deployments without one), or fetch directly with the browser's public token pool when neither is available. See the **VEX Events** section below for full details.",
 	'## Rate limits & errors',
-	'Each room allows **500 reads** and **500 writes** per 60-second window. Fixed charges on room API endpoints are deducted before the key and body are checked; bulk per-item charges apply only after the request body passes validation. Exceeding a limit returns `429 Too Many Requests`—use a modest polling interval and back off after `429`.',
+	'Each room holds **1,800,000 credits**, refilled by **300,000** every 10 seconds, shared by the room API, the open Judges\' Room, and photo uploads. **1 row read = 1 credit. 1 row written = 1,000 credits.** Indexes count as extra rows written, so replacing a roster costs about 1,000 credits per billed write row, not a fixed price per endpoint. A small GET is a handful of credits. `429 Too Many Requests` means the balance was already empty when the request started. The request that spends the last of the balance still succeeds. A large create leaves whatever balance remains, so later small requests still run. Credits return at 300,000 every 10 seconds.',
 	[
-		'- **Reads (2 reads each):** `GET /api/v1/event`, `GET /api/v1/teams`, `GET /api/v1/judges`, `GET /api/v1/judge-groups`, and `GET /api/v1/award-winners`.',
-		'- **Single writes:** `POST /api/v1/judges` (2 writes), `DELETE /api/v1/judges` (4 writes), `POST /api/v1/judge-groups` (2 writes), and `DELETE /api/v1/judge-groups` (4 writes).',
-		'- **Bulk writes:** `PUT /api/v1/judges` (1 write up front + 2 writes per judge after validation) and `POST /api/v1/judge-groups/assignments` (1 write up front + 4 writes per team after validation).',
-		'- **API key creation:** `POST /api/v1/rooms/{roomId}/api-keys` (2 writes after body validation, before checking auth or the 10-key limit; invalid bodies are not charged).',
-		'- **VEX Events fetch:** 50 upstream pages per minute per room (with or without BYOT), plus 300 upstream pages per minute shared across the server private token pool.'
+		'- **VEX Events fetch:** 50 upstream pages per minute per room (with or without BYOT), plus 300 upstream pages per minute shared across the server private token pool. That limit is separate from the room credit budget.'
 	].join('\n'),
 	[
 		'- **`401 Unauthorized`:** intentionally covers a missing, invalid, revoked, or out-of-scope key, as well as an unknown room.',

@@ -1,57 +1,279 @@
-import { WRPCError } from '@jerrylum/wrpc/server';
-import { describe, expect, it, vi } from 'vitest';
-import { consumeReadBudget, consumeWriteBudget, TOO_MANY_READS, TOO_MANY_REQUESTS } from './rate-limit';
+import Database from 'better-sqlite3';
+import { drizzle } from 'drizzle-orm/durable-sqlite';
+import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+	CREDIT_BUCKET_MS,
+	CREDIT_BUDGET_KEY,
+	CREDIT_CAP,
+	CREDIT_REFILL,
+	CREDIT_WARN,
+	ROW_WRITE_CREDITS,
+	RoomCreditBudget,
+	TOO_MANY_REQUESTS,
+	loadCreditDebt,
+	meterDurableObjectStorage,
+	budgetExceededWebSocketResponse,
+	webSocketBudgetDecision,
+	roomBudgetExceededResponse,
+	saveCreditDebt
+} from './rate-limit';
 
-function limiter(success: boolean) {
-	const limit = vi.fn(async () => ({ success }));
-	return { limit, binding: { limit } as unknown as RateLimit };
-}
+const items = sqliteTable('items', {
+	id: integer('id').primaryKey(),
+	name: text('name').notNull()
+});
 
-describe('consumeWriteBudget', () => {
-	it('allows the write and charges the room key', async () => {
-		const { limit, binding } = limiter(true);
+afterEach(() => {
+	vi.restoreAllMocks();
+});
 
-		await consumeWriteBudget(binding, 'room-1', 1);
-
-		expect(limit).toHaveBeenCalledWith({ key: 'room-1', delta: 1 });
+describe('RoomCreditBudget', () => {
+	it('keeps a small charge on the balance without writing it', () => {
+		const budget = new RoomCreditBudget('room-1', () => 1_000);
+		budget.chargeRows(4, 2);
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - (4 + 2 * ROW_WRITE_CREDITS));
+		expect(budget.isExhausted()).toBe(false);
+		expect(budget.peekDebt()).toBeNull();
 	});
 
-	it('charges the requested weight', async () => {
-		const { limit, binding } = limiter(true);
+	it('leaves the remainder of a large create available for the next request', () => {
+		const budget = new RoomCreditBudget('room-1', () => 5_000);
+		budget.chargeRows(0, 1_500);
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - 1_500_000);
+		expect(budget.isExhausted()).toBe(false);
 
-		await consumeWriteBudget(binding, 'room-1', 3);
+		budget.chargeRows(0, 100);
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - 1_600_000);
+		expect(budget.isExhausted()).toBe(false);
 
-		expect(limit).toHaveBeenCalledWith({ key: 'room-1', delta: 3 });
+		expect(() => budget.chargeRows(0, (CREDIT_CAP - 1_600_000) / ROW_WRITE_CREDITS)).not.toThrow();
+		expect(budget.balanceCredits()).toBe(0);
+		expect(budget.isExhausted()).toBe(true);
 	});
 
-	it('throws Too Many Requests when the limiter rejects', async () => {
-		const { limit, binding } = limiter(false);
+	it('keeps a 10,000-row write closed until refill covers the overshoot', () => {
+		let now = 0;
+		const budget = new RoomCreditBudget('room-1', () => now);
+		budget.chargeRows(0, 10_000);
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - 10_000 * ROW_WRITE_CREDITS);
+		expect(budget.isExhausted()).toBe(true);
 
-		await expect(consumeWriteBudget(binding, 'room-1', 1)).rejects.toBeInstanceOf(WRPCError);
-		await expect(consumeWriteBudget(binding, 'room-1', 1)).rejects.toMatchObject({
-			message: 'Too Many Requests',
-			code: TOO_MANY_REQUESTS
+		now += 6 * CREDIT_BUCKET_MS;
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - 10_000 * ROW_WRITE_CREDITS + 6 * CREDIT_REFILL);
+		expect(budget.isExhausted()).toBe(true);
+
+		now += 22 * CREDIT_BUCKET_MS;
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - 10_000 * ROW_WRITE_CREDITS + 28 * CREDIT_REFILL);
+		expect(budget.isExhausted()).toBe(false);
+	});
+
+	it('logs once when a million credits are spent, then again after refill', () => {
+		let now = 0;
+		const budget = new RoomCreditBudget('room-1', () => now);
+		const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+		budget.chargeRows(0, CREDIT_WARN / ROW_WRITE_CREDITS);
+		budget.chargeRows(0, 1);
+
+		expect(log).toHaveBeenCalledTimes(1);
+		expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
+			event: 'room_credit_budget',
+			level: 'warn',
+			roomId: 'room-1',
+			balance: CREDIT_CAP - CREDIT_WARN
 		});
-		expect(limit).toHaveBeenCalledTimes(2);
+
+		now += CREDIT_BUCKET_MS;
+		expect(budget.balanceCredits()).toBeGreaterThan(CREDIT_CAP - CREDIT_WARN);
+		budget.chargeRows(0, CREDIT_WARN / ROW_WRITE_CREDITS);
+		expect(log).toHaveBeenCalledTimes(2);
+		log.mockRestore();
+	});
+
+	it('restores a negative balance into a new instance', () => {
+		let now = 0;
+		const budget = new RoomCreditBudget('room-1', () => now);
+		budget.chargeRows(0, 10_000);
+		const saved = budget.peekDebt();
+
+		now += 6 * CREDIT_BUCKET_MS;
+		const revived = new RoomCreditBudget('room-1', () => now);
+		revived.restore(saved, now);
+		expect(revived.balanceCredits()).toBe(CREDIT_CAP - 10_000 * ROW_WRITE_CREDITS + 6 * CREDIT_REFILL);
+		expect(revived.isExhausted()).toBe(true);
+		expect(revived.peekDebt()).toBeNull();
 	});
 });
 
-describe('consumeReadBudget', () => {
-	it('allows the read and charges the room key', async () => {
-		const { limit, binding } = limiter(true);
+describe('credit balance storage', () => {
+	it('writes the debt row once and does not charge that bookkeeping key', async () => {
+		let now = 1_000;
+		const budget = new RoomCreditBudget('room-1', () => now);
+		const rows = new Map<string, unknown>();
+		let puts = 0;
+		const storage = {
+			async get(key: string) {
+				return rows.get(key);
+			},
+			async put(key: string, value: unknown) {
+				puts += 1;
+				rows.set(key, value);
+			}
+		} as unknown as DurableObjectStorage;
 
-		await consumeReadBudget(binding, 'room-1', 1);
+		budget.chargeRows(0, 10);
+		await saveCreditDebt(storage, budget);
+		expect(rows.has(CREDIT_BUDGET_KEY)).toBe(false);
 
-		expect(limit).toHaveBeenCalledWith({ key: 'room-1', delta: 1 });
+		budget.chargeRows(0, CREDIT_REFILL / ROW_WRITE_CREDITS);
+		await saveCreditDebt(storage, budget);
+		await saveCreditDebt(storage, budget);
+		expect(puts).toBe(1);
+		expect(rows.get(CREDIT_BUDGET_KEY)).toEqual({ balance: CREDIT_CAP - 10 * ROW_WRITE_CREDITS - CREDIT_REFILL, asOf: 1_000 });
+
+		now += CREDIT_BUCKET_MS * 2;
+		const revived = new RoomCreditBudget('room-1', () => now);
+		await loadCreditDebt(storage, revived, now);
+		expect(revived.balanceCredits()).toBe(CREDIT_CAP);
+		expect(revived.isExhausted()).toBe(false);
+	});
+});
+
+describe('meterDurableObjectStorage', () => {
+	it('charges one hidden-table row for get and put, skips setAlarm, and keeps the room id', async () => {
+		const budget = new RoomCreditBudget('do-id', () => 1);
+		const storage = {
+			sql: { exec: () => { throw new Error('unused'); } },
+			async get(key: string) {
+				return key === 'wrpc-data' ? { roomId: 'ROOM1' } : undefined;
+			},
+			async put() {},
+			async setAlarm() {}
+		} as unknown as DurableObjectStorage;
+		const metered = meterDurableObjectStorage(storage, budget);
+		const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+		await metered.get('wrpc-data');
+		await metered.put('wrpc-data', { roomId: 'ROOM1' });
+		await metered.put(CREDIT_BUDGET_KEY, { excess: 1, asOf: 1 });
+		await metered.get(CREDIT_BUDGET_KEY);
+		await metered.setAlarm(123);
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - (1 + ROW_WRITE_CREDITS));
+
+		budget.chargeRows(0, CREDIT_WARN / ROW_WRITE_CREDITS);
+		expect(JSON.parse(String(log.mock.calls[0]?.[0])).roomId).toBe('ROOM1');
+		log.mockRestore();
 	});
 
-	it('throws Too Many Requests when the limiter rejects', async () => {
-		const { binding } = limiter(false);
-
-		await expect(consumeReadBudget(binding, 'room-1', 1)).rejects.toBeInstanceOf(WRPCError);
-		await expect(consumeReadBudget(binding, 'room-1', 1)).rejects.toMatchObject({
-			message: 'Too Many Requests',
-			code: TOO_MANY_READS
+	it('replies to a procedure, drops a notification, and lets a ping through', () => {
+		expect(webSocketBudgetDecision(JSON.stringify({ kind: 'ping' }))).toBe('allow');
+		expect(webSocketBudgetDecision(JSON.stringify({ kind: 'request', id: 'req-1', type: 'query', path: 'team.getTeams' }))).toBe('reply');
+		expect(JSON.parse(budgetExceededWebSocketResponse)).toEqual({
+			kind: 'response',
+			id: 'unknown',
+			result: { type: 'error', error: { message: 'Too Many Requests', code: TOO_MANY_REQUESTS } }
 		});
+
+		expect(webSocketBudgetDecision(JSON.stringify({ kind: 'notification', path: 'team.touch' }))).toBe('drop');
+		expect(roomBudgetExceededResponse().status).toBe(429);
+	});
+});
+
+describe('Drizzle row metering', () => {
+	let sqlite: Database.Database;
+
+	afterEach(() => {
+		sqlite?.close();
+	});
+
+	it('charges rowsWritten when Drizzle discards the cursor, then rowsRead from a select', async () => {
+		sqlite = new Database(':memory:');
+		sqlite.exec('CREATE TABLE items (id integer primary key, name text not null)');
+		const budget = new RoomCreditBudget('room-1', () => 1);
+		let cursorRead = false;
+		const storage = {
+			sql: {
+				exec(query: string, ...bindings: unknown[]) {
+					const statement = sqlite.prepare(query);
+					const reading = /^\s*(select|with|pragma|explain)\b/i.test(query);
+					const rows = reading ? (statement.all(...bindings) as Record<string, string | number | null>[]) : [];
+					const written = reading ? 0 : statement.run(...bindings).changes;
+					let index = 0;
+					return {
+						columnNames: rows[0] ? Object.keys(rows[0]) : [],
+						get rowsRead() {
+							return rows.length;
+						},
+						get rowsWritten() {
+							return written;
+						},
+						next() {
+							cursorRead = true;
+							if (index >= rows.length) {
+								return { done: true as const, value: undefined };
+							}
+							const value = rows[index];
+							index += 1;
+							return { done: false as const, value };
+						},
+						toArray() {
+							cursorRead = true;
+							const rest = rows.slice(index);
+							index = rows.length;
+							return rest;
+						},
+						one() {
+							cursorRead = true;
+							if (rows.length !== 1) {
+								throw new Error('expected one row');
+							}
+							index = 1;
+							return rows[0];
+						},
+						raw() {
+							const values = rows.map((row) => Object.values(row));
+							return {
+								next() {
+									cursorRead = true;
+									return { done: true as const, value: undefined };
+								},
+								toArray() {
+									cursorRead = true;
+									index = rows.length;
+									return values;
+								},
+								[Symbol.iterator]() {
+									cursorRead = true;
+									return values[Symbol.iterator]();
+								}
+							};
+						},
+						[Symbol.iterator]() {
+							cursorRead = true;
+							return rows[Symbol.iterator]();
+						}
+					};
+				}
+			},
+			transactionSync(callback: () => unknown) {
+				return callback();
+			}
+		} as unknown as DurableObjectStorage;
+
+		const db = drizzle(meterDurableObjectStorage(storage, budget));
+		db.insert(items).values({ id: 1, name: 'Alpha' }).run();
+		expect(cursorRead).toBe(false);
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP);
+
+		await Promise.resolve();
+		expect(cursorRead).toBe(false);
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - ROW_WRITE_CREDITS);
+
+		const selected = db.select().from(items).all();
+		expect(selected).toEqual([{ id: 1, name: 'Alpha' }]);
+		await Promise.resolve();
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - ROW_WRITE_CREDITS - 1);
+		expect(budget.isExhausted()).toBe(false);
 	});
 });

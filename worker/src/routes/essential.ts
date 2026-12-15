@@ -240,8 +240,6 @@ export function buildEssentialRoute(w: WRPCRootObject<object, ServerContext, Rec
 						}
 					: undefined;
 
-			// Charge before the client stores a new token. A rejection leaves the saved permit unchanged.
-			await ctx.limits.consumeWriteBudget(Math.max(1, 2 + input.awards.length + input.teamInfos.length + input.judgeGroups.length));
 
 			if (turningOnAuthentication) {
 				// If this ACK fails, leave the AC flag and attachment unchanged.

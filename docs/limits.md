@@ -60,7 +60,7 @@ Destroy the room at the end of the event. Do not rely on the 90-day idle timer f
 
 ## Networking
 
-| Limit                      | Value              | Notes                                                                         |
-| -------------------------- | ------------------ | ----------------------------------------------------------------------------- |
-| Incoming WebSocket message | **1 MB**           | Oversized frames are dropped before JSON parse.                              |
-| Reads per room             | **500** per minute | Loading rubrics, photos, and the room snapshot. Saves use a separate budget. |
+| Limit                      | Value                  | Notes                                                                                                                                         |
+| -------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Incoming WebSocket message | **1 MB**               | Oversized frames are dropped before JSON parse.                                                                                              |
+| Room credit budget         | **1,800,000**          | Refills by **300,000** every 10 seconds. Shared by the open room, the room API, and photo uploads. 1 row read = 1 credit. 1 row written = 1,000 credits. A request is refused only when the balance is already empty. |

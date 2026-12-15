@@ -3,7 +3,6 @@ import { JUDGES_READ_SCOPE, JUDGES_WRITE_SCOPE } from '@judgesroom.com/protocol/
 import { JudgeSchema, RemoveJudgeInputSchema, TOO_MANY_JUDGES, type Judge } from '@judgesroom.com/protocol/src/judging';
 import type { JudgeApiError } from '@judgesroom.com/protocol/src/room-api';
 import { findApiKeyByKeyId, markApiKeyUsed } from '../api-keys-store';
-import { TOO_MANY_REQUESTS } from '../rate-limit';
 import { broadcastDeviceListUpdate } from '../routes/device';
 import { assertJudgeCanBeSaved, assertJudgeRosterSize, getJudges, removeJudge, replaceJudges, upsertJudge } from '../routes/judge';
 import { notificationClientSource } from '../routes/subscriptions';
@@ -27,18 +26,6 @@ async function requireScope(db: DatabaseOrTransaction, keyIdHex: string, scope: 
 		return null;
 	}
 	return key;
-}
-
-async function charge(ctx: ServerContext, weight: number): Promise<Response | null> {
-	try {
-		await ctx.limits.consumeWriteBudget(weight);
-		return null;
-	} catch (error) {
-		if (error instanceof WRPCError && error.code === TOO_MANY_REQUESTS) {
-			return new Response('Too Many Requests', { status: 429 });
-		}
-		throw error;
-	}
 }
 
 async function broadcastJudges(ctx: ServerContext): Promise<Judge[]> {
@@ -68,11 +55,6 @@ export async function readJudges(db: DatabaseOrTransaction, keyIdHex: string): P
 
 /** Upsert one judge. Matches judge.updateJudge: a new id counts toward the roster limit, and an existing token is kept. */
 export async function updateJudgeForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
-	const limited = await charge(ctx, 2);
-	if (limited) {
-		return limited;
-	}
-
 	const key = await requireScope(ctx.db, keyIdHex, JUDGES_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -107,11 +89,6 @@ export async function updateJudgeForApi(ctx: ServerContext, keyIdHex: string, bo
 
 /** Remove one judge and disconnect that judge's devices. Matches judge.removeJudge. */
 export async function removeJudgeForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
-	const limited = await charge(ctx, 4);
-	if (limited) {
-		return limited;
-	}
-
 	const key = await requireScope(ctx.db, keyIdHex, JUDGES_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -130,11 +107,6 @@ export async function removeJudgeForApi(ctx: ServerContext, keyIdHex: string, bo
 
 /** Replace the roster. Judges missing from the list are removed and disconnected. Matches judge.updateAllJudges. */
 export async function replaceJudgesForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
-	const limited = await charge(ctx, 1);
-	if (limited) {
-		return limited;
-	}
-
 	const key = await requireScope(ctx.db, keyIdHex, JUDGES_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -142,13 +114,6 @@ export async function replaceJudgesForApi(ctx: ServerContext, keyIdHex: string, 
 	const parsed = JudgeSchema.array().safeParse(body);
 	if (!parsed.success) {
 		return invalid('invalid_request');
-	}
-
-	if (parsed.data.length > 0) {
-		const limitedItems = await charge(ctx, parsed.data.length * 2);
-		if (limitedItems) {
-			return limitedItems;
-		}
 	}
 
 	try {

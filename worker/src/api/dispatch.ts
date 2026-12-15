@@ -29,14 +29,7 @@ function unauthorized(): Response {
 	return new Response('Unauthorized', { status: 401 });
 }
 
-/** Charge two reads before the key is checked. Runs before every public read. */
-async function withReadBudget(ctx: ServerContext, read: () => Promise<unknown | null>): Promise<Response> {
-	try {
-		await ctx.limits.consumeReadBudget(2);
-	} catch {
-		return new Response('Too Many Requests', { status: 429 });
-	}
-
+async function jsonOrUnauthorized(read: () => Promise<unknown | null>): Promise<Response> {
 	const body = await read();
 	if (!body) {
 		return unauthorized();
@@ -48,15 +41,15 @@ async function withReadBudget(ctx: ServerContext, read: () => Promise<unknown | 
 export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall): Promise<Response> {
 	switch (call.operation) {
 		case 'getEvent':
-			return withReadBudget(ctx, () => readEvent(ctx.db, call.keyIdHex));
+			return jsonOrUnauthorized(() => readEvent(ctx.db, call.keyIdHex));
 		case 'getTeams':
-			return withReadBudget(ctx, () => readTeams(ctx.db, call.keyIdHex));
+			return jsonOrUnauthorized(() => readTeams(ctx.db, call.keyIdHex));
 		case 'getAwardWinners':
-			return withReadBudget(ctx, () => readAwardWinners(ctx.db, call.keyIdHex));
+			return jsonOrUnauthorized(() => readAwardWinners(ctx.db, call.keyIdHex));
 		case 'getJudges':
-			return withReadBudget(ctx, () => readJudges(ctx.db, call.keyIdHex));
+			return jsonOrUnauthorized(() => readJudges(ctx.db, call.keyIdHex));
 		case 'getJudgeGroups':
-			return withReadBudget(ctx, () => readJudgeGroups(ctx.db, call.keyIdHex));
+			return jsonOrUnauthorized(() => readJudgeGroups(ctx.db, call.keyIdHex));
 		case 'updateJudge':
 			return updateJudgeForApi(ctx, call.keyIdHex, call.body);
 		case 'removeJudge':

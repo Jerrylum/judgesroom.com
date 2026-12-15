@@ -143,7 +143,6 @@ async function replaceFinalAwardNominations(tx: DatabaseOrTransaction, awardName
 }
 
 async function setJudgingStep(ctx: ServerContext, broadcast: RouterBroadcastProxy<ClientRouter>, step: JudgingStep): Promise<void> {
-	await ctx.limits.consumeWriteBudget(1);
 	await ctx.db.update(metadata).set({ judgingStep: step });
 	broadcast.onJudgingStepUpdate.notify(step);
 }
@@ -160,7 +159,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.mutation(async ({ ctx, input, session }) => {
 				assertAuthorship(ctx.auth, input.submission.judgeId);
 
-				await ctx.limits.consumeWriteBudget(3);
 				// insert or update (setWhere keeps judgeId sticky / blocks foreign overwrite)
 				const { submissionCache, isReviewedNewTeam } = await transaction(ctx.db, async (tx) => {
 					requireAuthoredUpsert(
@@ -222,7 +220,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.input(z.object({ id: z.uuidv4() }))
 			.output(EngineeringNotebookRubricSchema)
 			.query(async ({ ctx, input }) => {
-				await ctx.limits.consumeReadBudget(1);
 				const result = await ctx.db.select().from(engineeringNotebookRubrics).where(eq(engineeringNotebookRubrics.id, input.id));
 				return result[0] as EngineeringNotebookRubric;
 			}),
@@ -237,7 +234,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.mutation(async ({ ctx, input, session }) => {
 				assertAuthorship(ctx.auth, input.submission.judgeId);
 
-				await ctx.limits.consumeWriteBudget(3);
 				const { submissionCache, isReviewedNewTeam } = await transaction(ctx.db, async (tx) => {
 					requireAuthoredUpsert(
 						(
@@ -296,7 +292,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.input(z.object({ id: z.uuidv4() }))
 			.output(TeamInterviewRubricSchema)
 			.query(async ({ ctx, input }) => {
-				await ctx.limits.consumeReadBudget(1);
 				const result = await ctx.db.select().from(teamInterviewRubrics).where(eq(teamInterviewRubrics.id, input.id));
 				return result[0] as TeamInterviewRubric;
 			}),
@@ -305,7 +300,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.input(z.object({ judgeGroupIds: z.array(z.uuidv4()), exclusive: z.boolean() }))
 			.output(z.array(z.object({ judgeGroupId: z.uuidv4(), teamIds: z.array(z.uuidv4()) })))
 			.mutation(async ({ ctx, input, session }) => {
-				await ctx.limits.consumeWriteBudget(1 + input.judgeGroupIds.length);
 				return transaction(ctx.db, async (tx) => {
 					const judgeGroupIds = await subscribeJudgeGroupTopic(
 						tx,
@@ -330,7 +324,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 		updateAwardRanking: w.procedure
 			.input(z.object({ judgeGroupId: z.uuidv4(), teamId: z.uuidv4(), awardName: AwardNameSchema, ranking: RankSchema }))
 			.mutation(async ({ ctx, input, session }) => {
-				await ctx.limits.consumeWriteBudget(1);
 				// insert or update
 				await ctx.db
 					.insert(awardRankings)
@@ -349,7 +342,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.input(z.object({ judgeGroupIds: z.array(z.uuidv4()), exclusive: z.boolean() }))
 			.output(z.array(AwardRankingsFullUpdateSchema))
 			.mutation(async ({ ctx, input, session }) => {
-				await ctx.limits.consumeWriteBudget(1 + input.judgeGroupIds.length);
 				return transaction(ctx.db, async (tx) => {
 					const judgeGroupIds = await subscribeJudgeGroupTopic(
 						tx,
@@ -370,7 +362,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			.input(z.object({ judgeGroupIds: z.array(z.uuidv4()), exclusive: z.boolean() }))
 			.output(z.array(SubmissionCacheSchema))
 			.mutation(async ({ ctx, input, session }) => {
-				await ctx.limits.consumeWriteBudget(1 + input.judgeGroupIds.length);
 				return transaction(ctx.db, async (tx) => {
 					const judgeGroupIds = await subscribeJudgeGroupTopic(
 						tx,
@@ -392,7 +383,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 		nominateFinalAward: w.procedure
 			.input(z.object({ awardName: AwardNameSchema, teamId: z.uuidv4(), judgeGroupId: z.uuidv4().nullable() }))
 			.mutation(async ({ ctx, input, session }) => {
-				await ctx.limits.consumeWriteBudget(1);
 				await transaction(ctx.db, async (tx) => {
 					const lastRanking =
 						(
@@ -416,7 +406,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 		removeFromFinalAwardNominations: w.procedure
 			.input(z.object({ awardName: AwardNameSchema, teamId: z.uuidv4() }))
 			.mutation(async ({ ctx, input, session }) => {
-				await ctx.limits.consumeWriteBudget(1);
 				await transaction(ctx.db, async (tx) => {
 					await tx
 						.delete(finalAwardNominations)
@@ -428,7 +417,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			}),
 
 		updateFinalRankings: w.procedure.input(FinalAwardRankingUpdateSchema).mutation(async ({ ctx, input, session }) => {
-			await ctx.limits.consumeWriteBudget(1 + input.nominations.length);
 			await transaction(ctx.db, async (tx) => {
 				await replaceFinalAwardNominations(tx, input.awardName, input.nominations);
 			});
@@ -448,7 +436,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 				}
 
 				const weight = input.rankings.reduce((sum, ranking) => sum + 1 + ranking.nominations.length, 0);
-				await ctx.limits.consumeWriteBudget(Math.max(1, weight));
 
 				await transaction(ctx.db, async (tx) => {
 					for (const ranking of input.rankings) {
@@ -464,7 +451,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 		setAwardNoWinner: w.procedure
 			.input(z.object({ awardName: AwardNameSchema, noWinner: z.boolean() }))
 			.mutation(async ({ ctx, input, session }) => {
-				await ctx.limits.consumeWriteBudget(1);
 				await transaction(ctx.db, async (tx) => {
 					if (input.noWinner) {
 						await tx.insert(awardNoWinners).values({ awardName: input.awardName }).onConflictDoNothing();
@@ -480,7 +466,6 @@ export function buildJudgingRoute(w: WRPCRootObject<object, ServerContext, Recor
 			}),
 
 		startAwardDeliberation: w.procedure.mutation(async ({ ctx, session }) => {
-			await ctx.limits.consumeWriteBudget(1);
 			await ctx.db.update(metadata).set({ judgingStep: 'award_deliberations' });
 
 			session.broadcast<ClientRouter>().onAwardDeliberationStarted.notify();

@@ -59,7 +59,7 @@ The response `token` is the bearer key for the rest of this task. It starts with
 
 - `401`: the room is unknown, or access control is on and this link is not the Judge Advisor link. Ask for the Judge Advisor join link, the one that includes `auth`. Do not retry the same link.
 - `400` with `too_many_api_keys`: the room already has 10 keys. Ask the user to revoke one, then try once more.
-- `400` with `invalid_request`: fix the body. That rejection is not charged. An accepted body uses 2 writes before auth and the 10-key check, so `401` and `too_many_api_keys` still spend those 2 writes.
+- `400` with `invalid_request`: fix the body. A body that fails validation does not run the write.
 
 When the user has no join link and no key, give them these steps and stop until they paste one.
 
@@ -89,7 +89,7 @@ GET /api/v1/judges
 GET /api/v1/judge-groups
 ```
 
-Each of those uses 2 reads.
+Those reads share the room's credit budget. A small roster is cheap.
 
 From the event, note `judgingMethod`. `assigned` means teams are placed on judge groups before interviews. `walk_in` means teams walk in during the event. For `walk_in`, describe that and assign teams only when the user still wants them placed.
 
@@ -128,7 +128,7 @@ POST /api/v1/judge-groups
 { "id": "<uuid v4>", "name": "Group A" }
 ```
 
-A new id creates an empty group. An existing id updates that group's name and keeps its judges and team assignments. The 21st new group is rejected (`too_many_judge_groups`). This call uses 2 writes.
+A new id creates an empty group. An existing id updates that group's name and keeps its judges and team assignments. The 21st new group is rejected (`too_many_judge_groups`).
 
 Create or update one judge:
 
@@ -137,7 +137,7 @@ POST /api/v1/judges
 { "id": "<uuid v4>", "name": "Alex", "groupId": "<existing group id>" }
 ```
 
-The group must already exist (`unknown_judge_group` otherwise). The 101st judge is rejected (`too_many_judges`). This call uses 2 writes.
+The group must already exist (`unknown_judge_group` otherwise). The 101st judge is rejected (`too_many_judges`).
 
 Prefer this call over `PUT /api/v1/judges`. The PUT body is the complete roster: judges missing from it are removed, their devices are disconnected, and rubrics they scored are deleted. Use PUT only when the user asks to replace the whole roster.
 
@@ -150,7 +150,7 @@ POST /api/v1/judge-groups/assignments
 ]
 ```
 
-`teamId` is the id from `GET /api/v1/judge-groups`, matched by team `number`. An unknown team or group is rejected. This call uses 1 write before the body is checked, then 4 writes for each team after the body is accepted.
+`teamId` is the id from `GET /api/v1/judge-groups`, matched by team `number`. An unknown team or group is rejected.
 
 When the user wants the starter group removed, move every team off it first, then:
 
@@ -159,34 +159,23 @@ DELETE /api/v1/judge-groups
 { "judgeGroupId": "<starter group id>" }
 ```
 
-Deleting a group removes its judges and disconnects them, deletes rubrics those judges scored, and leaves its teams unassigned. The last group is rejected (`last_judge_group`). This call uses 4 writes. Ask the advisor to refresh the open room afterward.
+Deleting a group removes its judges and disconnects them, deletes rubrics those judges scored, and leaves its teams unassigned. The last group is rejected (`last_judge_group`). Ask the advisor to refresh the open room afterward.
 
 ## Later changes
 
 For a follow-up in the same room, read the room again and change only what the user asked for.
 
 - A new judge uses `POST /api/v1/judges` with a new id and an existing `groupId`.
-- Renaming a group uses `POST /api/v1/judge-groups` with that group's existing id and the new name (2 writes). Judges and team assignments stay on that group.
+- Renaming a group uses `POST /api/v1/judge-groups` with that group's existing id and the new name. Judges and team assignments stay on that group.
 - Moving a judge uses `POST /api/v1/judges` with that judge's existing id and the new `groupId`. The access token stays.
 - Moving teams uses `POST /api/v1/judge-groups/assignments` with the team ids from a fresh `GET /api/v1/judge-groups`.
-- Removing one judge uses `DELETE /api/v1/judges` with `{ "judgeId": "..." }` (4 writes) and drops rubrics that judge scored. Ask before removing a judge who may already have scored.
+- Removing one judge uses `DELETE /api/v1/judges` with `{ "judgeId": "..." }` and drops rubrics that judge scored. Ask before removing a judge who may already have scored.
 
 ## Limits
 
-Each room allows 500 reads and 500 writes per 60 seconds. A fixed charge is taken before the key and the body are checked. A list is charged for its judges or teams only after the body is accepted, so a body that fails validation uses 1 write.
+Each room holds 1,800,000 credits, refilled by 300,000 every 10 seconds, shared with the open room. One row read costs 1 credit. One row written costs 1,000 credits. Indexes make one logical row several billed writes, so a roster replace is about 1,000 credits per billed write row. A small GET is a handful of credits. There is no fixed credit price per endpoint.
 
-| Call                                    | Charge                                    |
-| --------------------------------------- | ----------------------------------------- |
-| Each GET listed above                   | 2 reads                                   |
-| `POST /api/v1/judges`                   | 2 writes                                  |
-| `DELETE /api/v1/judges`                 | 4 writes                                  |
-| `PUT /api/v1/judges`                    | 1 write, then 2 writes per accepted judge |
-| `POST /api/v1/judge-groups`             | 2 writes                                  |
-| `DELETE /api/v1/judge-groups`           | 4 writes                                  |
-| `POST /api/v1/judge-groups/assignments` | 1 write, then 4 writes per accepted team  |
-| `POST /api/v1/rooms/{roomId}/api-keys`  | 2 writes after the body is accepted       |
-
-On `429`, wait and retry the unfinished write. On `400`, fix the body or the plan. Do not delete groups or judges to make a retry succeed unless the user asked for that.
+`429` means the balance was already empty when the request started. The request that spends the last of the balance still succeeds. A large create leaves whatever balance remains, so later small requests still run. Credits return at 300,000 every 10 seconds. On `400`, fix the body or the plan. Do not delete groups or judges to make a retry succeed unless the user asked for that.
 
 ## Finish
 

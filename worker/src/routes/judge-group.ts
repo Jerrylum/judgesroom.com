@@ -223,7 +223,6 @@ export function buildJudgeGroupRoute(w: WRPCRootObject<object, ServerContext, Re
 				assertAuthenticatedJudgeAdvisor(ctx.auth);
 			}
 
-			await ctx.limits.consumeWriteBudget(2);
 			const result = await reassignTeam(ctx.db, input.teamId, input.toJudgeGroupId);
 			broadcastReassignUpdate(ctx.db, session, result);
 		}),
@@ -241,7 +240,6 @@ export function buildJudgeGroupRoute(w: WRPCRootObject<object, ServerContext, Re
 			}
 			if (input.assignments.length === 0) return;
 
-			await ctx.limits.consumeWriteBudget(Math.max(2, input.assignments.length));
 			const result = await randomlyAssignTeams(ctx.db, input.assignments);
 			broadcastReassignUpdate(ctx.db, session, result);
 		}),
@@ -250,7 +248,6 @@ export function buildJudgeGroupRoute(w: WRPCRootObject<object, ServerContext, Re
 				assertAuthenticatedJudgeAdvisor(ctx.auth);
 			}
 
-			await ctx.limits.consumeWriteBudget(1);
 			const result = await renameJudgeGroup(ctx.db, input.id, input.name);
 			if (result === 'missing') {
 				throw new WRPCError('Judge group not found');
@@ -268,7 +265,6 @@ export function buildJudgeGroupRoute(w: WRPCRootObject<object, ServerContext, Re
 				assertAuthenticatedJudgeAdvisor(ctx.auth);
 			}
 
-			await ctx.limits.consumeWriteBudget(2);
 			await assertJudgeGroupCanBeSaved(ctx.db, input.id);
 			await upsertJudgeGroup(ctx.db, input.id, input.name);
 
@@ -289,7 +285,6 @@ export function buildJudgeGroupRoute(w: WRPCRootObject<object, ServerContext, Re
 				throw new WRPCError("A Judges' Room keeps at least one judge group", LAST_JUDGE_GROUP);
 			}
 
-			await ctx.limits.consumeWriteBudget(4);
 			const result = await removeJudgeGroup(ctx.db, input.judgeGroupId);
 			if (result.status !== 'removed') {
 				throw new WRPCError(

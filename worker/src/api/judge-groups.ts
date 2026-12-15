@@ -13,7 +13,6 @@ import {
 import { asc } from 'drizzle-orm';
 import { findApiKeyByKeyId, markApiKeyUsed } from '../api-keys-store';
 import { judgeGroups, teams } from '../db/schema';
-import { TOO_MANY_REQUESTS } from '../rate-limit';
 import { broadcastDeviceListUpdate } from '../routes/device';
 import { getRoomState } from '../routes/essential';
 import { assertJudgeGroupCanBeSaved, getJudgeGroups, reassignTeamInTx, removeJudgeGroup, upsertJudgeGroup } from '../routes/judge-group';
@@ -40,18 +39,6 @@ async function requireScope(
 		return null;
 	}
 	return key;
-}
-
-async function charge(ctx: ServerContext, weight: number): Promise<Response | null> {
-	try {
-		await ctx.limits.consumeWriteBudget(weight);
-		return null;
-	} catch (error) {
-		if (error instanceof WRPCError && error.code === TOO_MANY_REQUESTS) {
-			return new Response('Too Many Requests', { status: 429 });
-		}
-		throw error;
-	}
 }
 
 /** Groups, the judges inside each one, and teams that still need a group. */
@@ -113,11 +100,6 @@ export async function readJudgeGroups(db: DatabaseOrTransaction, keyIdHex: strin
  * An existing id keeps its judges and team assignments and does not count toward the room limit.
  */
 export async function updateJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
-	const limited = await charge(ctx, 2);
-	if (limited) {
-		return limited;
-	}
-
 	const key = await requireScope(ctx.db, keyIdHex, JUDGE_GROUPS_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -166,11 +148,6 @@ export async function updateJudgeGroupForApi(ctx: ServerContext, keyIdHex: strin
  * Judges in the group, and rubrics scored by those judges, are deleted by the group foreign keys.
  */
 export async function removeJudgeGroupForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
-	const limited = await charge(ctx, 4);
-	if (limited) {
-		return limited;
-	}
-
 	const key = await requireScope(ctx.db, keyIdHex, JUDGE_GROUPS_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -200,11 +177,6 @@ export async function removeJudgeGroupForApi(ctx: ServerContext, keyIdHex: strin
 
 /** Move one or many teams onto judge groups that already exist. */
 export async function reassignJudgeGroupTeamsForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
-	const limited = await charge(ctx, 1);
-	if (limited) {
-		return limited;
-	}
-
 	const key = await requireScope(ctx.db, keyIdHex, JUDGE_GROUPS_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -212,13 +184,6 @@ export async function reassignJudgeGroupTeamsForApi(ctx: ServerContext, keyIdHex
 	const parsed = ReassignJudgeGroupTeamsRequestSchema.safeParse(body);
 	if (!parsed.success) {
 		return invalid('invalid_request');
-	}
-
-	if (parsed.data.length > 0) {
-		const limitedItems = await charge(ctx, parsed.data.length * 4);
-		if (limitedItems) {
-			return limitedItems;
-		}
 	}
 
 	const seen = new Set<string>();
