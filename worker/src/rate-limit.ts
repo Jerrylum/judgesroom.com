@@ -78,6 +78,9 @@ export class RoomCreditBudget {
 			this.dirty = true;
 		}
 
+		// TEST ONLY
+		// console.log('balance', this.balance, this.unsavedSpend, read, written);
+
 		if (!this.warned && before > WARN_BALANCE && this.balance <= WARN_BALANCE) {
 			this.warned = true;
 			console.log(
