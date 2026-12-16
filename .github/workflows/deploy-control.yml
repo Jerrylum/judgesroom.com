@@ -1,0 +1,66 @@
+# Deploy the Control Room when a control-v* tag is pushed.
+# control-v1.0.0 → production. control-v1.0.0-beta.1 → beta.
+# These tags do not match the room Worker v* workflows.
+# Release the room Worker first so RoomAdmin and the directory exist, then this Worker.
+# The SvelteKit adapter selects the Wrangler environment at build time.
+# Deploy the generated config; do not pass --env to wrangler deploy.
+# echo '{ "ref": "refs/tags/control-v1.0.0-beta.1" }' > .event-file.json
+# act -P ubuntu-26.04=catthehacker/ubuntu:act-latest --eventpath .event-file.json -W .github/workflows/deploy-control.yml
+
+name: Tagged Deploy Control Room
+
+on:
+  push:
+    tags:
+      - "control-v*"
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Cloudflare environment
+        required: true
+        type: choice
+        options:
+          - beta
+          - production
+
+jobs:
+  build-and-deploy-control:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install -g bun
+      - run: bun remove better-sqlite3
+      - run: bun install
+      - name: Pick Cloudflare environment
+        id: cf
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            echo "env=${{ inputs.environment }}" >> "$GITHUB_OUTPUT"
+          elif [[ "${GITHUB_REF_NAME}" == *-beta.* ]]; then
+            echo "env=beta" >> "$GITHUB_OUTPUT"
+          else
+            echo "env=production" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build Control Room
+        run: bun run build
+        working-directory: control
+        env:
+          CLOUDFLARE_ENV: ${{ steps.cf.outputs.env }}
+      - name: Check the built Worker target
+        run: bun run scripts/check-control-build.ts ${{ steps.cf.outputs.env }}
+      - name: Deploy Control Room (act dry-run)
+        if: github.actor == 'nektos/act'
+        run: bunx wrangler deploy --dry-run --config .svelte-kit/cloudflare/worker/wrangler.json
+        working-directory: control
+      - name: Deploy Control Room
+        if: github.actor != 'nektos/act'
+        uses: cloudflare/wrangler-action@v4.1.3
+        with:
+          workingDirectory: ${{ github.workspace }}/control
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config .svelte-kit/cloudflare/worker/wrangler.json
+          packageManager: bun

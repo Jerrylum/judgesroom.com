@@ -162,6 +162,7 @@ function writePackagedWranglerConfig(dest: string) {
 	text = text.replace(/\t"\$schema":[^\n]+\n/, '');
 	text = text.replace('"main": "src/index.ts"', '"main": "index.js"');
 	text = text.replaceAll('"directory": "../web/build"', '"directory": "../web"');
+	text = text.replace(/^[ \t]*"d1_databases": \[\n(?:.*\n)*?[ \t]*\],\n/gm, '');
 	if (!text.includes('"send_metrics"')) {
 		text = text.replace('"name": "judgesroom-com"', '"name": "judgesroom-com",\n\t"send_metrics": false');
 	}

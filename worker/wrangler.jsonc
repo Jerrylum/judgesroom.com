@@ -47,6 +47,14 @@
 					"preview_bucket_name": "judgesroom-team-photos-preview"
 				}
 			],
+			"d1_databases": [
+				{
+					"binding": "ROOM_DIRECTORY",
+					"database_name": "judgesroom-directory-development",
+					"database_id": "0bb6eb91-2484-4a18-bb4c-026510093ee7",
+					"migrations_dir": "directory/migrations"
+				}
+			],
 			"services": [
 				{
 					"binding": "CACHED_MEDIA",
@@ -102,6 +110,14 @@
 					"preview_bucket_name": "judgesroom-team-photos-preview"
 				}
 			],
+			"d1_databases": [
+				{
+					"binding": "ROOM_DIRECTORY",
+					"database_name": "judgesroom-directory-beta",
+					"database_id": "0eb26f60-5659-4084-882a-7f8ffae1a42e",
+					"migrations_dir": "directory/migrations"
+				}
+			],
 			"services": [
 				{
 					"binding": "CACHED_MEDIA",
@@ -154,6 +170,14 @@
 				{
 					"binding": "TEAM_PHOTOS",
 					"bucket_name": "judgesroom-team-photos"
+				}
+			],
+			"d1_databases": [
+				{
+					"binding": "ROOM_DIRECTORY",
+					"database_name": "judgesroom-directory-production",
+					"database_id": "dc76f7a9-d4b0-43f8-a623-863d942a7790",
+					"migrations_dir": "directory/migrations"
 				}
 			],
 			"services": [

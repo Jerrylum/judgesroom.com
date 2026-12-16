@@ -1,0 +1,52 @@
+{
+	"$schema": "../node_modules/wrangler/config-schema.json",
+	"name": "judgesroom-control",
+	"compatibility_date": "2026-07-29",
+	"compatibility_flags": ["nodejs_compat"],
+	"preview_urls": false,
+	"assets": {
+		"directory": ".svelte-kit/cloudflare",
+		"binding": "ASSETS"
+	},
+	"observability": {
+		"enabled": true,
+		"traces": {
+			"enabled": true
+		}
+	},
+	"services": [
+		{
+			"binding": "ROOM_ADMIN",
+			"service": "judgesroom-com-development",
+			"entrypoint": "RoomAdmin"
+		}
+	],
+	"env": {
+		"beta": {
+			"preview_urls": false,
+			"vars": {
+				"CONTROL_ACCESS": "required"
+			},
+			"services": [
+				{
+					"binding": "ROOM_ADMIN",
+					"service": "judgesroom-com-beta",
+					"entrypoint": "RoomAdmin"
+				}
+			]
+		},
+		"production": {
+			"preview_urls": false,
+			"vars": {
+				"CONTROL_ACCESS": "required"
+			},
+			"services": [
+				{
+					"binding": "ROOM_ADMIN",
+					"service": "judgesroom-com-production",
+					"entrypoint": "RoomAdmin"
+				}
+			]
+		}
+	}
+}

@@ -11,7 +11,7 @@ const CreateRoomBodySchema = StarterKitSchema.extend({
 });
 
 export interface CreateRoomStub {
-	createJudgesRoom(input: StarterKit): Promise<ClientAuthentication>;
+	createJudgesRoom(input: StarterKit, roomId: string): Promise<ClientAuthentication>;
 }
 
 export interface CreateRoomNamespace {
@@ -58,16 +58,15 @@ export async function handleCreateRoom(
 	const { turnstileToken: _turnstile, ...starterKit } = parsed.data;
 	const roomId = generateRoomId();
 	try {
-		const authentication = await namespace.get(namespace.idFromName(roomId)).createJudgesRoom(starterKit);
+		const authentication = await namespace.get(namespace.idFromName(roomId)).createJudgesRoom(starterKit, roomId);
 		return withCreateCors(request, Response.json({ roomId, authentication }));
 	} catch (error) {
 		const message = error instanceof Error ? error.message : 'Failed to create room';
-		const status =
-			message.includes('already exists')
-				? 409
-				: isWRPCError(error) && (error.code === TOO_MANY_JUDGES || error.code === TOO_MANY_JUDGE_GROUPS)
-					? 400
-					: 500;
+		const status = message.includes('already exists')
+			? 409
+			: isWRPCError(error) && (error.code === TOO_MANY_JUDGES || error.code === TOO_MANY_JUDGE_GROUPS)
+				? 400
+				: 500;
 		return withCreateCors(request, new Response(message, { status }));
 	}
 }

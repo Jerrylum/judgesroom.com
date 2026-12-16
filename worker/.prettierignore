@@ -3,3 +3,4 @@ package.json
 worker-configuration.d.ts
 wrangler.jsonc
 drizzle/migrations/
+directory/migrations/

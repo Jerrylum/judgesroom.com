@@ -74,6 +74,8 @@ On the host computer, open the printed LAN URL (`http://<lan-ip>:8787`) before y
 
 Room data is stored in `data/` next to the start script. After the event, destroy the room in the app, or delete the `data/` folder. You can keep the app for the next event.
 
+The standalone zip does not include the Control Room. Packaging removes every `d1_databases` block, so the running app has no `ROOM_DIRECTORY` binding and does not write a directory row. Each room still keeps its own Durable Object SQLite database, and creating a room still returns that room to its creator.
+
 ### Run from source-code (advanced)
 
 Use this if you are developing judgesroom.com or you want to run the Worker yourself instead of the standalone zip.
@@ -141,6 +143,15 @@ Or, after `web` is already built:
 cd worker && bun run deploy
 ```
 
+The production config includes a D1 binding, and `wrangler deploy` refuses that binding until it has a `database_id`. That database is only the room directory. From `worker/`, create it once, paste the printed `database_id` into the production `d1_databases` entry, then apply the migrations before `bun run deploy`:
+
+```bash
+bunx wrangler d1 create judgesroom-directory-production
+bunx wrangler d1 migrations apply judgesroom-directory-production --env production --remote
+```
+
+Skip the directory, and remove the production `d1_databases` block instead. Do not create the database in that case. Room creation still succeeds without it. The Control Room is a separate Worker and is not part of `bun run deploy`.
+
 Set two Worker secrets for that deployment. For a beta deployment, use `--env beta` on both commands. For local `wrangler dev`, add the same names to `worker/.dev.vars`.
 
 `ROOM_API_TOKEN_SEAL_KEY` seals a room's VEX Events API Token. The script prints a new 32-byte key and does not save it.
@@ -181,6 +192,10 @@ bunx wrangler r2 bucket lifecycle add judgesroom-team-photos \
 
 When a Judges' Room is destroyed, the Worker deletes that room's photo objects (keyed by photo id) and purges their cache tags.
 
+## Control Room
+
+The hosted room list is documented in [control/README.md](control/README.md).
+
 ## How judgesroom.com aligns with GRSF Competition Judge Guide
 
 - Confidentiality: Deliberation notes, rankings, and materials stay inside the Judges' Room; easy to delete at event end.
@@ -190,18 +205,30 @@ When a Judges' Room is destroyed, the Worker deletes that room's photo objects (
 
 ## Development
 
-### Install
+Prerequisites are Bun and Node.js. Node is what Wrangler runs on. From the repository root:
 
 ```bash
 bun install
 ```
 
-### Run
+Create `worker/.dev.vars` when you want the local Worker to behave like a hosted one. These names are optional. Leave `TURNSTILE_SECRET_KEY` unset and room creation skips the Turnstile check. Leave `ROOM_API_TOKEN_SEAL_KEY` unset and this process does not mint room API token seals. Leave `PRIVATE_ROBOTEVENTS_TOKENS` unset and the browser fetches VEX Events itself. Generate a seal key with `bun run room-api-token-seal-key` from the repository root, then put the printed value in `.dev.vars`. Do not commit that file.
+
+Apply the local room directory once, and again after `bun run db:generate:directory` adds a new SQL file. From `worker/`:
+
+```bash
+bunx wrangler d1 migrations apply judgesroom-directory-development --env development --local
+```
+
+That command creates the `rooms` table in the local D1 database. It does not migrate a room's Durable Object database. Those migrations live in `worker/drizzle/` and run inside the Durable Object when a room opens.
+
+Start the site and the room Worker in two terminals:
 
 ```bash
 cd web && bun run dev
 cd worker && bun run dev
 ```
+
+The Worker listens on port 8787. Open the URL printed by the web app. To list new local rooms, leave the Worker running and start the Control Room from `control/` with `bun run dev`. Local development does not require Cloudflare Access. Skip the Control Room when you are only working on a Judges' Room. A missing directory table is logged, and the room is still created.
 
 ### Pack Standalone
 
@@ -215,7 +242,8 @@ bun run pack:standalone -- --target macos-arm64
 - `protocol`: Zod schemas and shared types for the room, awards, and VEX Events cache
 - `robotevents`: Shared VEX Events download. The web app and the Worker both call it. Event 59999, the demo room, is bundled here and is returned without calling VEX Events
 - `web`: SvelteKit UI built to a static site. It talks to the Worker over HTTP and WebSocket. A room download uses the browser's public token pool when the room has no token of its own and the server has no private pool. Otherwise the browser asks the Worker to download
-- `worker`: Cloudflare Worker. One Durable Object per Judges' Room holds the room's SQLite database and its WebSocket connections. In production the Worker also serves the static site. Team photos are stored in R2
+- `worker`: Cloudflare Worker. One Durable Object per Judges' Room holds the room's SQLite database and its WebSocket connections. In production the Worker also serves the static site. Team photos are stored in R2. New hosted rooms also write a public directory row to D1
+- `control`: Access-protected Control Room. It lists that directory through a private `RoomAdmin` binding and does not wake a room
 - `@jerrylum/wrpc`: Bidirectional, type-safe WebSocket RPC (npm), used by `web` and `worker`
 
 Key configs: `worker/wrangler.jsonc`, `worker/drizzle.config.ts`

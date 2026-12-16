@@ -12,6 +12,7 @@
 		"check": "tsc --noEmit",
 		"lint": "prettier --check . && eslint .",
 		"db:generate": "drizzle-kit generate --name migration",
+		"db:generate:directory": "drizzle-kit generate --config drizzle.directory.config.ts --name migration",
 		"db:generate-overwrite": "rm -rf drizzle/migrations/meta && rm -rf drizzle/migrations/*.sql && drizzle-kit generate --name migration",
 		"test:unit": "vitest",
 		"test": "bun run test:unit -- --run"

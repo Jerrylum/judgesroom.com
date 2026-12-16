@@ -30,6 +30,7 @@ import { incomingMessageTooLargeResponse, isIncomingWebSocketMessageTooLarge } f
 import { sqliteRoomWasInitialized } from './durable-room-state';
 import { EMPTY_ROOM_TTL_MS, retentionDecision } from './retention';
 import { handleCreateRoom } from './create-room';
+import { directoryRecord, publishNewRoom } from './directory/directory';
 import { createJudgesRoomRecord } from './routes/handshake';
 import {
 	loadCreditDebt,
@@ -46,6 +47,7 @@ import { readRobotEventsApiToken } from './secret-vault';
 import { resolveClientAuthentication } from './access/tokens';
 
 export { CachedMedia } from './media/cached-media';
+export { RoomAdmin } from './directory/admin';
 
 function parseIntention(request: Request): ConnectIntention | null {
 	const url = new URL(request.url);
@@ -146,10 +148,20 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	}
 
 	/** Initialize a new room and write its starter kit. The HTTP handler verifies Turnstile before calling this. */
-	async createJudgesRoom(input: StarterKit): Promise<ClientAuthentication> {
+	async createJudgesRoom(input: StarterKit, roomId: string): Promise<ClientAuthentication> {
 		try {
 			await this.initializeRoom();
-			return await createJudgesRoomRecord(this.db, input);
+			const authentication = await createJudgesRoomRecord(this.db, input);
+			await publishNewRoom(
+				this.env.ROOM_DIRECTORY,
+				directoryRecord({
+					durableObjectId: this.ctx.id.toString(),
+					roomId,
+					starterKit: input,
+					createdAt: Date.now()
+				})
+			);
+			return authentication;
 		} finally {
 			await this.persistCreditDebt();
 		}

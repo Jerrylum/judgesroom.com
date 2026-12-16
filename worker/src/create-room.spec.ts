@@ -57,9 +57,9 @@ function createRequest(body: unknown, headers?: HeadersInit): Request {
 	});
 }
 
-function createNamespace(): { namespace: CreateRoomNamespace; calls: string[]; captured: { input: unknown } } {
+function createNamespace(): { namespace: CreateRoomNamespace; calls: string[]; captured: { input: unknown; roomId?: string } } {
 	const calls: string[] = [];
-	const captured: { input: unknown } = { input: undefined };
+	const captured: { input: unknown; roomId?: string } = { input: undefined };
 	const namespace: CreateRoomNamespace = {
 		idFromName(name) {
 			calls.push(`id:${name}`);
@@ -68,9 +68,10 @@ function createNamespace(): { namespace: CreateRoomNamespace; calls: string[]; c
 		get(id) {
 			calls.push(`get:${JSON.stringify(id)}`);
 			return {
-				createJudgesRoom: async (input) => {
+				createJudgesRoom: async (input, roomId) => {
 					calls.push('create');
 					captured.input = input;
+					captured.roomId = roomId;
 					return { isAccessControlled: true, authToken: 'abcdefghijkl', role: 'judge_advisor' };
 				}
 			};
@@ -177,6 +178,7 @@ describe('handleCreateRoom', () => {
 		expect(calls[0]).toBe(`id:${created.roomId}`);
 		expect(calls).toContain('create');
 		expect(captured.input).toEqual(starterKit);
+		expect(captured.roomId).toBe(created.roomId);
 	});
 
 	it('creates a room without siteverify when the secret is blank', async () => {
