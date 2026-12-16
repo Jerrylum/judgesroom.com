@@ -2,12 +2,13 @@ import { DurableObject } from 'cloudflare:workers';
 import { createWebSocketHandler } from '@jerrylum/wrpc/server';
 import { ConnectionCloseCode } from '@jerrylum/wrpc/client';
 import { ServerRouter, serverRouter, type ServerContext } from './server-router';
+import { count } from 'drizzle-orm';
 import { drizzle, DrizzleSqliteDODatabase } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../drizzle/migrations';
 import { broadcastDeviceListUpdate } from './routes/device';
 import { shouldClearTopicsOnSocketClose, unsubscribeTopics } from './routes/subscriptions';
-import { metadata } from './db/schema';
+import { judges, metadata, teams } from './db/schema';
 import { completePhotoUpload, getPhotoObject, listUploads } from './routes/media';
 import { createPhotosBucket } from './media/r2';
 import type { PhotosBucket } from './media/types';
@@ -30,7 +31,7 @@ import { incomingMessageTooLargeResponse, isIncomingWebSocketMessageTooLarge } f
 import { sqliteRoomWasInitialized } from './durable-room-state';
 import { EMPTY_ROOM_TTL_MS, retentionDecision } from './retention';
 import { handleCreateRoom } from './create-room';
-import { directoryRecord, publishNewRoom } from './directory/directory';
+import { publishNewRoom, RoomDirectory } from './directory/directory';
 import { createJudgesRoomRecord } from './routes/handshake';
 import {
 	loadCreditDebt,
@@ -152,15 +153,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		try {
 			await this.initializeRoom();
 			const authentication = await createJudgesRoomRecord(this.db, input);
-			await publishNewRoom(
-				this.env.ROOM_DIRECTORY,
-				directoryRecord({
-					durableObjectId: this.ctx.id.toString(),
-					roomId,
-					starterKit: input,
-					createdAt: Date.now()
-				})
-			);
+			await this.syncDirectory({ roomId, createdAt: Date.now() });
 			return authentication;
 		} finally {
 			await this.persistCreditDebt();
@@ -202,13 +195,60 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		return saveCreditDebt(this.ctx.storage, this.budget);
 	}
 
+	/** Read the live public fields and upsert the directory row. A missing binding does not write. */
+	async syncDirectory(options?: { roomId?: string; createdAt?: number }): Promise<void> {
+		if (!this.env.ROOM_DIRECTORY) {
+			return;
+		}
+		try {
+			const [meta] = await this.db
+				.select({
+					eventName: metadata.eventName,
+					program: metadata.program,
+					sku: metadata.robotEventsSku,
+					divisionId: metadata.divisionId,
+					updatedAt: metadata.updatedAt
+				})
+				.from(metadata)
+				.limit(1);
+			if (!meta) {
+				return;
+			}
+			const [judgeRow] = await this.db.select({ value: count() }).from(judges);
+			const [teamRow] = await this.db.select({ value: count() }).from(teams);
+			const stored = (await this.ctx.storage.get('wrpc-data')) as { roomId?: string | null } | undefined;
+			const roomId = options?.roomId ?? stored?.roomId ?? null;
+			await publishNewRoom(this.env.ROOM_DIRECTORY, {
+				durableObjectId: this.ctx.id.toString(),
+				roomId: roomId || null,
+				eventName: meta.eventName,
+				program: meta.program,
+				sku: meta.sku,
+				divisionId: meta.divisionId,
+				judgeCount: judgeRow?.value ?? 0,
+				teamCount: teamRow?.value ?? 0,
+				createdAt: options?.createdAt ?? null,
+				updatedAt: meta.updatedAt instanceof Date ? meta.updatedAt.getTime() : null,
+				syncedAt: Date.now()
+			});
+		} catch (error) {
+			console.error(
+				JSON.stringify({
+					event: 'room_directory_publish_failed',
+					message: error instanceof Error ? error.message : 'directory publish failed'
+				})
+			);
+		}
+	}
+
 	private httpServerContext(): ServerContext {
 		return {
 			db: this.db,
 			network: this.network,
 			photos: this.photos,
 			auth: Authentication.unauthenticated(),
-			robotEvents: this.robotEventsEnv()
+			robotEvents: this.robotEventsEnv(),
+			directory: new RoomDirectory(() => this.syncDirectory())
 		};
 	}
 
@@ -234,7 +274,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 					ws.serializeAttachment({ ...current.data, authentication: nextAuthentication } satisfies WsAttachment);
 				}
 			}),
-			robotEvents: this.robotEventsEnv()
+			robotEvents: this.robotEventsEnv(),
+			directory: new RoomDirectory(() => this.syncDirectory())
 		};
 	}
 

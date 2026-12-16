@@ -6,4 +6,9 @@ interface Env {
 	PRIVATE_ROBOTEVENTS_TOKENS?: string;
 	/** Absent when the packaged self-host config strips the directory binding. */
 	ROOM_DIRECTORY?: D1Database;
+	/** Worker secret. Used to list existing rooms. The browser never receives it. */
+	CLOUDFLARE_API_TOKEN?: string;
+	CLOUDFLARE_ACCOUNT_ID?: string;
+	/** Durable Object namespace id for WebSocketHibernationServer. */
+	ROOM_NAMESPACE_ID?: string;
 }

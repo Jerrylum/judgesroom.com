@@ -166,6 +166,7 @@ export async function removeJudgeGroupForApi(ctx: ServerContext, keyIdHex: strin
 		return invalid('last_judge_group');
 	}
 
+	await ctx.directory.sync();
 	if (removed.removedJudgeIds.length > 0) {
 		await Promise.all(removed.removedJudgeIds.map((judgeId) => ctx.network.kickJudge(judgeId)));
 		await broadcastDeviceListUpdate(ctx, notificationClientSource(ctx.network));

@@ -10,6 +10,7 @@ import type { Network, ClientData } from '@jerrylum/wrpc/server';
 import type { Award } from '@judgesroom.com/protocol/src/award';
 import type { TeamData, TeamInfo } from '@judgesroom.com/protocol/src/team';
 import { JudgesRoomNetwork } from './network/judges-room-network';
+import type { Directory } from './directory/directory';
 import path from 'path';
 
 /**
@@ -112,6 +113,11 @@ function createMockPhotosBucket(): PhotosBucket {
 	};
 }
 
+/** Test context. sync() does nothing, so room tests do not write a directory row. */
+export class InactiveDirectory implements Directory {
+	async sync(): Promise<void> {}
+}
+
 export function createTestServerContext(): ServerContext & { cleanup: () => void } {
 	const { db, cleanup } = createTestDatabase();
 
@@ -171,6 +177,7 @@ export function createTestServerContext(): ServerContext & { cleanup: () => void
 		photos: createMockPhotosBucket(),
 		auth: Authentication.unauthenticated(),
 		robotEvents: {},
+		directory: new InactiveDirectory(),
 		cleanup
 	};
 }

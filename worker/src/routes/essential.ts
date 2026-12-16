@@ -240,7 +240,6 @@ export function buildEssentialRoute(w: WRPCRootObject<object, ServerContext, Rec
 						}
 					: undefined;
 
-
 			if (turningOnAuthentication) {
 				// If this ACK fails, leave the AC flag and attachment unchanged.
 				await session
@@ -272,6 +271,7 @@ export function buildEssentialRoute(w: WRPCRootObject<object, ServerContext, Rec
 			}
 
 			const movedCaches = await updateEssentialData(ctx.db, input);
+			await ctx.directory.sync();
 			if (movedCaches.length > 0) {
 				void broadcastTopic(ctx.db, 'submissions', session, async (client) => client.onSubmissionCacheUpdate.notify(movedCaches));
 			}

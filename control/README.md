@@ -1,6 +1,6 @@
 # Control Room
 
-The Control Room is a separate Worker at `control.judgesroom.com`. It lists rooms created after this release. It does not list older rooms, and it does not suspend, delete, or change a room. The public site has no admin route. `RoomAdmin` is a private service binding from the Control Room to the room Worker.
+The Control Room is a separate Worker at `control.judgesroom.com`. It lists public room fields. It does not suspend, delete, or change a room. The public site has no admin route. `RoomAdmin` is a private service binding from the Control Room to the room Worker.
 
 Self-hosting is unchanged. The standalone package strips the directory binding, and a missing `ROOM_DIRECTORY` binding still returns the new room to its creator.
 
@@ -19,7 +19,25 @@ From this directory, start the Control Room. Leave the room Worker running so th
 bun run dev
 ```
 
-Local development leaves `CONTROL_ACCESS` unset, so the page does not require Cloudflare Access. Open the URL Vite prints. The table shows the event name, room id, judge count, team count, and creation time. An empty list says that rooms created before this release are not listed yet.
+Local development leaves `CONTROL_ACCESS` unset, so the page does not require Cloudflare Access. Open the URL Vite prints. The table shows the event name, SKU, room id, judge count, team count, and creation time. A SKU links to its page on VEX Events. A room that was stored but never joined has a blank room id. A room created before the directory stored a creation time shows Unknown.
+
+The Backfill button calls `RoomAdmin.backfillPage()`. Local development has no Cloudflare API token, so the button reports that backfill is not configured. The page logic is covered by the room Worker tests: it stores the cursor, skips empty objects, and a finished cursor does not sync again.
+
+## Beta backfill
+
+Run this on beta after the directory migration is applied and the new room Worker is deployed. Leave production until the beta list looks right. This backfill only reads room metadata. It does not copy photos.
+
+The API token is a secret on the room Worker, `judgesroom-com-beta`. The Control Room page never receives it. From `worker/`:
+
+```bash
+bunx wrangler secret put CLOUDFLARE_API_TOKEN --env beta
+bunx wrangler secret put CLOUDFLARE_ACCOUNT_ID --env beta
+bunx wrangler secret put ROOM_NAMESPACE_ID --env beta
+```
+
+`ROOM_NAMESPACE_ID` is the Durable Object namespace id for `WebSocketHibernationServer` on that environment. Create the API token with permission to list Durable Objects in the account. Do not commit the token or the namespace id.
+
+Open the beta Control Room and press Backfill. Each press reads at most five stored rooms and reports how many were read and whether another page remains. Repeat until it says no further pages. A room page Refresh reads that one room again after an event or roster change. Do not run the same backfill against production in this step.
 
 ## Hosted directory
 

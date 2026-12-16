@@ -293,6 +293,7 @@ export function buildJudgeGroupRoute(w: WRPCRootObject<object, ServerContext, Re
 				);
 			}
 
+			await ctx.directory.sync();
 			if (result.removedJudgeIds.length > 0) {
 				await Promise.all(result.removedJudgeIds.map((judgeId) => ctx.network.kickJudge(judgeId)));
 				broadcastDeviceListUpdate(ctx, session);

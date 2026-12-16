@@ -15,6 +15,7 @@ import { buildRobotEventsRoute } from './routes/robotevents';
 import { buildApiKeysRoute } from './routes/api-keys';
 import type { PhotosBucket } from './media/types';
 import type { RobotEventsRefetchEnv } from './api/robotevents-fetch';
+import type { Directory } from './directory/directory';
 
 export interface ServerContext {
 	db: DrizzleSqliteDODatabase;
@@ -22,6 +23,7 @@ export interface ServerContext {
 	photos: PhotosBucket;
 	auth: Authentication;
 	robotEvents: RobotEventsRefetchEnv;
+	directory: Directory;
 }
 
 export type Transaction = Parameters<Parameters<DrizzleSqliteDODatabase['transaction']>[0]>[0];

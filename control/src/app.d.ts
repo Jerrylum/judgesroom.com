@@ -5,14 +5,26 @@ declare global {
 		// interface Error {}
 		// interface Locals {}
 		interface PageData {
-			rooms: RoomDirectoryListItem[];
+			rooms?: RoomDirectoryListItem[];
+			room?: RoomDirectoryListItem | null;
 		}
 		// interface PageState {}
 		// interface Platform {}
 	}
 
+	interface BackfillPageResult {
+		configured: boolean;
+		read: number;
+		skipped: number;
+		done: boolean;
+		error?: string;
+	}
+
 	interface RoomAdminBinding {
 		listRooms(): Promise<RoomDirectoryListItem[]>;
+		getRoom(durableObjectId: string): Promise<RoomDirectoryListItem | null>;
+		refreshRoom(durableObjectId: string): Promise<RoomDirectoryListItem | null>;
+		backfillPage(): Promise<BackfillPageResult>;
 	}
 
 	interface Env {

@@ -1,21 +1,40 @@
 <script lang="ts">
-	let { data } = $props();
+	import { formatRoomId, formatTimestamp, vexEventsUrl } from '#lib/room-fields.ts';
 
-	function createdAt(value: number): string {
-		return new Date(value).toISOString().replace('T', ' ').slice(0, 16);
-	}
+	let { data, form } = $props();
+
+	const backfill = $derived(form?.backfill);
+	const rooms = $derived(data.rooms ?? []);
 </script>
 
 <main class="mx-auto max-w-5xl px-6 py-10">
 	<h1 class="text-2xl font-semibold text-neutral-950">Rooms</h1>
-	<p class="mt-2 text-sm text-neutral-600">Rooms created since this release.</p>
-	{#if data.rooms.length === 0}
-		<p class="mt-8 text-neutral-800">No rooms yet. Rooms created before this release are not listed yet.</p>
+	<p class="mt-2 text-sm text-neutral-600">Public room fields. Refresh a room after its event or roster changes.</p>
+	<form method="POST" action="?/backfill" class="mt-6">
+		<button class="rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">
+			Backfill
+		</button>
+	</form>
+	{#if backfill}
+		<p class="mt-3 text-sm text-neutral-700">
+			{#if !backfill.configured}
+				Backfill is not configured on this Worker.
+			{:else if backfill.error}
+				{backfill.error}
+			{:else}
+				Read {backfill.read} room{backfill.read === 1 ? '' : 's'}.
+				{backfill.done ? 'No further pages.' : 'Another page remains.'}
+			{/if}
+		</p>
+	{/if}
+	{#if rooms.length === 0}
+		<p class="mt-8 text-neutral-800">No rooms yet. Rooms created before this release are not listed until a backfill reads them.</p>
 	{:else}
 		<table class="mt-8 w-full border-collapse text-left text-sm">
 			<thead class="border-b border-neutral-300 text-neutral-600">
 				<tr>
 					<th class="py-2 pr-4 font-medium">Event</th>
+					<th class="py-2 pr-4 font-medium">SKU</th>
 					<th class="py-2 pr-4 font-medium">Room</th>
 					<th class="py-2 pr-4 font-medium">Judges</th>
 					<th class="py-2 pr-4 font-medium">Teams</th>
@@ -23,13 +42,21 @@
 				</tr>
 			</thead>
 			<tbody>
-				{#each data.rooms as room (room.durableObjectId)}
+				{#each rooms as room (room.durableObjectId)}
+					{@const skuUrl = vexEventsUrl(room.sku)}
 					<tr class="border-b border-neutral-200">
-						<td class="py-3 pr-4">{room.eventName}</td>
-						<td class="py-3 pr-4 font-mono text-xs">{room.roomId}</td>
+						<td class="py-3 pr-4">
+							<a class="underline" href="/rooms/{room.durableObjectId}">{room.eventName}</a>
+						</td>
+						<td class="py-3 pr-4 font-mono text-xs">
+							{#if skuUrl}
+								<a class="underline" href={skuUrl} target="_blank" rel="noopener noreferrer">{room.sku}</a>
+							{/if}
+						</td>
+						<td class="py-3 pr-4 font-mono text-xs">{formatRoomId(room.roomId)}</td>
 						<td class="py-3 pr-4">{room.judgeCount}</td>
 						<td class="py-3 pr-4">{room.teamCount}</td>
-						<td class="py-3">{createdAt(room.createdAt)} UTC</td>
+						<td class="py-3">{formatTimestamp(room.createdAt)}</td>
 					</tr>
 				{/each}
 			</tbody>

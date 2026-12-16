@@ -84,6 +84,7 @@ export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<
 
 			await assertJudgeCanBeSaved(ctx.db, input);
 			await upsertJudge(ctx.db, input);
+			await ctx.directory.sync();
 
 			// Do not wait for the broadcast to complete
 			getJudges(ctx.db).then((judgesList) => {
@@ -96,6 +97,7 @@ export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<
 			}
 
 			await removeJudge(ctx.db, input.judgeId);
+			await ctx.directory.sync();
 			await ctx.network.kickJudge(input.judgeId);
 
 			getJudges(ctx.db).then((judgesList) => {
@@ -112,6 +114,7 @@ export function buildJudgeRoute(w: WRPCRootObject<object, ServerContext, Record<
 
 			assertJudgeRosterSize(input.length);
 			const removedJudges = await replaceJudges(ctx.db, input);
+			await ctx.directory.sync();
 
 			// Do not wait for the broadcast to complete
 			getJudges(ctx.db).then((judgesList) => {

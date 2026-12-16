@@ -25,7 +25,9 @@
 		"beta": {
 			"preview_urls": false,
 			"vars": {
-				"CONTROL_ACCESS": "required"
+				"CONTROL_ACCESS": "required",
+				"ACCESS_TEAM_DOMAIN": "jerryio",
+				"ACCESS_AUD": "ef6b3ae5106b9fc976ddd479c7b8934c18dd094fc6f8ca684ff776751c3e9d9d"
 			},
 			"services": [
 				{

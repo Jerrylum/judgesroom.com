@@ -82,6 +82,7 @@ export async function updateJudgeForApi(ctx: ServerContext, keyIdHex: string, bo
 		throw error;
 	}
 
+	await ctx.directory.sync();
 	await markApiKeyUsed(ctx.db, key.id);
 	await broadcastJudges(ctx);
 	return Response.json(parsed.data);
@@ -99,6 +100,7 @@ export async function removeJudgeForApi(ctx: ServerContext, keyIdHex: string, bo
 	}
 
 	await removeJudge(ctx.db, parsed.data.judgeId);
+	await ctx.directory.sync();
 	await markApiKeyUsed(ctx.db, key.id);
 	await broadcastJudges(ctx);
 	await disconnectJudges(ctx, [parsed.data.judgeId]);
@@ -135,6 +137,7 @@ export async function replaceJudgesForApi(ctx: ServerContext, keyIdHex: string, 
 		throw error;
 	}
 
+	await ctx.directory.sync();
 	await markApiKeyUsed(ctx.db, key.id);
 	const judges = await broadcastJudges(ctx);
 	await disconnectJudges(ctx, removed);
