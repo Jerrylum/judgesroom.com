@@ -95,8 +95,8 @@ export interface Directory {
 export class RoomDirectory implements Directory {
 	/** Public id from create or from wrpc-data at wake. A later value does not replace it. */
 	private roomId: string | null = null;
-	/** Control Room audit for this destroy. Judge Advisor and retention leave it unset. */
-	private destructionAuditId: number | null = null;
+	/** Acknowledgement for the destroy callback that is about to start. Judge Advisor and retention leave it unset. */
+	private destructionAcknowledgement: (() => Promise<void>) | null = null;
 
 	constructor(
 		private readonly room: DrizzleSqliteDODatabase,
@@ -108,8 +108,15 @@ export class RoomDirectory implements Directory {
 		this.roomId ??= roomId;
 	}
 
-	setDestructionAudit(auditId: number): void {
-		this.destructionAuditId = auditId;
+	holdDestructionAcknowledgement(acknowledge: () => Promise<void>): void {
+		this.destructionAcknowledgement = acknowledge;
+	}
+
+	/** Copy the acknowledgement for the wipe that is starting, then clear it for the next destroy. */
+	takeDestructionAcknowledgement(): (() => Promise<void>) | null {
+		const acknowledge = this.destructionAcknowledgement;
+		this.destructionAcknowledgement = null;
+		return acknowledge;
 	}
 
 	async photoUploadsAllowed(): Promise<boolean> {
@@ -149,10 +156,9 @@ export class RoomDirectory implements Directory {
 		}
 	}
 
-	/** Mark the audit row for this destroy. Judge Advisor and retention never set one, so this does nothing. */
-	async acknowledgeDestruction(): Promise<void> {
-		const auditId = this.destructionAuditId;
-		if (!this.directory || auditId === null) {
+	/** Mark one destruction audit. A missing directory binding does nothing. */
+	async acknowledgeDestruction(auditId: number): Promise<void> {
+		if (!this.directory) {
 			return;
 		}
 		await acknowledgeDirectoryAudit(this.directory, auditId);

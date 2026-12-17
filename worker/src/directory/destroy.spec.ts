@@ -7,7 +7,9 @@ import { describe, expect, it } from 'vitest';
 import { directoryAudit, directoryBackfill, rooms } from '../../directory/schema';
 import {
 	getDirectoryRoom,
+	insertDirectoryAudit,
 	removeDirectoryRoom,
+	RoomDirectory,
 	setDirectoryDeleting,
 	upsertRoom,
 	type DirectoryDatabase,
@@ -165,6 +167,53 @@ describe('room destruction', () => {
 			})
 		).rejects.toThrow('directory delete failed');
 		expect(await getDirectoryRoom(db, 'abc')).toMatchObject({ deleting: true });
+		sqlite.close();
+	});
+
+	it('acknowledges each overlapping wipe with the audit id it captured', async () => {
+		const { sqlite, db } = openDirectory();
+		const room = new RoomDirectory({} as never, db, 'abc');
+		const firstAuditId = await insertDirectoryAudit(db, {
+			at: 1,
+			operator: 'local',
+			reason: 'first',
+			operation: 'destroy',
+			durableObjectId: 'abc',
+			previous: null,
+			next: null,
+			acknowledged: false
+		});
+		const secondAuditId = await insertDirectoryAudit(db, {
+			at: 2,
+			operator: 'local',
+			reason: 'second',
+			operation: 'destroy',
+			durableObjectId: 'abc',
+			previous: null,
+			next: null,
+			acknowledged: false
+		});
+		let release: () => void = () => {};
+		const deleteAll = new Promise<void>((resolve) => {
+			release = resolve;
+		});
+		room.holdDestructionAcknowledgement(() => room.acknowledgeDestruction(firstAuditId));
+		const firstAcknowledgement = room.takeDestructionAcknowledgement();
+		room.holdDestructionAcknowledgement(() => room.acknowledgeDestruction(secondAuditId));
+		const secondAcknowledgement = room.takeDestructionAcknowledgement();
+
+		const firstWipe = wipeDestroyedRoom({
+			wait: async () => {},
+			deleteAll: () => deleteAll,
+			removeDirectory: async () => true
+		}).then(() => firstAcknowledgement?.());
+		await secondAcknowledgement?.();
+		release();
+		await firstWipe;
+
+		const rows = await db.select().from(directoryAudit);
+		expect(rows.find((row) => row.id === firstAuditId)?.acknowledged).toBe(true);
+		expect(rows.find((row) => row.id === secondAuditId)?.acknowledged).toBe(true);
 		sqlite.close();
 	});
 });
