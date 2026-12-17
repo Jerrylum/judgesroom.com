@@ -5,6 +5,7 @@ import type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './pol
 import { applyBackfillPage, BACKFILL_PAGE_SIZE, type DurableObjectPage } from './backfill';
 import { LIVE_ROOM_NOT_SUSPENDED, refuseRoomPolicyChange, roomDestructionError } from './destroy';
 import {
+	destructionAuditPrevious,
 	directoryListMirrorError,
 	getDirectoryRoom,
 	insertDirectoryAudit,
@@ -13,10 +14,11 @@ import {
 	publicSettings,
 	readBackfillState,
 	readStoredPolicy,
+	roomPolicyAuditUpdate,
 	setDirectorySuspended,
+	updateDirectoryAudit,
 	writeBackfillState,
-	writeStoredPolicy,
-	type DirectoryAuditInput,
+	writeGlobalPolicyWithAudit,
 	type DirectoryDatabase,
 	type GlobalPolicy,
 	type RoomDirectoryListItem
@@ -132,8 +134,8 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			return { policy: previous, error: 'A reason is required' };
 		}
 		const policy = { roomCreation: input.roomCreation, photoUploads: input.photoUploads };
-		await writeStoredPolicy(db, policy);
-		await this.recordAudit(db, {
+		await writeGlobalPolicyWithAudit(db, policy, {
+			at: Date.now(),
 			operator: input.operator,
 			reason,
 			operation: 'global-policy',
@@ -164,6 +166,16 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 		if (policyRefusal) {
 			return { room: current, roomPolicy: null, error: policyRefusal };
 		}
+		const auditId = await insertDirectoryAudit(db, {
+			at: Date.now(),
+			operator: input.operator,
+			reason,
+			operation: input.command.action,
+			durableObjectId: input.durableObjectId,
+			previous: null,
+			next: null,
+			acknowledged: false
+		});
 
 		const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
 		const stub = namespace.get(namespace.idFromString(input.durableObjectId));
@@ -177,28 +189,11 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 					message: error instanceof Error ? error.message : 'directory publish failed'
 				})
 			);
-			await this.recordAudit(db, {
-				operator: input.operator,
-				reason,
-				operation: input.command.action,
-				durableObjectId: input.durableObjectId,
-				previous: null,
-				next: null,
-				acknowledged: false
-			});
 			return { room: current, roomPolicy: null, error: 'Room did not accept the change' };
 		}
 
+		await updateDirectoryAudit(db, auditId, roomPolicyAuditUpdate(result));
 		if (!result.ok) {
-			await this.recordAudit(db, {
-				operator: input.operator,
-				reason,
-				operation: input.command.action,
-				durableObjectId: input.durableObjectId,
-				previous: publicSettings(policySettings(result.before)),
-				next: null,
-				acknowledged: false
-			});
 			return { room: current, roomPolicy: result.before, error: result.error };
 		}
 
@@ -207,15 +202,6 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			const mirrored = await mirrorDirectorySuspension(db, input.durableObjectId, result.after.suspended);
 			listError = directoryListMirrorError(mirrored);
 		}
-		await this.recordAudit(db, {
-			operator: input.operator,
-			reason,
-			operation: input.command.action,
-			durableObjectId: input.durableObjectId,
-			previous: publicSettings(policySettings(result.before)),
-			next: publicSettings(policySettings(result.after)),
-			acknowledged: true
-		});
 		return {
 			room: await getDirectoryRoom(db, input.durableObjectId),
 			roomPolicy: result.after,
@@ -246,7 +232,7 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			reason,
 			operation: 'destroy',
 			durableObjectId: input.durableObjectId,
-			previous: publicSettings({ suspended: current.suspended, deleting: true }),
+			previous: destructionAuditPrevious(current),
 			next: null,
 			acknowledged: false
 		});
@@ -263,10 +249,6 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			};
 		}
 		return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: null, pendingDestruction: true };
-	}
-
-	private async recordAudit(db: DirectoryDatabase, row: Omit<DirectoryAuditInput, 'at'>): Promise<void> {
-		await insertDirectoryAudit(db, { at: Date.now(), ...row });
 	}
 
 	/** Backfill one page of stored rooms. The API token stays on this Worker. */
@@ -331,10 +313,6 @@ function logDirectoryReadFailure(error: unknown): void {
 			message: error instanceof Error ? error.message : 'directory publish failed'
 		})
 	);
-}
-
-function policySettings(snapshot: RoomPolicyState): { suspended: boolean; cap: number; refill: number } {
-	return { suspended: snapshot.suspended, cap: snapshot.cap, refill: snapshot.refill };
 }
 
 async function listDurableObjectPage(env: Env, cursor: string | null): Promise<DurableObjectPage> {

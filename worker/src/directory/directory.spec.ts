@@ -8,11 +8,12 @@ import { metadata } from '../db/schema';
 import { directoryAudit, directoryBackfill, rooms } from '../../directory/schema';
 import { applyBackfillPage } from './backfill';
 import {
+	DIRECTORY_LIST_NOT_UPDATED,
+	destructionAuditPrevious,
+	directoryListMirrorError,
 	getDirectoryRoom,
 	insertDirectoryAudit,
 	listDirectoryRooms,
-	DIRECTORY_LIST_NOT_UPDATED,
-	directoryListMirrorError,
 	mirrorDirectorySuspension,
 	publishNewRoom,
 	publicSettings,
@@ -20,9 +21,11 @@ import {
 	readGlobalPolicy,
 	readStoredPolicy,
 	removeDirectoryRoom,
+	roomPolicyAuditUpdate,
 	RoomDirectory,
 	setDirectoryDeleting,
 	setDirectorySuspended,
+	updateDirectoryAudit,
 	upsertRoom,
 	writeBackfillState,
 	writeStoredPolicy,
@@ -237,6 +240,53 @@ describe('room directory', () => {
 		expect(row?.acknowledged).toBe(true);
 		expect(JSON.parse(row?.next ?? '')).toEqual({ suspended: true });
 		expect(JSON.stringify(row)).not.toMatch(/token|judgeName|notes|photo/i);
+		sqlite.close();
+	});
+
+	it('records the directory state that existed before destruction', () => {
+		expect(JSON.parse(destructionAuditPrevious({ suspended: true, deleting: false }))).toEqual({
+			suspended: true,
+			deleting: false
+		});
+	});
+
+	it('updates the same audit row when a room policy change succeeds or is rejected', async () => {
+		const { sqlite, db } = openDirectory();
+		const acceptedId = await insertDirectoryAudit(db, {
+			at: 1,
+			operator: 'local',
+			reason: 'raise the cap',
+			operation: 'budget',
+			durableObjectId: 'abc',
+			previous: null,
+			next: null,
+			acknowledged: false
+		});
+		const rejectedId = await insertDirectoryAudit(db, {
+			at: 2,
+			operator: 'local',
+			reason: 'bad cap',
+			operation: 'budget',
+			durableObjectId: 'abc',
+			previous: null,
+			next: null,
+			acknowledged: false
+		});
+		const before = { suspended: false, cap: 1_800_000, refill: 300_000, balance: 1_800_000 };
+		await updateDirectoryAudit(
+			db,
+			acceptedId,
+			roomPolicyAuditUpdate({ ok: true, before, after: { ...before, cap: 2_000_000 } })
+		);
+		await updateDirectoryAudit(db, rejectedId, roomPolicyAuditUpdate({ ok: false, error: 'invalid', before }));
+
+		const rows = await db.select().from(directoryAudit);
+		expect(rows).toHaveLength(2);
+		expect(rows.find((row) => row.id === acceptedId)).toMatchObject({
+			acknowledged: true,
+			next: publicSettings({ suspended: false, cap: 2_000_000, refill: 300_000 })
+		});
+		expect(rows.find((row) => row.id === rejectedId)).toMatchObject({ acknowledged: false, next: null });
 		sqlite.close();
 	});
 

@@ -3,7 +3,7 @@ import { drizzle, type DrizzleD1Database } from 'drizzle-orm/d1';
 import type { DrizzleSqliteDODatabase } from 'drizzle-orm/durable-sqlite';
 import { directoryAudit, directoryBackfill, directoryPolicy, rooms } from '../../directory/schema';
 import { judges, metadata, teams } from '../db/schema';
-import type { GlobalPolicy } from './policy-types';
+import type { GlobalPolicy, RoomPolicyResult } from './policy-types';
 import type { RoomDirectoryListItem } from './list-item';
 
 export type { GlobalPolicy } from './policy-types';
@@ -310,6 +310,19 @@ export async function writeStoredPolicy(db: DirectoryDatabase, policy: GlobalPol
 		});
 }
 
+export async function writeGlobalPolicyWithAudit(db: DirectoryDatabase, policy: GlobalPolicy, audit: DirectoryAuditInput): Promise<void> {
+	await db.batch([
+		db
+			.insert(directoryPolicy)
+			.values({ id: globalPolicyId, roomCreation: policy.roomCreation, photoUploads: policy.photoUploads })
+			.onConflictDoUpdate({
+				target: directoryPolicy.id,
+				set: { roomCreation: policy.roomCreation, photoUploads: policy.photoUploads }
+			}),
+		db.insert(directoryAudit).values(audit)
+	]);
+}
+
 export async function readGlobalPolicy(directory: D1Database | undefined): Promise<AdmissionPolicy> {
 	if (!directory) {
 		return 'open';
@@ -337,6 +350,30 @@ export async function insertDirectoryAudit(db: DirectoryDatabase, row: Directory
 
 export async function acknowledgeDirectoryAudit(db: DirectoryDatabase, id: number): Promise<void> {
 	await db.update(directoryAudit).set({ acknowledged: true }).where(eq(directoryAudit.id, id));
+}
+
+export function destructionAuditPrevious(room: { suspended: boolean; deleting: boolean }): string {
+	return publicSettings({ suspended: room.suspended, deleting: room.deleting });
+}
+
+export function roomPolicyAuditUpdate(result: RoomPolicyResult): { previous: string; next: string | null; acknowledged: boolean } {
+	const previous = publicSettings({ suspended: result.before.suspended, cap: result.before.cap, refill: result.before.refill });
+	if (!result.ok) {
+		return { previous, next: null, acknowledged: false };
+	}
+	return {
+		previous,
+		next: publicSettings({ suspended: result.after.suspended, cap: result.after.cap, refill: result.after.refill }),
+		acknowledged: true
+	};
+}
+
+export async function updateDirectoryAudit(
+	db: DirectoryDatabase,
+	id: number,
+	patch: { previous: string; next: string | null; acknowledged: boolean }
+): Promise<void> {
+	await db.update(directoryAudit).set(patch).where(eq(directoryAudit.id, id));
 }
 
 export function publicSettings(settings: Record<string, boolean | number>): string {
