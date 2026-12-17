@@ -333,7 +333,7 @@ describe('room directory', () => {
 		};
 
 		await expect(publishNewRoom(directory, record())).resolves.toBeUndefined();
-		await expect(new RoomDirectory(room as never, {} as DirectoryDatabase, 'abc').sync()).resolves.toBeUndefined();
+		await expect(new RoomDirectory(room as never, {} as DirectoryDatabase, 'abc').sync()).resolves.toBe(false);
 		expect(error).toHaveBeenCalledTimes(2);
 	});
 
@@ -343,6 +343,7 @@ describe('room directory', () => {
 		const sync = async (durableObjectId: string) => {
 			synced.push(durableObjectId);
 			await upsertRoom(db, record({ durableObjectId, roomId: null, createdAt: null }));
+			return true;
 		};
 
 		const first = await applyBackfillPage({
@@ -378,6 +379,23 @@ describe('room directory', () => {
 
 		const rows = await listDirectoryRooms(db);
 		expect(rows.filter((room) => room.durableObjectId === 'stored')).toHaveLength(1);
+
+		const failed = await applyBackfillPage({
+			state: { cursor: 'page-2', done: false },
+			page: { objects: [{ id: 'missed', hasStoredData: true }], nextCursor: null },
+			sync: async () => false
+		});
+		expect(failed).toMatchObject({ read: 0, failed: true, state: { cursor: 'page-2', done: false } });
+		const retried = await applyBackfillPage({
+			state: failed.state,
+			page: { objects: [{ id: 'missed', hasStoredData: true }], nextCursor: null },
+			sync: async (durableObjectId) => {
+				synced.push(durableObjectId);
+				return true;
+			}
+		});
+		expect(retried).toMatchObject({ read: 1, failed: false, state: { cursor: null, done: true } });
+		expect(synced).toEqual(['stored', 'stored', 'missed']);
 		sqlite.close();
 	});
 });

@@ -215,7 +215,9 @@ describe('media routes', () => {
 		it('rejects a new token and an existing token when photo uploads are paused', async () => {
 			const auth = await createAuthorizedUpload(8);
 			context.directory = {
-				async sync() {},
+				async sync() {
+					return true;
+				},
 				async photoUploadsAllowed() {
 					return false;
 				}

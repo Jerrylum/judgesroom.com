@@ -237,8 +237,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	}
 
 	/** Read the live public fields and upsert the directory row. A missing binding does not write. */
-	async syncDirectory(options?: RoomDirectorySyncOptions): Promise<void> {
-		await this.roomDirectory.sync(options);
+	async syncDirectory(options?: RoomDirectorySyncOptions): Promise<boolean> {
+		return this.roomDirectory.sync(options);
 	}
 
 	private httpServerContext(): ServerContext {

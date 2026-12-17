@@ -73,7 +73,10 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 		try {
 			const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
 			const stub = namespace.get(namespace.idFromString(durableObjectId));
-			await stub.syncDirectory();
+			const synced = await stub.syncDirectory();
+			if (!synced) {
+				return { room: await getDirectoryRoom(db, durableObjectId), roomPolicy: null, error: 'Could not update the directory' };
+			}
 			const roomPolicy = await stub.readRoomPolicy();
 			try {
 				await setDirectorySuspended(db, durableObjectId, roomPolicy.suspended);
@@ -291,6 +294,9 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			page,
 			sync: (durableObjectId) => this.syncStoredRoom(durableObjectId)
 		});
+		if (applied.failed) {
+			return { configured: true, read: applied.read, skipped: applied.skipped, done: false, error: 'Backfill failed' };
+		}
 		await writeBackfillState(db, applied.state);
 		return { configured: true, read: applied.read, skipped: applied.skipped, done: applied.state.done };
 	}
@@ -302,9 +308,9 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 		return drizzle(this.env.ROOM_DIRECTORY, { schema: directorySchema });
 	}
 
-	private async syncStoredRoom(durableObjectId: string): Promise<void> {
+	private async syncStoredRoom(durableObjectId: string): Promise<boolean> {
 		const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
-		await namespace.get(namespace.idFromString(durableObjectId)).syncDirectory();
+		return namespace.get(namespace.idFromString(durableObjectId)).syncDirectory();
 	}
 }
 

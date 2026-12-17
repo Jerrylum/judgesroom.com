@@ -12,14 +12,14 @@ export type DurableObjectPage = {
 	nextCursor: string | null;
 };
 
-/** Apply one page. A finished cursor does not sync again. Empty objects are skipped. */
+/** Apply one page. A finished cursor does not sync again. Empty objects are skipped. A failed sync leaves the cursor where it was. */
 export async function applyBackfillPage(input: {
 	state: BackfillState;
 	page: DurableObjectPage;
-	sync: (durableObjectId: string) => Promise<void>;
-}): Promise<{ state: BackfillState; read: number; skipped: number }> {
+	sync: (durableObjectId: string) => Promise<boolean>;
+}): Promise<{ state: BackfillState; read: number; skipped: number; failed: boolean }> {
 	if (input.state.done) {
-		return { state: input.state, read: 0, skipped: 0 };
+		return { state: input.state, read: 0, skipped: 0, failed: false };
 	}
 
 	let read = 0;
@@ -29,13 +29,17 @@ export async function applyBackfillPage(input: {
 			skipped += 1;
 			continue;
 		}
-		await input.sync(object.id);
+		const synced = await input.sync(object.id);
+		if (!synced) {
+			return { state: input.state, read, skipped, failed: true };
+		}
 		read += 1;
 	}
 
 	return {
 		state: { cursor: input.page.nextCursor, done: input.page.nextCursor == null },
 		read,
-		skipped
+		skipped,
+		failed: false
 	};
 }

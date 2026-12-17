@@ -82,9 +82,9 @@ export type RoomDirectorySyncOptions = {
 	createdAt?: number;
 };
 
-/** The room's directory collaborator. sync() reads the live public fields and never throws. */
+/** The room's directory collaborator. sync() reads the live public fields, never throws, and returns false when the write fails. */
 export interface Directory {
-	sync(options?: RoomDirectorySyncOptions): Promise<void>;
+	sync(options?: RoomDirectorySyncOptions): Promise<boolean>;
 	photoUploadsAllowed(): Promise<boolean>;
 }
 
@@ -164,9 +164,9 @@ export class RoomDirectory implements Directory {
 		await acknowledgeDirectoryAudit(this.directory, auditId);
 	}
 
-	async sync(options?: RoomDirectorySyncOptions): Promise<void> {
+	async sync(options?: RoomDirectorySyncOptions): Promise<boolean> {
 		if (!this.directory) {
-			return;
+			return true;
 		}
 		try {
 			const [meta] = await this.room
@@ -180,7 +180,7 @@ export class RoomDirectory implements Directory {
 				.from(metadata)
 				.limit(1);
 			if (!meta) {
-				return;
+				return true;
 			}
 			const [judgeRow] = await this.room.select({ value: count() }).from(judges);
 			const [teamRow] = await this.room.select({ value: count() }).from(teams);
@@ -200,8 +200,10 @@ export class RoomDirectory implements Directory {
 				updatedAt: meta.updatedAt instanceof Date ? meta.updatedAt.getTime() : null,
 				syncedAt: Date.now()
 			});
+			return true;
 		} catch (error) {
 			logDirectoryFailure(error);
+			return false;
 		}
 	}
 }
