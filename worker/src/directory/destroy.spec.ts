@@ -13,7 +13,7 @@ import {
 	type DirectoryDatabase,
 	type RoomDirectoryRecord
 } from './directory';
-import { purgeDestroyedPhotos, refuseRoomDestruction, roomDestructionError, wipeDestroyedRoom } from './destroy';
+import { purgeDestroyedPhotos, refuseLiveDestruction, refuseRoomDestruction, roomDestructionError, wipeDestroyedRoom } from './destroy';
 import type { RoomDirectoryListItem } from './list-item';
 
 const migrationsDir = fileURLToPath(new URL('../../directory/migrations', import.meta.url));
@@ -123,6 +123,13 @@ describe('room destruction', () => {
 		expect(room?.suspended).toBe(false);
 		expect(refuseRoomDestruction(room!, { eventName: 'wrong', syncedAt: 0 })).toBeNull();
 		sqlite.close();
+	});
+
+	it('refuses an open stored room and accepts a deletion that has already started', () => {
+		expect(refuseLiveDestruction({ storageExists: true, retry: false, suspended: false })).toBe('Suspend the room before destroying it');
+		expect(refuseLiveDestruction({ storageExists: true, retry: false, suspended: true })).toBeNull();
+		expect(refuseLiveDestruction({ storageExists: true, retry: true, suspended: false })).toBeNull();
+		expect(refuseLiveDestruction({ storageExists: false, retry: false, suspended: false })).toBeNull();
 	});
 
 	it('rejects a blank reason, a different event, a stale sync time, and a room that is not suspended', () => {

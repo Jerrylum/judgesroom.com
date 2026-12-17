@@ -3,8 +3,9 @@ import { drizzle } from 'drizzle-orm/d1';
 import { directoryAudit, directoryBackfill, directoryPolicy, rooms } from '../../directory/schema';
 import type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './policy-types';
 import { applyBackfillPage, BACKFILL_PAGE_SIZE, type DurableObjectPage } from './backfill';
-import { roomDestructionError } from './destroy';
+import { LIVE_ROOM_NOT_SUSPENDED, roomDestructionError } from './destroy';
 import {
+	directoryListMirrorError,
 	getDirectoryRoom,
 	insertDirectoryAudit,
 	listDirectoryRooms,
@@ -12,7 +13,7 @@ import {
 	publicSettings,
 	readBackfillState,
 	readStoredPolicy,
-	setDirectoryDeleting,
+	setDirectorySuspended,
 	writeBackfillState,
 	writeStoredPolicy,
 	type DirectoryAuditInput,
@@ -74,6 +75,16 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			const stub = namespace.get(namespace.idFromString(durableObjectId));
 			await stub.syncDirectory();
 			const roomPolicy = await stub.readRoomPolicy();
+			try {
+				await setDirectorySuspended(db, durableObjectId, roomPolicy.suspended);
+			} catch (error) {
+				logDirectoryReadFailure(error);
+				return {
+					room: await getDirectoryRoom(db, durableObjectId),
+					roomPolicy,
+					error: directoryListMirrorError(false) ?? undefined
+				};
+			}
 			return { room: await getDirectoryRoom(db, durableObjectId), roomPolicy };
 		} catch (error) {
 			console.error(
@@ -182,8 +193,10 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			return { room: current, roomPolicy: result.before, error: result.error };
 		}
 
+		let listError: string | null = null;
 		if (input.command.action === 'suspend' || input.command.action === 'resume') {
-			await mirrorDirectorySuspension(db, input.durableObjectId, result.after.suspended);
+			const mirrored = await mirrorDirectorySuspension(db, input.durableObjectId, result.after.suspended);
+			listError = directoryListMirrorError(mirrored);
 		}
 		await this.recordAudit(db, {
 			operator: input.operator,
@@ -194,7 +207,11 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			next: publicSettings(policySettings(result.after)),
 			acknowledged: true
 		});
-		return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: result.after };
+		return {
+			room: await getDirectoryRoom(db, input.durableObjectId),
+			roomPolicy: result.after,
+			...(listError ? { error: listError } : {})
+		};
 	}
 
 	async destroyRoom(input: {
@@ -214,14 +231,6 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			return { room: current, roomPolicy: null, error: refusal ?? 'This room is not in the directory' };
 		}
 		const reason = input.reason.trim();
-		if (!current.deleting) {
-			try {
-				await setDirectoryDeleting(db, input.durableObjectId, true);
-			} catch (error) {
-				logDirectoryReadFailure(error);
-				return { room: current, roomPolicy: null, error: 'Could not mark the room deleting' };
-			}
-		}
 		const auditId = await insertDirectoryAudit(db, {
 			at: Date.now(),
 			operator: input.operator,
@@ -234,10 +243,15 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 		});
 		try {
 			const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
-			await namespace.get(namespace.idFromString(input.durableObjectId)).destroyRoom(auditId);
+			await namespace.get(namespace.idFromString(input.durableObjectId)).destroyRoom(auditId, current.deleting);
 		} catch (error) {
 			logDirectoryReadFailure(error);
-			return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: null, error: 'Room did not accept the change' };
+			const message = error instanceof Error ? error.message : '';
+			return {
+				room: await getDirectoryRoom(db, input.durableObjectId),
+				roomPolicy: null,
+				error: message === LIVE_ROOM_NOT_SUSPENDED ? message : 'Room did not accept the change'
+			};
 		}
 		return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: null };
 	}

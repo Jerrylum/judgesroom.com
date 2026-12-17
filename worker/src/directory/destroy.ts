@@ -45,6 +45,19 @@ export function roomDestructionError(
 	return refuseRoomDestruction(room, input);
 }
 
+export const LIVE_ROOM_NOT_SUSPENDED = 'Suspend the room before destroying it';
+
+/** A stored room must be suspended on the room itself. A deletion that has already started can be retried. */
+export function refuseLiveDestruction(input: { storageExists: boolean; retry: boolean; suspended: boolean }): string | null {
+	if (!input.storageExists || input.retry) {
+		return null;
+	}
+	if (!input.suspended) {
+		return LIVE_ROOM_NOT_SUSPENDED;
+	}
+	return null;
+}
+
 /** A room that is already deleting can be retried. Otherwise it must still match the page the operator confirmed. */
 export function refuseRoomDestruction(room: RoomDirectoryListItem, input: { eventName: string; syncedAt: number }): string | null {
 	if (room.deleting) {

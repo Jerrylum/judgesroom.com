@@ -261,6 +261,13 @@ export async function setDirectorySuspended(db: DirectoryDatabase, durableObject
 	await db.update(rooms).set({ suspended }).where(eq(rooms.durableObjectId, durableObjectId));
 }
 
+export const DIRECTORY_LIST_NOT_UPDATED = 'The room changed, but the list could not be updated';
+
+/** The room change stands when the directory copy fails. The caller reports this message. */
+export function directoryListMirrorError(mirrored: boolean): string | null {
+	return mirrored ? null : DIRECTORY_LIST_NOT_UPDATED;
+}
+
 /** Update the list column. A failed write leaves the room policy as the room stored it. */
 export async function mirrorDirectorySuspension(db: DirectoryDatabase, durableObjectId: string, suspended: boolean): Promise<boolean> {
 	try {

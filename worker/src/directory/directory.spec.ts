@@ -11,6 +11,8 @@ import {
 	getDirectoryRoom,
 	insertDirectoryAudit,
 	listDirectoryRooms,
+	DIRECTORY_LIST_NOT_UPDATED,
+	directoryListMirrorError,
 	mirrorDirectorySuspension,
 	publishNewRoom,
 	publicSettings,
@@ -205,6 +207,15 @@ describe('room directory', () => {
 		await expect(mirrorDirectorySuspension(db, 'abc', true)).resolves.toBe(false);
 		expect(budget.isSuspended()).toBe(true);
 		expect(error).toHaveBeenCalled();
+	});
+
+	it('reports a failed list update while the room stays resumed', () => {
+		const budget = new RoomCreditBudget('room-1', () => 1_000);
+		expect(budget.applyPolicy({ action: 'suspend' }).ok).toBe(true);
+		expect(budget.applyPolicy({ action: 'resume' }).ok).toBe(true);
+		expect(budget.isSuspended()).toBe(false);
+		expect(directoryListMirrorError(false)).toBe(DIRECTORY_LIST_NOT_UPDATED);
+		expect(directoryListMirrorError(true)).toBeNull();
 	});
 
 	it('records the operator and the public setting change', async () => {

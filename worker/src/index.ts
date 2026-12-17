@@ -12,7 +12,7 @@ import { completePhotoUpload, getPhotoObject, listUploads } from './routes/media
 import { createPhotosBucket } from './media/r2';
 import type { PhotosBucket } from './media/types';
 import { photoCacheTag, photoContentHeaders } from './media/constants';
-import { purgeDestroyedPhotos, wipeDestroyedRoom } from './directory/destroy';
+import { purgeDestroyedPhotos, refuseLiveDestruction, wipeDestroyedRoom } from './directory/destroy';
 import type { ClientRouter } from './client-router';
 import { MAX_PHOTO_BYTES } from '@judgesroom.com/protocol/src/media';
 import type { ClientAuthentication } from '@judgesroom.com/protocol/src/access';
@@ -215,12 +215,18 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	 * Control Room entry. A stored room uses the same destroy callback as Judge Advisor and retention.
 	 * An empty object has no storage to wipe, so only the directory row is removed.
 	 */
-	async destroyRoom(auditId: number): Promise<void> {
+	async destroyRoom(auditId: number, retry = false): Promise<void> {
+		const storageExists = sqliteRoomWasInitialized(this.storage.sql);
+		const refusal = refuseLiveDestruction({ storageExists, retry, suspended: this.budget.isSuspended() });
+		if (refusal) {
+			throw new Error(refusal);
+		}
 		this.roomDirectory.setDestructionAudit(auditId);
-		if (sqliteRoomWasInitialized(this.storage.sql)) {
+		if (storageExists) {
 			await this.network.destroy();
 			return;
 		}
+		await this.roomDirectory.markDeleting();
 		const removed = await this.roomDirectory.remove();
 		if (!removed) {
 			throw new Error('directory delete failed');
