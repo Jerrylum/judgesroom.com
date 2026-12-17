@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { requestAllowed, type AccessJwk } from './access';
+import { accessOperator, requestAllowed, type AccessJwk } from './access';
 
 const now = 1_700_000_000_000;
 const teamDomain = 'judgesroom';
@@ -83,5 +83,21 @@ describe('requestAllowed', () => {
 		await expect(
 			requestAllowed({ enforcement: 'required', assertion, teamDomain, audience, now, fetchKeys: async () => [publicJwk] })
 		).resolves.toBe(false);
+	});
+
+	it('records local development as local and keeps the email from a verified token', async () => {
+		await expect(accessOperator({ enforcement: undefined, assertion: null, teamDomain: undefined, audience: undefined, now })).resolves.toBe(
+			'local'
+		);
+		const { publicJwk, privateKey } = await signingKey();
+		const assertion = await sign(privateKey, {
+			iss: issuer,
+			aud: audience,
+			exp: Math.floor(now / 1000) + 60,
+			email: 'ada@example.com'
+		});
+		await expect(
+			accessOperator({ enforcement: 'required', assertion, teamDomain, audience, now, fetchKeys: async () => [publicJwk] })
+		).resolves.toBe('ada@example.com');
 	});
 });

@@ -26,13 +26,17 @@ export interface CreateRoomNamespace {
 export async function handleCreateRoom(
 	request: Request,
 	turnstileSecret: string | undefined,
-	namespace: CreateRoomNamespace
+	namespace: CreateRoomNamespace,
+	admission: { roomCreation: boolean } = { roomCreation: true }
 ): Promise<Response> {
 	if (request.method === 'OPTIONS') {
 		return withCreateCors(request, new Response(null, { status: 204 }));
 	}
 	if (request.method !== 'POST') {
 		return withCreateCors(request, new Response('Method not allowed', { status: 405 }));
+	}
+	if (!admission.roomCreation) {
+		return withCreateCors(request, new Response('Room creation is paused', { status: 403 }));
 	}
 
 	let body: unknown;

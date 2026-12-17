@@ -17,6 +17,7 @@ describe('room page', () => {
 						divisionId: null,
 						judgeCount: 0,
 						teamCount: 0,
+						suspended: false,
 						createdAt: null,
 						updatedAt: null,
 						syncedAt: 1_700_000_000_000

@@ -9,6 +9,7 @@ import {
 	CREDIT_REFILL,
 	CREDIT_WARN,
 	ROW_WRITE_CREDITS,
+	ROOM_SUSPENDED_REASON,
 	RoomCreditBudget,
 	TOO_MANY_REQUESTS,
 	loadCreditDebt,
@@ -130,7 +131,13 @@ describe('credit balance storage', () => {
 		await saveCreditDebt(storage, budget);
 		await saveCreditDebt(storage, budget);
 		expect(puts).toBe(1);
-		expect(rows.get(CREDIT_BUDGET_KEY)).toEqual({ balance: CREDIT_CAP - 10 * ROW_WRITE_CREDITS - CREDIT_REFILL, asOf: 1_000 });
+		expect(rows.get(CREDIT_BUDGET_KEY)).toEqual({
+			balance: CREDIT_CAP - 10 * ROW_WRITE_CREDITS - CREDIT_REFILL,
+			asOf: 1_000,
+			suspended: false,
+			cap: CREDIT_CAP,
+			refill: CREDIT_REFILL
+		});
 
 		now += CREDIT_BUCKET_MS * 2;
 		const revived = new RoomCreditBudget('room-1', () => now);
@@ -275,5 +282,48 @@ describe('Drizzle row metering', () => {
 		await Promise.resolve();
 		expect(budget.balanceCredits()).toBe(CREDIT_CAP - ROW_WRITE_CREDITS - 1);
 		expect(budget.isExhausted()).toBe(false);
+	});
+});
+
+describe('room control policy', () => {
+	it('stays suspended after restore and names the socket close reason', () => {
+		let now = 1_000;
+		const budget = new RoomCreditBudget('room-1', () => now);
+		expect(budget.applyPolicy({ action: 'suspend' }).ok).toBe(true);
+		const saved = budget.peekDebt();
+
+		const revived = new RoomCreditBudget('room-1', () => now);
+		revived.restore(saved, now);
+		expect(revived.isSuspended()).toBe(true);
+		expect(ROOM_SUSPENDED_REASON).toBe('Room suspended');
+	});
+
+	it('clamps a lowered cap, keeps a negative balance, and reset restores the defaults', () => {
+		let now = 5_000;
+		const budget = new RoomCreditBudget('room-1', () => now);
+		budget.restore({ balance: 500, asOf: now, cap: 1_000, refill: 100 }, now);
+		expect(budget.applyPolicy({ action: 'budget', cap: 200, refill: 50 }).ok).toBe(true);
+		expect(budget.policyState().balance).toBe(200);
+		expect(budget.policyState().cap).toBe(200);
+
+		const negative = new RoomCreditBudget('room-1', () => now);
+		negative.restore({ balance: -500, asOf: now, cap: 1_000, refill: 100 }, now);
+		expect(negative.applyPolicy({ action: 'budget', cap: 100, refill: 10 }).ok).toBe(true);
+		expect(negative.balanceCredits()).toBe(-500);
+
+		expect(negative.applyPolicy({ action: 'reset' }).ok).toBe(true);
+		expect(negative.policyState()).toMatchObject({ cap: CREDIT_CAP, refill: CREDIT_REFILL, suspended: false });
+		expect(budget.applyPolicy({ action: 'budget', cap: 10, refill: 11 }).ok).toBe(false);
+		expect(budget.policyState().cap).toBe(200);
+	});
+
+	it('refills elapsed time at the rate that was active during that time', () => {
+		let now = 0;
+		const budget = new RoomCreditBudget('room-1', () => now);
+		budget.restore({ balance: 0, asOf: 0, cap: 1_000_000, refill: 50_000 }, 0);
+		now = 2 * CREDIT_BUCKET_MS;
+		expect(budget.applyPolicy({ action: 'budget', cap: 120, refill: 10 }).ok).toBe(true);
+		expect(budget.balanceCredits()).toBe(120);
+		expect(budget.policyState().refill).toBe(10);
 	});
 });

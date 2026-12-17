@@ -4,19 +4,28 @@ import { fileURLToPath } from 'node:url';
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { directoryBackfill, rooms } from '../../directory/schema';
+import { metadata } from '../db/schema';
+import { directoryAudit, directoryBackfill, rooms } from '../../directory/schema';
 import { applyBackfillPage } from './backfill';
 import {
+	insertDirectoryAudit,
 	listDirectoryRooms,
+	mirrorDirectorySuspension,
 	publishNewRoom,
+	publicSettings,
 	readBackfillState,
+	readGlobalPolicy,
+	readStoredPolicy,
 	RoomDirectory,
+	setDirectorySuspended,
 	upsertRoom,
 	writeBackfillState,
+	writeStoredPolicy,
 	type DirectoryDatabase,
 	type RoomDirectoryRecord
 } from './directory';
-import { InactiveDirectory } from '../test-utils';
+import { RoomCreditBudget } from '../rate-limit';
+import { createTestDatabase, InactiveDirectory } from '../test-utils';
 
 const migrationsDir = fileURLToPath(new URL('../../directory/migrations', import.meta.url));
 
@@ -77,6 +86,7 @@ describe('room directory', () => {
 				divisionId: null,
 				judgeCount: 4,
 				teamCount: 6,
+				suspended: false,
 				createdAt: 1_000,
 				updatedAt: 1_500,
 				syncedAt: 2_000
@@ -102,6 +112,7 @@ describe('room directory', () => {
 				'program',
 				'roomId',
 				'sku',
+				'suspended',
 				'syncedAt',
 				'teamCount',
 				'updatedAt'
@@ -141,6 +152,7 @@ describe('room directory', () => {
 				'program',
 				'roomId',
 				'sku',
+				'suspended',
 				'syncedAt',
 				'teamCount',
 				'updatedAt'
@@ -149,11 +161,132 @@ describe('room directory', () => {
 		sqlite.close();
 	});
 
+	it('lists a suspended room from the directory and a later sync leaves that flag set', async () => {
+		const { sqlite, db } = openDirectory();
+		await upsertRoom(db, record());
+		await setDirectorySuspended(db, 'abc', true);
+		await upsertRoom(db, record({ eventName: 'Renamed' }));
+
+		const listed = await listDirectoryRooms(db);
+		expect(listed[0]?.suspended).toBe(true);
+		expect(listed[0]?.eventName).toBe('Renamed');
+		sqlite.close();
+	});
+
+	it('keeps the room suspended when the directory update fails', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const budget = new RoomCreditBudget('room-1', () => 1_000);
+		expect(budget.applyPolicy({ action: 'suspend' }).ok).toBe(true);
+		const db = {
+			update() {
+				throw new Error('directory down');
+			}
+		} as unknown as DirectoryDatabase;
+
+		await expect(mirrorDirectorySuspension(db, 'abc', true)).resolves.toBe(false);
+		expect(budget.isSuspended()).toBe(true);
+		expect(error).toHaveBeenCalled();
+	});
+
+	it('records the operator and the public setting change', async () => {
+		const { sqlite, db } = openDirectory();
+		await insertDirectoryAudit(db, {
+			at: 1_000,
+			operator: 'ada@example.com',
+			reason: 'notebook uploads are stuck',
+			operation: 'suspend',
+			durableObjectId: 'abc',
+			previous: publicSettings({ suspended: false }),
+			next: publicSettings({ suspended: true }),
+			acknowledged: true
+		});
+
+		const [row] = await db.select().from(directoryAudit);
+		expect(row?.operator).toBe('ada@example.com');
+		expect(row?.reason).toBe('notebook uploads are stuck');
+		expect(row?.acknowledged).toBe(true);
+		expect(JSON.parse(row?.next ?? '')).toEqual({ suspended: true });
+		expect(JSON.stringify(row)).not.toMatch(/token|judgeName|notes|photo/i);
+		sqlite.close();
+	});
+
+	it('treats a missing policy as allowed and a failed read as closed', async () => {
+		const { sqlite, db } = openDirectory();
+		expect(await readStoredPolicy(db)).toEqual({ roomCreation: true, photoUploads: true });
+		await writeStoredPolicy(db, { roomCreation: false, photoUploads: true });
+		expect(await readStoredPolicy(db)).toEqual({ roomCreation: false, photoUploads: true });
+		sqlite.close();
+
+		expect(await readGlobalPolicy(undefined)).toBe('open');
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const directory = {
+			prepare() {
+				throw new Error('directory down');
+			}
+		} as unknown as D1Database;
+		await expect(readGlobalPolicy(directory)).resolves.toBe('closed');
+		expect(error).toHaveBeenCalled();
+	});
+
 	it('does not write when the directory binding is absent', async () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		await publishNewRoom(undefined, record());
 		await new InactiveDirectory().sync();
+		const room = createTestDatabase();
+		await new RoomDirectory(room.db, undefined, 'abc').sync();
+		room.cleanup();
 		expect(error).not.toHaveBeenCalled();
+	});
+
+	it('publishes the live public fields and keeps the original creation time', async () => {
+		const room = createTestDatabase();
+		const { sqlite, db } = openDirectory();
+		await room.db.insert(metadata).values({
+			eventName: 'Harbor Event',
+			program: 'VIQRC',
+			eventGradeLevel: 'MS Only',
+			judgingMethod: 'assigned',
+			judgingStep: 'beginning'
+		});
+		const publisher = new RoomDirectory(room.db, db, 'do-1');
+
+		await publisher.sync({ roomId: 'create-room-id', createdAt: 50 });
+		publisher.setRoomId('stored-room-id');
+		await publisher.sync();
+
+		const listed = await listDirectoryRooms(db);
+		expect(listed[0]).toMatchObject({
+			durableObjectId: 'do-1',
+			roomId: 'create-room-id',
+			eventName: 'Harbor Event',
+			program: 'VIQRC',
+			judgeCount: 0,
+			teamCount: 0,
+			createdAt: 50
+		});
+		room.cleanup();
+		sqlite.close();
+	});
+
+	it('uses the id learned at wake when create did not supply one', async () => {
+		const room = createTestDatabase();
+		const { sqlite, db } = openDirectory();
+		await room.db.insert(metadata).values({
+			eventName: 'Harbor Event',
+			program: 'VIQRC',
+			eventGradeLevel: 'MS Only',
+			judgingMethod: 'assigned',
+			judgingStep: 'beginning'
+		});
+		const publisher = new RoomDirectory(room.db, db, 'do-1');
+		publisher.setRoomId('stored-room-id');
+
+		await publisher.sync();
+
+		const listed = await listDirectoryRooms(db);
+		expect(listed[0]?.roomId).toBe('stored-room-id');
+		room.cleanup();
+		sqlite.close();
 	});
 
 	it('logs a failed directory write and does not throw', async () => {
@@ -163,13 +296,14 @@ describe('room directory', () => {
 				throw new Error('directory unavailable');
 			}
 		} as unknown as D1Database;
+		const room = {
+			select() {
+				throw new Error('room read failed');
+			}
+		};
 
 		await expect(publishNewRoom(directory, record())).resolves.toBeUndefined();
-		await expect(
-			new RoomDirectory(async () => {
-				throw new Error('directory unavailable');
-			}).sync()
-		).resolves.toBeUndefined();
+		await expect(new RoomDirectory(room as never, {} as DirectoryDatabase, 'abc').sync()).resolves.toBeUndefined();
 		expect(error).toHaveBeenCalledTimes(2);
 	});
 

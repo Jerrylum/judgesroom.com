@@ -1,12 +1,17 @@
+import type { GlobalPolicy, RoomPolicyCommand, RoomPolicyState } from '@judgesroom.com/worker/src/directory/policy-types';
 import type { RoomDirectoryListItem } from '@judgesroom.com/worker/src/directory/list-item';
 
 declare global {
 	namespace App {
 		// interface Error {}
-		// interface Locals {}
+		interface Locals {
+			operator: string;
+		}
 		interface PageData {
 			rooms?: RoomDirectoryListItem[];
 			room?: RoomDirectoryListItem | null;
+			policy?: GlobalPolicy;
+			policyError?: string;
 		}
 		// interface PageState {}
 		// interface Platform {}
@@ -20,10 +25,30 @@ declare global {
 		error?: string;
 	}
 
+	interface RoomInspection {
+		room: RoomDirectoryListItem | null;
+		roomPolicy: RoomPolicyState | null;
+		error?: string;
+	}
+
+	interface GlobalPolicyResult {
+		policy: GlobalPolicy;
+		error?: string;
+		unavailable?: boolean;
+	}
+
 	interface RoomAdminBinding {
 		listRooms(): Promise<RoomDirectoryListItem[]>;
 		getRoom(durableObjectId: string): Promise<RoomDirectoryListItem | null>;
-		refreshRoom(durableObjectId: string): Promise<RoomDirectoryListItem | null>;
+		refreshRoom(durableObjectId: string): Promise<RoomInspection>;
+		getGlobalPolicy(): Promise<GlobalPolicyResult>;
+		setGlobalPolicy(input: GlobalPolicy & { operator: string; reason: string }): Promise<GlobalPolicyResult>;
+		applyRoomPolicy(input: {
+			durableObjectId: string;
+			command: RoomPolicyCommand;
+			operator: string;
+			reason: string;
+		}): Promise<RoomInspection>;
 		backfillPage(): Promise<BackfillPageResult>;
 	}
 

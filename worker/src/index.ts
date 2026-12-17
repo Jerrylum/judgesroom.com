@@ -2,13 +2,12 @@ import { DurableObject } from 'cloudflare:workers';
 import { createWebSocketHandler } from '@jerrylum/wrpc/server';
 import { ConnectionCloseCode } from '@jerrylum/wrpc/client';
 import { ServerRouter, serverRouter, type ServerContext } from './server-router';
-import { count } from 'drizzle-orm';
 import { drizzle, DrizzleSqliteDODatabase } from 'drizzle-orm/durable-sqlite';
 import { migrate } from 'drizzle-orm/durable-sqlite/migrator';
 import migrations from '../drizzle/migrations';
 import { broadcastDeviceListUpdate } from './routes/device';
 import { shouldClearTopicsOnSocketClose, unsubscribeTopics } from './routes/subscriptions';
-import { judges, metadata, teams } from './db/schema';
+import { metadata } from './db/schema';
 import { completePhotoUpload, getPhotoObject, listUploads } from './routes/media';
 import { createPhotosBucket } from './media/r2';
 import type { PhotosBucket } from './media/types';
@@ -31,7 +30,7 @@ import { incomingMessageTooLargeResponse, isIncomingWebSocketMessageTooLarge } f
 import { sqliteRoomWasInitialized } from './durable-room-state';
 import { EMPTY_ROOM_TTL_MS, retentionDecision } from './retention';
 import { handleCreateRoom } from './create-room';
-import { publishNewRoom, RoomDirectory } from './directory/directory';
+import { createRoomDirectory, readGlobalPolicy, type RoomDirectory, type RoomDirectorySyncOptions } from './directory/directory';
 import { createJudgesRoomRecord } from './routes/handshake';
 import {
 	loadCreditDebt,
@@ -39,8 +38,13 @@ import {
 	budgetExceededWebSocketResponse,
 	webSocketBudgetDecision,
 	roomBudgetExceededResponse,
+	roomSuspendedResponse,
+	ROOM_SUSPENDED_REASON,
 	saveCreditDebt,
-	RoomCreditBudget
+	RoomCreditBudget,
+	type RoomPolicyCommand,
+	type RoomPolicyResult,
+	type RoomPolicyState
 } from './rate-limit';
 import { roomApi } from './api/app';
 import { dispatchRoomApi, type RoomApiCall } from './api/dispatch';
@@ -107,6 +111,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		}
 	});
 	private db: DrizzleSqliteDODatabase;
+	private roomDirectory: RoomDirectory;
 	private photos: PhotosBucket;
 	private network: JudgesRoomNetwork;
 	private budget: RoomCreditBudget;
@@ -127,6 +132,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		this.budget = new RoomCreditBudget(ctx.id.toString());
 		this.storage = meterDurableObjectStorage(ctx.storage, this.budget);
 		this.db = drizzle(this.storage);
+		this.roomDirectory = createRoomDirectory(this.db, env.ROOM_DIRECTORY, ctx.id.toString());
 		this.photos = createPhotosBucket(this.env.TEAM_PHOTOS, (photoIds) => this.env.CACHED_MEDIA.purgeTags(photoIds.map(photoCacheTag)));
 		this.network = new JudgesRoomNetwork({
 			inner: this.wsHandler.connectionManager,
@@ -176,6 +182,10 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			await loadCreditDebt(this.ctx.storage, this.budget);
 			await migrate(this.db, migrations);
 			await this.wsHandler.initialize();
+			const stored = (await this.ctx.storage.get('wrpc-data')) as { roomId?: unknown } | undefined;
+			if (typeof stored?.roomId === 'string' && stored.roomId) {
+				this.roomDirectory.setRoomId(stored.roomId);
+			}
 			if ((await this.storage.getAlarm()) === null) {
 				await this.storage.setAlarm(Date.now() + EMPTY_ROOM_TTL_MS);
 			}
@@ -196,49 +206,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	}
 
 	/** Read the live public fields and upsert the directory row. A missing binding does not write. */
-	async syncDirectory(options?: { roomId?: string; createdAt?: number }): Promise<void> {
-		if (!this.env.ROOM_DIRECTORY) {
-			return;
-		}
-		try {
-			const [meta] = await this.db
-				.select({
-					eventName: metadata.eventName,
-					program: metadata.program,
-					sku: metadata.robotEventsSku,
-					divisionId: metadata.divisionId,
-					updatedAt: metadata.updatedAt
-				})
-				.from(metadata)
-				.limit(1);
-			if (!meta) {
-				return;
-			}
-			const [judgeRow] = await this.db.select({ value: count() }).from(judges);
-			const [teamRow] = await this.db.select({ value: count() }).from(teams);
-			const stored = (await this.ctx.storage.get('wrpc-data')) as { roomId?: string | null } | undefined;
-			const roomId = options?.roomId ?? stored?.roomId ?? null;
-			await publishNewRoom(this.env.ROOM_DIRECTORY, {
-				durableObjectId: this.ctx.id.toString(),
-				roomId: roomId || null,
-				eventName: meta.eventName,
-				program: meta.program,
-				sku: meta.sku,
-				divisionId: meta.divisionId,
-				judgeCount: judgeRow?.value ?? 0,
-				teamCount: teamRow?.value ?? 0,
-				createdAt: options?.createdAt ?? null,
-				updatedAt: meta.updatedAt instanceof Date ? meta.updatedAt.getTime() : null,
-				syncedAt: Date.now()
-			});
-		} catch (error) {
-			console.error(
-				JSON.stringify({
-					event: 'room_directory_publish_failed',
-					message: error instanceof Error ? error.message : 'directory publish failed'
-				})
-			);
-		}
+	async syncDirectory(options?: RoomDirectorySyncOptions): Promise<void> {
+		await this.roomDirectory.sync(options);
 	}
 
 	private httpServerContext(): ServerContext {
@@ -248,7 +217,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			photos: this.photos,
 			auth: Authentication.unauthenticated(),
 			robotEvents: this.robotEventsEnv(),
-			directory: new RoomDirectory(() => this.syncDirectory())
+			directory: this.roomDirectory
 		};
 	}
 
@@ -259,6 +228,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		}
 		const attachment = parsed.data;
 		this.budget.setRoomId(attachment.roomId);
+		this.roomDirectory.setRoomId(attachment.roomId);
 
 		return {
 			db: this.db,
@@ -275,8 +245,36 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				}
 			}),
 			robotEvents: this.robotEventsEnv(),
-			directory: new RoomDirectory(() => this.syncDirectory())
+			directory: this.roomDirectory
 		};
+	}
+
+	async readRoomPolicy(): Promise<RoomPolicyState> {
+		return this.budget.policyState();
+	}
+
+	/** Operator command. Admin RPC still runs while the room is suspended or out of credits. */
+	async applyRoomPolicy(command: RoomPolicyCommand): Promise<RoomPolicyResult> {
+		const before = this.budget.policyState();
+		const result = this.budget.applyPolicy(command);
+		if (!result.ok) {
+			return { ok: false, error: result.error, before };
+		}
+		await this.persistCreditDebt();
+		if (this.budget.isSuspended()) {
+			this.closeSuspendedSockets();
+		}
+		return { ok: true, before, after: this.budget.policyState() };
+	}
+
+	private closeSuspendedSockets(): void {
+		for (const socket of this.ctx.getWebSockets()) {
+			try {
+				socket.close(ConnectionCloseCode.KICKED, ROOM_SUSPENDED_REASON);
+			} catch {
+				// The socket may already be closing.
+			}
+		}
 	}
 
 	async isAuthenticated(auth: string): Promise<boolean> {
@@ -313,6 +311,9 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			if (!this.isRoomInitialized) {
 				return new Response('Unauthorized', { status: 401 });
 			}
+			if (this.budget.isSuspended()) {
+				return roomSuspendedResponse();
+			}
 			if (this.budget.isExhausted()) {
 				return roomBudgetExceededResponse();
 			}
@@ -336,6 +337,9 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			return new Response('Not found', { status: 404 });
 		}
 
+		if (this.budget.isSuspended()) {
+			return roomSuspendedResponse();
+		}
 		if (this.budget.isExhausted()) {
 			return roomBudgetExceededResponse();
 		}
@@ -360,6 +364,9 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				}
 				if (contentLength > MAX_PHOTO_BYTES) {
 					return new Response('Photo too large', { status: 413 });
+				}
+				if (!(await ctx.directory.photoUploadsAllowed())) {
+					return new Response('Photo uploads are paused', { status: 403 });
 				}
 
 				const body = await request.arrayBuffer();
@@ -397,9 +404,11 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 					? 401
 					: message.includes('not found') || message.includes('missing')
 						? 404
-						: message.includes('size') || message.includes('Content-Type') || message.includes('Maximum')
-							? 400
-							: 500;
+						: message.includes('paused')
+							? 403
+							: message.includes('size') || message.includes('Content-Type') || message.includes('Maximum')
+								? 400
+								: 500;
 			return new Response(message, { status });
 		}
 	}
@@ -450,6 +459,12 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			return new Response(null, { status: 101, webSocket: client });
 		}
 
+		if (this.budget.isSuspended()) {
+			this.ctx.acceptWebSocket(server);
+			server.close(ConnectionCloseCode.KICKED, ROOM_SUSPENDED_REASON);
+			return new Response(null, { status: 101, webSocket: client });
+		}
+
 		// Calling `acceptWebSocket()` informs the runtime that this WebSocket is to begin terminating
 		// request within the Durable Object. It has the effect of "accepting" the connection,
 		// and allowing the WebSocket to send and receive messages.
@@ -468,7 +483,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			authentication: connectAuth.authentication
 		} satisfies WsAttachment);
 
-		// Set up connection with the WebSocket handler (now async for storage)
+		// wrpc stores this id while handleConnection runs. A roster sync in this life needs it first.
+		this.roomDirectory.setRoomId(roomId);
 		await this.wsHandler.handleConnection(server, { roomId, clientId, deviceId, deviceName });
 
 		// We do not broadcast device list update here, it will be done when the device sends a join request
@@ -490,6 +506,12 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 
 		const messageStr = typeof rawMessage === 'string' ? rawMessage : new TextDecoder().decode(rawMessage);
 		try {
+			if (this.budget.isSuspended()) {
+				if (ws.readyState === WebSocket.OPEN) {
+					ws.close(ConnectionCloseCode.KICKED, ROOM_SUSPENDED_REASON);
+				}
+				return;
+			}
 			if (this.budget.isExhausted()) {
 				const decision = webSocketBudgetDecision(messageStr);
 				if (decision === 'reply' && ws.readyState === WebSocket.OPEN) {
@@ -603,7 +625,9 @@ export default {
 		}
 
 		if (url.pathname === '/rooms') {
-			return handleCreateRoom(request, env.TURNSTILE_SECRET_KEY, env.WEBSOCKET_HIBERNATION_SERVER);
+			const policy = await readGlobalPolicy(env.ROOM_DIRECTORY);
+			const roomCreation = policy === 'open' || (policy !== 'closed' && policy.roomCreation);
+			return handleCreateRoom(request, env.TURNSTILE_SECRET_KEY, env.WEBSOCKET_HIBERNATION_SERVER, { roomCreation });
 		}
 
 		if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {

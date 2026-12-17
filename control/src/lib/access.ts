@@ -11,30 +11,39 @@ export type AccessDecisionInput = {
 
 const keyCache = new Map<string, { expiresAt: number; keys: AccessJwk[] }>();
 
-/** Blank enforcement is local development. Any other value requires a valid Access JWT. */
-export async function requestAllowed(input: AccessDecisionInput): Promise<boolean> {
+/** Blank enforcement is local development and records the operator as `local`. A verified token keeps its email. */
+export async function accessOperator(input: AccessDecisionInput): Promise<string | null> {
 	if (!input.enforcement?.trim()) {
-		return true;
+		return 'local';
 	}
 
 	const assertion = input.assertion?.trim() ?? '';
 	const issuer = accessIssuer(input.teamDomain ?? '');
 	const audience = input.audience?.trim() ?? '';
 	if (!assertion || !issuer || !audience) {
-		return false;
+		return null;
 	}
 
 	try {
-		return await verifyAccessJwt({
+		const claims = await verifyAccessJwt({
 			assertion,
 			issuer,
 			audience,
 			now: input.now,
 			fetchKeys: input.fetchKeys ?? fetchAccessKeys
 		});
+		if (!claims) {
+			return null;
+		}
+		return typeof claims.email === 'string' && claims.email.trim() ? claims.email.trim() : 'access';
 	} catch {
-		return false;
+		return null;
 	}
+}
+
+/** Blank enforcement is local development. Any other value requires a valid Access JWT. */
+export async function requestAllowed(input: AccessDecisionInput): Promise<boolean> {
+	return (await accessOperator(input)) !== null;
 }
 
 export function accessIssuer(teamDomain: string): string | null {
@@ -55,29 +64,29 @@ async function verifyAccessJwt(input: {
 	audience: string;
 	now: number;
 	fetchKeys: (issuer: string) => Promise<AccessJwk[]>;
-}): Promise<boolean> {
+}): Promise<{ email?: unknown } | null> {
 	const parts = input.assertion.split('.');
 	if (parts.length !== 3) {
-		return false;
+		return null;
 	}
 	const [encodedHeader, encodedPayload, encodedSignature] = parts;
 	if (!encodedHeader || !encodedPayload || !encodedSignature) {
-		return false;
+		return null;
 	}
 
 	const header = decodeJson(encodedHeader);
 	if (!header || typeof header !== 'object') {
-		return false;
+		return null;
 	}
 	const alg = (header as { alg?: unknown }).alg;
 	const kid = (header as { kid?: unknown }).kid;
 	if (alg !== 'RS256' || typeof kid !== 'string' || kid.length === 0) {
-		return false;
+		return null;
 	}
 
 	const jwk = (await input.fetchKeys(input.issuer)).find((key) => key.kid === kid && key.kty === 'RSA');
 	if (!jwk) {
-		return false;
+		return null;
 	}
 
 	const key = await crypto.subtle.importKey('jwk', jwk, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
@@ -88,24 +97,24 @@ async function verifyAccessJwt(input: {
 		new TextEncoder().encode(`${encodedHeader}.${encodedPayload}`)
 	);
 	if (!signatureValid) {
-		return false;
+		return null;
 	}
 
 	const payload = decodeJson(encodedPayload);
 	if (!payload || typeof payload !== 'object') {
-		return false;
+		return null;
 	}
-	const claims = payload as { iss?: unknown; aud?: unknown; exp?: unknown; nbf?: unknown };
+	const claims = payload as { iss?: unknown; aud?: unknown; exp?: unknown; nbf?: unknown; email?: unknown };
 	if (claims.iss !== input.issuer || !audienceMatches(claims.aud, input.audience)) {
-		return false;
+		return null;
 	}
 	if (typeof claims.exp !== 'number' || claims.exp * 1000 <= input.now) {
-		return false;
+		return null;
 	}
 	if (claims.nbf !== undefined && (typeof claims.nbf !== 'number' || claims.nbf * 1000 > input.now)) {
-		return false;
+		return null;
 	}
-	return true;
+	return claims;
 }
 
 function audienceMatches(aud: unknown, expected: string): boolean {

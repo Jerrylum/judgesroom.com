@@ -116,6 +116,10 @@ function createMockPhotosBucket(): PhotosBucket {
 /** Test context. sync() does nothing, so room tests do not write a directory row. */
 export class InactiveDirectory implements Directory {
 	async sync(): Promise<void> {}
+
+	async photoUploadsAllowed(): Promise<boolean> {
+		return true;
+	}
 }
 
 export function createTestServerContext(): ServerContext & { cleanup: () => void } {

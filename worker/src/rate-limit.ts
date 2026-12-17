@@ -1,3 +1,7 @@
+import type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './directory/policy-types';
+
+export type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './directory/policy-types';
+
 /**
  * Room credit budget.
  * 1 row read = 1 credit. 1 row write = 1,000 credits.
@@ -16,18 +20,30 @@ export const CREDIT_BUCKET_MS = 10_000;
 export const CREDIT_WARN = 1_000_000;
 /** Storage key for the balance. The meter does not charge reads or writes of this key. */
 export const CREDIT_BUDGET_KEY = 'credit-budget';
+export const ROOM_SUSPENDED_REASON = 'Room suspended';
 
 const BUDGET_MESSAGE = 'Too Many Requests';
-const WARN_BALANCE = CREDIT_CAP - CREDIT_WARN;
+const INVALID_BUDGET = 'Cap and refill must be positive integers, and refill cannot exceed the cap.';
 
-export type CreditBalance = { balance: number; asOf: number };
+/** Stored balance. Missing policy fields keep the defaults: not suspended, cap 1,800,000, refill 300,000. */
+export type CreditBalance = {
+	balance: number;
+	asOf: number;
+	suspended?: boolean;
+	cap?: number;
+	refill?: number;
+};
 
 export class RoomCreditBudget {
 	private balance = CREDIT_CAP;
 	private asOf: number | null = null;
 	private unsavedSpend = 0;
 	private dirty = false;
+	private forceWrite = false;
 	private warned = false;
+	private suspended = false;
+	private cap = CREDIT_CAP;
+	private refillAmount = CREDIT_REFILL;
 	private roomId: string;
 
 	constructor(
@@ -53,6 +69,54 @@ export class RoomCreditBudget {
 	isExhausted(now = this.now()): boolean {
 		this.refill(now);
 		return this.balance <= 0;
+	}
+
+	isSuspended(now = this.now()): boolean {
+		this.refill(now);
+		return this.suspended;
+	}
+
+	/** Refill at the current rate, then return the room policy and balance. */
+	policyState(now = this.now()): RoomPolicyState {
+		return {
+			suspended: this.isSuspended(now),
+			cap: this.cap,
+			refill: this.refillAmount,
+			balance: this.balanceCredits(now)
+		};
+	}
+
+	/**
+	 * Apply an operator command. Elapsed time refills at the rate that was already active.
+	 * The balance is then clamped to the new cap. A negative balance stays negative.
+	 */
+	applyPolicy(command: RoomPolicyCommand, now = this.now()): { ok: true } | { ok: false; error: string } {
+		if (command.action === 'budget' && !validBudget(command.cap, command.refill)) {
+			return { ok: false, error: INVALID_BUDGET };
+		}
+
+		this.refill(now);
+		if (this.asOf === null) {
+			this.asOf = now;
+		}
+
+		if (command.action === 'suspend') {
+			this.suspended = true;
+		} else if (command.action === 'resume') {
+			this.suspended = false;
+		} else if (command.action === 'reset') {
+			this.cap = CREDIT_CAP;
+			this.refillAmount = CREDIT_REFILL;
+		} else if (command.action === 'budget') {
+			this.cap = command.cap;
+			this.refillAmount = command.refill;
+		}
+
+		if (this.balance > this.cap) {
+			this.balance = this.cap;
+		}
+		this.forceWrite = true;
+		return { ok: true };
 	}
 
 	/**
@@ -81,7 +145,8 @@ export class RoomCreditBudget {
 		// TEST ONLY
 		// console.log('balance', this.balance, this.unsavedSpend, read, written);
 
-		if (!this.warned && before > WARN_BALANCE && this.balance <= WARN_BALANCE) {
+		const warnBalance = this.cap - CREDIT_WARN;
+		if (!this.warned && before > warnBalance && this.balance <= warnBalance) {
 			this.warned = true;
 			console.log(
 				JSON.stringify({
@@ -96,26 +161,43 @@ export class RoomCreditBudget {
 
 	/** Replace the in-memory balance with the stored row, then refill it to `now`. No row means a full balance. */
 	restore(stored: CreditBalance | null, now = this.now()): void {
+		this.cap = storedCap(stored?.cap);
+		this.refillAmount = storedRefill(stored?.refill, this.cap);
+		this.suspended = stored?.suspended === true;
 		this.balance = stored?.balance ?? CREDIT_CAP;
 		this.asOf = stored?.asOf ?? null;
 		this.unsavedSpend = 0;
 		this.dirty = false;
+		this.forceWrite = false;
 		this.refill(now);
 	}
 
 	/** Balance that still needs a storage write. */
 	peekDebt(): CreditBalance | null {
-		if (!this.dirty || this.asOf === null) {
+		if ((!this.dirty && !this.forceWrite) || this.asOf === null) {
 			return null;
 		}
-		return { balance: this.balance, asOf: this.asOf };
+		return {
+			balance: this.balance,
+			asOf: this.asOf,
+			suspended: this.suspended,
+			cap: this.cap,
+			refill: this.refillAmount
+		};
 	}
 
 	/** Clear the pending write after storage accepts this snapshot. */
 	acknowledgeDebt(saved: CreditBalance): void {
-		if (this.balance === saved.balance && this.asOf === saved.asOf) {
+		if (
+			this.balance === saved.balance &&
+			this.asOf === saved.asOf &&
+			this.suspended === (saved.suspended === true) &&
+			this.cap === storedCap(saved.cap) &&
+			this.refillAmount === storedRefill(saved.refill, this.cap)
+		) {
 			this.dirty = false;
 			this.unsavedSpend = 0;
+			this.forceWrite = false;
 		}
 	}
 
@@ -127,12 +209,30 @@ export class RoomCreditBudget {
 		if (elapsed <= 0) {
 			return;
 		}
-		this.balance = Math.min(CREDIT_CAP, this.balance + elapsed * CREDIT_REFILL);
+		this.balance = Math.min(this.cap, this.balance + elapsed * this.refillAmount);
 		this.asOf += elapsed * CREDIT_BUCKET_MS;
-		if (this.balance > WARN_BALANCE) {
+		if (this.balance > this.cap - CREDIT_WARN) {
 			this.warned = false;
 		}
 	}
+}
+
+function validBudget(cap: number, refill: number): boolean {
+	return Number.isSafeInteger(cap) && Number.isSafeInteger(refill) && cap > 0 && refill > 0 && refill <= cap;
+}
+
+function storedCap(value: number | undefined): number {
+	if (value === undefined || !Number.isSafeInteger(value) || value <= 0) {
+		return CREDIT_CAP;
+	}
+	return value;
+}
+
+function storedRefill(value: number | undefined, cap: number): number {
+	if (value === undefined || !Number.isSafeInteger(value) || value <= 0 || value > cap) {
+		return Math.min(CREDIT_REFILL, cap);
+	}
+	return value;
 }
 
 function normalizeCount(value: number): number {
@@ -154,7 +254,18 @@ export function parseCreditDebt(value: unknown): CreditBalance | null {
 	if (!Number.isFinite(balance) || !Number.isFinite(asOf)) {
 		return null;
 	}
-	return { balance: Math.floor(balance), asOf };
+	const parsed: CreditBalance = { balance: Math.floor(balance), asOf };
+	const record = value as { suspended?: unknown; cap?: unknown; refill?: unknown };
+	if (record.suspended === true) {
+		parsed.suspended = true;
+	}
+	if (typeof record.cap === 'number' && Number.isSafeInteger(record.cap) && record.cap > 0) {
+		parsed.cap = record.cap;
+	}
+	if (typeof record.refill === 'number' && Number.isSafeInteger(record.refill) && record.refill > 0) {
+		parsed.refill = record.refill;
+	}
+	return parsed;
 }
 
 export async function loadCreditDebt(storage: DurableObjectStorage, budget: RoomCreditBudget, now = Date.now()): Promise<void> {
@@ -253,6 +364,10 @@ export function meterDurableObjectStorage(storage: DurableObjectStorage, budget:
 
 export function roomBudgetExceededResponse(): Response {
 	return new Response(BUDGET_MESSAGE, { status: 429 });
+}
+
+export function roomSuspendedResponse(): Response {
+	return new Response(ROOM_SUSPENDED_REASON, { status: 403 });
 }
 
 /** wrpc error for a procedure that arrives after the room balance is empty. */

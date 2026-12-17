@@ -95,6 +95,21 @@ describe('handleCreateRoom', () => {
 		expect(calls).toEqual([]);
 	});
 
+	it('refuses a paused create before Turnstile and before the room namespace', async () => {
+		const { namespace, calls } = createNamespace();
+		const fetchMock = vi.fn();
+		vi.stubGlobal('fetch', fetchMock);
+
+		const response = await handleCreateRoom(createRequest({ ...starterKit, turnstileToken: 'token' }), 'secret', namespace, {
+			roomCreation: false
+		});
+
+		expect(response.status).toBe(403);
+		expect(await response.text()).toBe('Room creation is paused');
+		expect(calls).toEqual([]);
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
 	it('rejects a missing token before touching a room when a secret is configured', async () => {
 		const { namespace, calls } = createNamespace();
 		const fetchMock = vi.fn();

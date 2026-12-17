@@ -1,17 +1,38 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { drizzle } from 'drizzle-orm/d1';
-import { directoryBackfill, rooms } from '../../directory/schema';
+import { directoryAudit, directoryBackfill, directoryPolicy, rooms } from '../../directory/schema';
+import type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './policy-types';
 import { applyBackfillPage, BACKFILL_PAGE_SIZE, type DurableObjectPage } from './backfill';
 import {
 	getDirectoryRoom,
+	insertDirectoryAudit,
 	listDirectoryRooms,
+	mirrorDirectorySuspension,
+	publicSettings,
 	readBackfillState,
+	readStoredPolicy,
 	writeBackfillState,
+	writeStoredPolicy,
+	type DirectoryAuditInput,
 	type DirectoryDatabase,
+	type GlobalPolicy,
 	type RoomDirectoryListItem
 } from './directory';
 
-const directorySchema = { rooms, directoryBackfill };
+const directorySchema = { rooms, directoryBackfill, directoryPolicy, directoryAudit };
+
+export type RoomInspection = {
+	room: RoomDirectoryListItem | null;
+	roomPolicy: RoomPolicyState | null;
+	error?: string;
+};
+
+export type GlobalPolicyResult = {
+	policy: GlobalPolicy;
+	error?: string;
+	/** The policy value is not the stored row. The control room must not save it. */
+	unavailable?: boolean;
+};
 
 export type BackfillPageResult = {
 	configured: boolean;
@@ -40,15 +61,18 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 		return getDirectoryRoom(db, durableObjectId);
 	}
 
-	/** Wake one room, read its live public fields, and return the directory row. */
-	async refreshRoom(durableObjectId: string): Promise<RoomDirectoryListItem | null> {
+	/** Wake one room, read its live public fields, and return the directory row plus its credit state. */
+	async refreshRoom(durableObjectId: string): Promise<RoomInspection> {
 		const db = this.directory();
 		if (!db) {
-			return null;
+			return { room: null, roomPolicy: null };
 		}
 		try {
 			const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
-			await namespace.get(namespace.idFromString(durableObjectId)).syncDirectory();
+			const stub = namespace.get(namespace.idFromString(durableObjectId));
+			await stub.syncDirectory();
+			const roomPolicy = await stub.readRoomPolicy();
+			return { room: await getDirectoryRoom(db, durableObjectId), roomPolicy };
 		} catch (error) {
 			console.error(
 				JSON.stringify({
@@ -56,9 +80,123 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 					message: error instanceof Error ? error.message : 'directory publish failed'
 				})
 			);
-			return getDirectoryRoom(db, durableObjectId);
+			return { room: await getDirectoryRoom(db, durableObjectId), roomPolicy: null };
 		}
-		return getDirectoryRoom(db, durableObjectId);
+	}
+
+	async getGlobalPolicy(): Promise<GlobalPolicyResult> {
+		const db = this.directory();
+		if (!db) {
+			return { policy: { roomCreation: true, photoUploads: true } };
+		}
+		try {
+			return { policy: await readStoredPolicy(db) };
+		} catch (error) {
+			logDirectoryReadFailure(error);
+			return unreadPolicy();
+		}
+	}
+
+	async setGlobalPolicy(input: GlobalPolicy & { operator: string; reason: string }): Promise<GlobalPolicyResult> {
+		const db = this.directory();
+		if (!db) {
+			return { policy: { roomCreation: true, photoUploads: true }, error: 'Directory is not configured' };
+		}
+		let previous: GlobalPolicy;
+		try {
+			previous = await readStoredPolicy(db);
+		} catch (error) {
+			logDirectoryReadFailure(error);
+			return unreadPolicy();
+		}
+		const reason = input.reason.trim();
+		if (!reason) {
+			return { policy: previous, error: 'A reason is required' };
+		}
+		const policy = { roomCreation: input.roomCreation, photoUploads: input.photoUploads };
+		await writeStoredPolicy(db, policy);
+		await this.recordAudit(db, {
+			operator: input.operator,
+			reason,
+			operation: 'global-policy',
+			durableObjectId: null,
+			previous: publicSettings(previous),
+			next: publicSettings(policy),
+			acknowledged: true
+		});
+		return { policy };
+	}
+
+	async applyRoomPolicy(input: {
+		durableObjectId: string;
+		command: RoomPolicyCommand;
+		operator: string;
+		reason: string;
+	}): Promise<RoomInspection> {
+		const db = this.directory();
+		if (!db) {
+			return { room: null, roomPolicy: null, error: 'Directory is not configured' };
+		}
+		const current = await getDirectoryRoom(db, input.durableObjectId);
+		const reason = input.reason.trim();
+		if (!reason) {
+			return { room: current, roomPolicy: null, error: 'A reason is required' };
+		}
+
+		const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
+		const stub = namespace.get(namespace.idFromString(input.durableObjectId));
+		let result: RoomPolicyResult;
+		try {
+			result = await stub.applyRoomPolicy(input.command);
+		} catch (error) {
+			console.error(
+				JSON.stringify({
+					event: 'room_directory_publish_failed',
+					message: error instanceof Error ? error.message : 'directory publish failed'
+				})
+			);
+			await this.recordAudit(db, {
+				operator: input.operator,
+				reason,
+				operation: input.command.action,
+				durableObjectId: input.durableObjectId,
+				previous: null,
+				next: null,
+				acknowledged: false
+			});
+			return { room: current, roomPolicy: null, error: 'Room did not accept the change' };
+		}
+
+		if (!result.ok) {
+			await this.recordAudit(db, {
+				operator: input.operator,
+				reason,
+				operation: input.command.action,
+				durableObjectId: input.durableObjectId,
+				previous: publicSettings(policySettings(result.before)),
+				next: null,
+				acknowledged: false
+			});
+			return { room: current, roomPolicy: result.before, error: result.error };
+		}
+
+		if (input.command.action === 'suspend' || input.command.action === 'resume') {
+			await mirrorDirectorySuspension(db, input.durableObjectId, result.after.suspended);
+		}
+		await this.recordAudit(db, {
+			operator: input.operator,
+			reason,
+			operation: input.command.action,
+			durableObjectId: input.durableObjectId,
+			previous: publicSettings(policySettings(result.before)),
+			next: publicSettings(policySettings(result.after)),
+			acknowledged: true
+		});
+		return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: result.after };
+	}
+
+	private async recordAudit(db: DirectoryDatabase, row: Omit<DirectoryAuditInput, 'at'>): Promise<void> {
+		await insertDirectoryAudit(db, { at: Date.now(), ...row });
 	}
 
 	/** Backfill one page of stored rooms. The API token stays on this Worker. */
@@ -107,6 +245,23 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 		const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
 		await namespace.get(namespace.idFromString(durableObjectId)).syncDirectory();
 	}
+}
+
+function unreadPolicy(): GlobalPolicyResult {
+	return { policy: { roomCreation: true, photoUploads: true }, error: 'Could not read the switches', unavailable: true };
+}
+
+function logDirectoryReadFailure(error: unknown): void {
+	console.error(
+		JSON.stringify({
+			event: 'room_directory_publish_failed',
+			message: error instanceof Error ? error.message : 'directory publish failed'
+		})
+	);
+}
+
+function policySettings(snapshot: RoomPolicyState): { suspended: boolean; cap: number; refill: number } {
+	return { suspended: snapshot.suspended, cap: snapshot.cap, refill: snapshot.refill };
 }
 
 async function listDurableObjectPage(env: Env, cursor: string | null): Promise<DurableObjectPage> {

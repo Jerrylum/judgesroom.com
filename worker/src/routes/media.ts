@@ -80,6 +80,9 @@ export function buildMediaRoute(w: WRPCRootObject<object, ServerContext, Record<
 			.input(CreatePhotoUploadInputSchema)
 			.output(CreatePhotoUploadResultSchema)
 			.mutation(async ({ ctx, input, session }) => {
+				if (!(await ctx.directory.photoUploadsAllowed())) {
+					throw new Error('Photo uploads are paused');
+				}
 				await cleanupExpiredUploadTokens(ctx.db);
 				// AC-on auth is guaranteed by authorizeConnect + kick-on-AC-toggle (see essential.ts).
 				assertAuthorship(ctx.auth, input.judgeId);
@@ -153,6 +156,9 @@ export async function completePhotoUpload(
 	body: ArrayBuffer,
 	contentTypeHeader: string | null
 ): Promise<TeamPhoto> {
+	if (!(await ctx.directory.photoUploadsAllowed())) {
+		throw new Error('Photo uploads are paused');
+	}
 	await cleanupExpiredUploadTokens(ctx.db);
 
 	const pendingRows = await ctx.db.select().from(pendingPhotoUploads).where(eq(pendingPhotoUploads.token, token)).limit(1);

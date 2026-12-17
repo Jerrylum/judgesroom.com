@@ -212,6 +212,25 @@ describe('media routes', () => {
 			expect(rows).toHaveLength(1);
 		});
 
+		it('rejects a new token and an existing token when photo uploads are paused', async () => {
+			const auth = await createAuthorizedUpload(8);
+			context.directory = {
+				async sync() {},
+				async photoUploadsAllowed() {
+					return false;
+				}
+			};
+
+			await expect(createAuthorizedUpload(8)).rejects.toThrow('Photo uploads are paused');
+			await expect(completePhotoUpload(context, auth.uploadToken, new ArrayBuffer(8), 'image/jpeg')).rejects.toThrow(
+				'Photo uploads are paused'
+			);
+
+			const pending = await context.db.select().from(pendingPhotoUploads).where(eq(pendingPhotoUploads.token, auth.uploadToken));
+			expect(pending).toHaveLength(1);
+			expect(await context.db.select().from(teamPhotos)).toHaveLength(0);
+		});
+
 		it('rejects invalid tokens', async () => {
 			await expect(completePhotoUpload(context, uuidv4(), new ArrayBuffer(1), 'image/jpeg')).rejects.toThrow(
 				'Invalid or expired upload token'
