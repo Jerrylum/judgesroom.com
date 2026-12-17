@@ -80,7 +80,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		loadData: () => this.storage.get('wrpc-data'),
 		saveData: (data) => this.storage.put('wrpc-data', data),
 		destroy: async () => {
-			const acknowledgeDestruction = this.roomDirectory.takeDestructionAcknowledgement();
+			const destructionAuditId = this.roomDirectory.takeDestructionAudit();
 			await this.roomDirectory.markDeleting();
 
 			const data = (await this.storage.get('wrpc-data')) as { roomId?: unknown } | undefined;
@@ -104,7 +104,11 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 					deleteAll: () => this.storage.deleteAll(),
 					removeDirectory: () => this.roomDirectory.remove()
 				})
-					.then(() => acknowledgeDestruction?.())
+					.then(() => {
+						if (destructionAuditId !== null) {
+							return this.roomDirectory.acknowledgeDestruction(destructionAuditId);
+						}
+					})
 					.catch((error: unknown) => {
 						console.error("Failed to delete a destroyed Judges' Room:", error);
 						throw error;
@@ -225,9 +229,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			throw new Error(refusal);
 		}
 		this.destructionInProgress = true;
-		const acknowledgeDestruction = () => this.roomDirectory.acknowledgeDestruction(auditId);
 		if (storageExists) {
-			this.roomDirectory.holdDestructionAcknowledgement(acknowledgeDestruction);
+			this.roomDirectory.holdDestructionAudit(auditId);
 			await this.network.destroy();
 			return;
 		}
@@ -236,7 +239,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		if (!removed) {
 			throw new Error('directory delete failed');
 		}
-		await acknowledgeDestruction();
+		await this.roomDirectory.acknowledgeDestruction(auditId);
 	}
 
 	/** Read the live public fields and upsert the directory row. A missing binding does not write. */

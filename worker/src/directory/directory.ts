@@ -95,8 +95,8 @@ export interface Directory {
 export class RoomDirectory implements Directory {
 	/** Public id from create or from wrpc-data at wake. A later value does not replace it. */
 	private roomId: string | null = null;
-	/** Acknowledgement for the destroy callback that is about to start. Judge Advisor and retention leave it unset. */
-	private destructionAcknowledgement: (() => Promise<void>) | null = null;
+	/** Audit id for the destroy callback that is about to start. Judge Advisor and retention leave it unset. */
+	private destructionAuditId: number | null = null;
 
 	constructor(
 		private readonly room: DrizzleSqliteDODatabase,
@@ -108,15 +108,15 @@ export class RoomDirectory implements Directory {
 		this.roomId ??= roomId;
 	}
 
-	holdDestructionAcknowledgement(acknowledge: () => Promise<void>): void {
-		this.destructionAcknowledgement = acknowledge;
+	holdDestructionAudit(auditId: number): void {
+		this.destructionAuditId = auditId;
 	}
 
-	/** Copy the acknowledgement for the wipe that is starting, then clear it for the next destroy. */
-	takeDestructionAcknowledgement(): (() => Promise<void>) | null {
-		const acknowledge = this.destructionAcknowledgement;
-		this.destructionAcknowledgement = null;
-		return acknowledge;
+	/** Copy the audit id for the wipe that is starting, then clear it for the next destroy. */
+	takeDestructionAudit(): number | null {
+		const auditId = this.destructionAuditId;
+		this.destructionAuditId = null;
+		return auditId;
 	}
 
 	async photoUploadsAllowed(): Promise<boolean> {

@@ -84,6 +84,7 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			const roomPolicy = await stub.readRoomPolicy();
 			try {
 				await setDirectorySuspended(db, durableObjectId, roomPolicy.suspended);
+				return { room: await getDirectoryRoom(db, durableObjectId), roomPolicy };
 			} catch (error) {
 				logDirectoryReadFailure(error);
 				return {
@@ -92,7 +93,6 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 					error: directoryListMirrorError(false) ?? undefined
 				};
 			}
-			return { room: await getDirectoryRoom(db, durableObjectId), roomPolicy };
 		} catch (error) {
 			console.error(
 				JSON.stringify({

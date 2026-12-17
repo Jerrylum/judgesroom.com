@@ -205,17 +205,22 @@ describe('room destruction', () => {
 		const deleteAll = new Promise<void>((resolve) => {
 			release = resolve;
 		});
-		room.holdDestructionAcknowledgement(() => room.acknowledgeDestruction(firstAuditId));
-		const firstAcknowledgement = room.takeDestructionAcknowledgement();
-		room.holdDestructionAcknowledgement(() => room.acknowledgeDestruction(secondAuditId));
-		const secondAcknowledgement = room.takeDestructionAcknowledgement();
+		room.holdDestructionAudit(firstAuditId);
+		const firstAudit = room.takeDestructionAudit();
+		room.holdDestructionAudit(secondAuditId);
+		const secondAudit = room.takeDestructionAudit();
+		expect(firstAudit).toBe(firstAuditId);
+		expect(secondAudit).toBe(secondAuditId);
+		if (firstAudit === null || secondAudit === null) {
+			throw new Error('expected a held destruction audit');
+		}
 
 		const firstWipe = wipeDestroyedRoom({
 			wait: async () => {},
 			deleteAll: () => deleteAll,
 			removeDirectory: async () => true
-		}).then(() => firstAcknowledgement?.());
-		await secondAcknowledgement?.();
+		}).then(() => room.acknowledgeDestruction(firstAudit));
+		await room.acknowledgeDestruction(secondAudit);
 		release();
 		await firstWipe;
 
