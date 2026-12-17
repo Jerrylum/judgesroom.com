@@ -47,6 +47,24 @@ export function roomDestructionError(
 
 export const LIVE_ROOM_NOT_SUSPENDED = 'Suspend the room before destroying it';
 
+export const ROOM_BEING_DELETED = 'This room is being deleted';
+
+/** Policy changes wait until deletion has finished or failed visibly in the directory. */
+export function refuseRoomPolicyChange(room: RoomDirectoryListItem | null): string | null {
+	if (!room) {
+		return 'This room is not in the directory';
+	}
+	if (room.deleting) {
+		return ROOM_BEING_DELETED;
+	}
+	return null;
+}
+
+/** A destruction that has already been accepted rejects later credit and suspension commands. */
+export function refusePolicyDuringDestruction(destructionInProgress: boolean): string | null {
+	return destructionInProgress ? ROOM_BEING_DELETED : null;
+}
+
 /** A stored room must be suspended on the room itself. A deletion that has already started can be retried. */
 export function refuseLiveDestruction(input: { storageExists: boolean; retry: boolean; suspended: boolean }): string | null {
 	if (!input.storageExists || input.retry) {

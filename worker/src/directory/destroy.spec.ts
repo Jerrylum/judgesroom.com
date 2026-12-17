@@ -15,7 +15,7 @@ import {
 	type DirectoryDatabase,
 	type RoomDirectoryRecord
 } from './directory';
-import { purgeDestroyedPhotos, refuseLiveDestruction, refuseRoomDestruction, roomDestructionError, wipeDestroyedRoom } from './destroy';
+import { purgeDestroyedPhotos, refuseLiveDestruction, refusePolicyDuringDestruction, refuseRoomDestruction, refuseRoomPolicyChange, roomDestructionError, wipeDestroyedRoom } from './destroy';
 import type { RoomDirectoryListItem } from './list-item';
 
 const migrationsDir = fileURLToPath(new URL('../../directory/migrations', import.meta.url));
@@ -132,6 +132,14 @@ describe('room destruction', () => {
 		expect(refuseLiveDestruction({ storageExists: true, retry: false, suspended: true })).toBeNull();
 		expect(refuseLiveDestruction({ storageExists: true, retry: true, suspended: false })).toBeNull();
 		expect(refuseLiveDestruction({ storageExists: false, retry: false, suspended: false })).toBeNull();
+	});
+
+	it('rejects a policy change for a missing or deleting room, including after destruction has been accepted', () => {
+		expect(refuseRoomPolicyChange(null)).toBe('This room is not in the directory');
+		expect(refuseRoomPolicyChange(listedRoom({ deleting: true, suspended: true }))).toBe('This room is being deleted');
+		expect(refuseRoomPolicyChange(listedRoom())).toBeNull();
+		expect(refusePolicyDuringDestruction(true)).toBe('This room is being deleted');
+		expect(refusePolicyDuringDestruction(false)).toBeNull();
 	});
 
 	it('rejects a blank reason, a different event, a stale sync time, and a room that is not suspended', () => {

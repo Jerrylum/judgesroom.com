@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/d1';
 import { directoryAudit, directoryBackfill, directoryPolicy, rooms } from '../../directory/schema';
 import type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './policy-types';
 import { applyBackfillPage, BACKFILL_PAGE_SIZE, type DurableObjectPage } from './backfill';
-import { LIVE_ROOM_NOT_SUSPENDED, roomDestructionError } from './destroy';
+import { LIVE_ROOM_NOT_SUSPENDED, refuseRoomPolicyChange, roomDestructionError } from './destroy';
 import {
 	directoryListMirrorError,
 	getDirectoryRoom,
@@ -157,6 +157,10 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 		const reason = input.reason.trim();
 		if (!reason) {
 			return { room: current, roomPolicy: null, error: 'A reason is required' };
+		}
+		const policyRefusal = refuseRoomPolicyChange(current);
+		if (policyRefusal) {
+			return { room: current, roomPolicy: null, error: policyRefusal };
 		}
 
 		const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;

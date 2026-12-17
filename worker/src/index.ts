@@ -12,7 +12,7 @@ import { completePhotoUpload, getPhotoObject, listUploads } from './routes/media
 import { createPhotosBucket } from './media/r2';
 import type { PhotosBucket } from './media/types';
 import { photoCacheTag, photoContentHeaders } from './media/constants';
-import { purgeDestroyedPhotos, refuseLiveDestruction, wipeDestroyedRoom } from './directory/destroy';
+import { purgeDestroyedPhotos, refuseLiveDestruction, refusePolicyDuringDestruction, wipeDestroyedRoom } from './directory/destroy';
 import type { ClientRouter } from './client-router';
 import { MAX_PHOTO_BYTES } from '@judgesroom.com/protocol/src/media';
 import type { ClientAuthentication } from '@judgesroom.com/protocol/src/access';
@@ -125,6 +125,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	private storage: DurableObjectStorage;
 	/** Set when setup finishes and left set after destroy, so this live instance is not migrated again. */
 	private isRoomInitialized = false;
+	/** Set synchronously once a destruction is accepted, before its first await. */
+	private destructionInProgress = false;
 
 	/**
 	 * The constructor runs when an RPC or event first reaches this Durable Object, not when the stub is created.
@@ -222,6 +224,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		if (refusal) {
 			throw new Error(refusal);
 		}
+		this.destructionInProgress = true;
 		const acknowledgeDestruction = () => this.roomDirectory.acknowledgeDestruction(auditId);
 		if (storageExists) {
 			this.roomDirectory.holdDestructionAcknowledgement(acknowledgeDestruction);
@@ -287,6 +290,10 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	/** Operator command. Admin RPC still runs while the room is suspended or out of credits. */
 	async applyRoomPolicy(command: RoomPolicyCommand): Promise<RoomPolicyResult> {
 		const before = this.budget.policyState();
+		const destructionRefusal = refusePolicyDuringDestruction(this.destructionInProgress);
+		if (destructionRefusal) {
+			return { ok: false, error: destructionRefusal, before };
+		}
 		const result = this.budget.applyPolicy(command);
 		if (!result.ok) {
 			return { ok: false, error: result.error, before };
