@@ -9,6 +9,7 @@ export type RoomDirectoryListItem = {
 	judgeCount: number;
 	teamCount: number;
 	suspended: boolean;
+	deleting: boolean;
 	createdAt: number | null;
 	updatedAt: number | null;
 	syncedAt: number;

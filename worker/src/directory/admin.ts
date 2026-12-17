@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/d1';
 import { directoryAudit, directoryBackfill, directoryPolicy, rooms } from '../../directory/schema';
 import type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './policy-types';
 import { applyBackfillPage, BACKFILL_PAGE_SIZE, type DurableObjectPage } from './backfill';
+import { roomDestructionError } from './destroy';
 import {
 	getDirectoryRoom,
 	insertDirectoryAudit,
@@ -11,6 +12,7 @@ import {
 	publicSettings,
 	readBackfillState,
 	readStoredPolicy,
+	setDirectoryDeleting,
 	writeBackfillState,
 	writeStoredPolicy,
 	type DirectoryAuditInput,
@@ -193,6 +195,51 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			acknowledged: true
 		});
 		return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: result.after };
+	}
+
+	async destroyRoom(input: {
+		durableObjectId: string;
+		operator: string;
+		reason: string;
+		eventName: string;
+		syncedAt: number;
+	}): Promise<RoomInspection> {
+		const db = this.directory();
+		if (!db) {
+			return { room: null, roomPolicy: null, error: 'Directory is not configured' };
+		}
+		const current = await getDirectoryRoom(db, input.durableObjectId);
+		const refusal = roomDestructionError(current, input);
+		if (refusal || !current) {
+			return { room: current, roomPolicy: null, error: refusal ?? 'This room is not in the directory' };
+		}
+		const reason = input.reason.trim();
+		if (!current.deleting) {
+			try {
+				await setDirectoryDeleting(db, input.durableObjectId, true);
+			} catch (error) {
+				logDirectoryReadFailure(error);
+				return { room: current, roomPolicy: null, error: 'Could not mark the room deleting' };
+			}
+		}
+		const auditId = await insertDirectoryAudit(db, {
+			at: Date.now(),
+			operator: input.operator,
+			reason,
+			operation: 'destroy',
+			durableObjectId: input.durableObjectId,
+			previous: publicSettings({ suspended: current.suspended, deleting: true }),
+			next: null,
+			acknowledged: false
+		});
+		try {
+			const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
+			await namespace.get(namespace.idFromString(input.durableObjectId)).destroyRoom(auditId);
+		} catch (error) {
+			logDirectoryReadFailure(error);
+			return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: null, error: 'Room did not accept the change' };
+		}
+		return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: null };
 	}
 
 	private async recordAudit(db: DirectoryDatabase, row: Omit<DirectoryAuditInput, 'at'>): Promise<void> {

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "24d8b3ce-54ea-4111-91bf-29d9d10d2044",
+  "id": "0cea7bb0-da2f-4319-bf5e-44052503df01",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "directory_audit": {
@@ -203,6 +203,14 @@
         },
         "suspended": {
           "name": "suspended",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "deleting": {
+          "name": "deleting",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,

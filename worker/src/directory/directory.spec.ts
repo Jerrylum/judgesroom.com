@@ -8,6 +8,7 @@ import { metadata } from '../db/schema';
 import { directoryAudit, directoryBackfill, rooms } from '../../directory/schema';
 import { applyBackfillPage } from './backfill';
 import {
+	getDirectoryRoom,
 	insertDirectoryAudit,
 	listDirectoryRooms,
 	mirrorDirectorySuspension,
@@ -16,7 +17,9 @@ import {
 	readBackfillState,
 	readGlobalPolicy,
 	readStoredPolicy,
+	removeDirectoryRoom,
 	RoomDirectory,
+	setDirectoryDeleting,
 	setDirectorySuspended,
 	upsertRoom,
 	writeBackfillState,
@@ -87,6 +90,7 @@ describe('room directory', () => {
 				judgeCount: 4,
 				teamCount: 6,
 				suspended: false,
+				deleting: false,
 				createdAt: 1_000,
 				updatedAt: 1_500,
 				syncedAt: 2_000
@@ -112,6 +116,7 @@ describe('room directory', () => {
 				'program',
 				'roomId',
 				'sku',
+				'deleting',
 				'suspended',
 				'syncedAt',
 				'teamCount',
@@ -152,6 +157,7 @@ describe('room directory', () => {
 				'program',
 				'roomId',
 				'sku',
+				'deleting',
 				'suspended',
 				'syncedAt',
 				'teamCount',
@@ -169,6 +175,19 @@ describe('room directory', () => {
 
 		const listed = await listDirectoryRooms(db);
 		expect(listed[0]?.suspended).toBe(true);
+		expect(listed[0]?.deleting).toBe(false);
+		expect(listed[0]?.eventName).toBe('Renamed');
+		sqlite.close();
+	});
+
+	it('keeps a deleting room marked while a later sync updates the event name', async () => {
+		const { sqlite, db } = openDirectory();
+		await upsertRoom(db, record());
+		await setDirectoryDeleting(db, 'abc', true);
+		await upsertRoom(db, record({ eventName: 'Renamed' }));
+
+		const listed = await listDirectoryRooms(db);
+		expect(listed[0]?.deleting).toBe(true);
 		expect(listed[0]?.eventName).toBe('Renamed');
 		sqlite.close();
 	});

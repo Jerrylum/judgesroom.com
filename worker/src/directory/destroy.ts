@@ -1,0 +1,63 @@
+import { photoCacheTag, roomPhotoCacheTag } from '../media/constants';
+import type { RoomDirectoryListItem } from './list-item';
+
+/** Delete stored photos and purge their cache tags. A missing public room id still deletes the objects. */
+export async function purgeDestroyedPhotos(input: {
+	roomId: string | null;
+	photoIds: readonly string[];
+	deletePhotos: (ids: string[]) => Promise<void>;
+	purgeTags: (tags: string[]) => Promise<void>;
+}): Promise<void> {
+	if (input.photoIds.length > 0) {
+		await input.deletePhotos([...input.photoIds]);
+		await input.purgeTags(input.photoIds.map((photoId) => photoCacheTag(photoId)));
+	}
+	if (input.roomId) {
+		await input.purgeTags([roomPhotoCacheTag(input.roomId)]);
+	}
+}
+
+/** Remove the directory row only after storage deletion resolves. */
+export async function wipeDestroyedRoom(input: {
+	wait: () => Promise<void>;
+	deleteAll: () => Promise<void>;
+	removeDirectory: () => Promise<boolean>;
+}): Promise<void> {
+	await input.wait();
+	await input.deleteAll();
+	const removed = await input.removeDirectory();
+	if (!removed) {
+		throw new Error('directory delete failed');
+	}
+}
+
+/** Blank reason, or a confirmation that does not match the directory row. A deleting room can be retried. */
+export function roomDestructionError(
+	room: RoomDirectoryListItem | null,
+	input: { reason: string; eventName: string; syncedAt: number }
+): string | null {
+	if (!room) {
+		return 'This room is not in the directory';
+	}
+	if (!input.reason.trim()) {
+		return 'A reason is required';
+	}
+	return refuseRoomDestruction(room, input);
+}
+
+/** A room that is already deleting can be retried. Otherwise it must still match the page the operator confirmed. */
+export function refuseRoomDestruction(room: RoomDirectoryListItem, input: { eventName: string; syncedAt: number }): string | null {
+	if (room.deleting) {
+		return null;
+	}
+	if (!room.suspended) {
+		return 'Suspend the room before destroying it';
+	}
+	if (input.eventName.trim() !== room.eventName) {
+		return 'Type the event name to confirm';
+	}
+	if (input.syncedAt !== room.syncedAt) {
+		return 'This room changed. Reload and confirm the current event';
+	}
+	return null;
+}

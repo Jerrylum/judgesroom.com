@@ -32,6 +32,7 @@ CREATE TABLE `rooms` (
 	`judge_count` integer NOT NULL,
 	`team_count` integer NOT NULL,
 	`suspended` integer DEFAULT false NOT NULL,
+	`deleting` integer DEFAULT false NOT NULL,
 	`created_at` integer,
 	`updated_at` integer,
 	`synced_at` integer NOT NULL

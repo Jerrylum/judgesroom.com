@@ -83,7 +83,7 @@
 						<td class="py-3 pr-4 font-mono text-xs">{formatRoomId(room.roomId)}</td>
 						<td class="py-3 pr-4">{room.judgeCount}</td>
 						<td class="py-3 pr-4">{room.teamCount}</td>
-						<td class="py-3 pr-4">{room.suspended ? 'Suspended' : 'Open'}</td>
+						<td class="py-3 pr-4">{room.deleting ? 'Deleting' : room.suspended ? 'Suspended' : 'Open'}</td>
 						<td class="py-3">{formatTimestamp(room.createdAt)}</td>
 					</tr>
 				{/each}

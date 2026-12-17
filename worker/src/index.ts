@@ -11,7 +11,8 @@ import { metadata } from './db/schema';
 import { completePhotoUpload, getPhotoObject, listUploads } from './routes/media';
 import { createPhotosBucket } from './media/r2';
 import type { PhotosBucket } from './media/types';
-import { photoCacheTag, photoContentHeaders, roomPhotoCacheTag } from './media/constants';
+import { photoCacheTag, photoContentHeaders } from './media/constants';
+import { purgeDestroyedPhotos, wipeDestroyedRoom } from './directory/destroy';
 import type { ClientRouter } from './client-router';
 import { MAX_PHOTO_BYTES } from '@judgesroom.com/protocol/src/media';
 import type { ClientAuthentication } from '@judgesroom.com/protocol/src/access';
@@ -79,29 +80,34 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		loadData: () => this.storage.get('wrpc-data'),
 		saveData: (data) => this.storage.put('wrpc-data', data),
 		destroy: async () => {
-			const data = (await this.storage.get('wrpc-data')) as { roomId: string | null } | undefined;
-			const roomId = data?.roomId ?? null;
-			if (roomId) {
-				const photoIds = Array.from(await listUploads(this.db));
-				if (photoIds.length > 0) {
-					await this.env.TEAM_PHOTOS.delete(photoIds);
-				}
-				await this.env.CACHED_MEDIA.purgeTags([roomPhotoCacheTag(roomId)]);
-			}
+			await this.roomDirectory.markDeleting();
+
+			const data = (await this.storage.get('wrpc-data')) as { roomId?: unknown } | undefined;
+			const roomId = typeof data?.roomId === 'string' && data.roomId ? data.roomId : null;
+			const photoIds = Array.from(await listUploads(this.db));
+
+			await purgeDestroyedPhotos({
+				roomId,
+				photoIds,
+				deletePhotos: (ids) => this.env.TEAM_PHOTOS.delete(ids),
+				purgeTags: (tags) => this.env.CACHED_MEDIA.purgeTags(tags)
+			});
 			// wrpc has already called close(3001) on every socket. That only queues a
 			// Close frame and leaves the socket CLOSING; the browser has not read it
 			// yet. deleteAll() here aborts those sockets, so the browser reports a
 			// generic disconnect instead of 3001, and the page treats the destroy as
 			// a failure. Finish this request so the Close frame is sent, then wipe.
 			this.ctx.waitUntil(
-				(async () => {
-					// One turn later the queued Close frame has left with this request.
-					await scheduler.wait(0);
-					await this.storage.deleteAll();
-				})().catch((error: unknown) => {
-					console.error("Failed to delete a destroyed Judges' Room:", error);
-					throw error;
+				wipeDestroyedRoom({
+					wait: () => scheduler.wait(0),
+					deleteAll: () => this.storage.deleteAll(),
+					removeDirectory: () => this.roomDirectory.remove()
 				})
+					.then(() => this.roomDirectory.acknowledgeDestruction())
+					.catch((error: unknown) => {
+						console.error("Failed to delete a destroyed Judges' Room:", error);
+						throw error;
+					})
 			);
 		},
 		getWebSockets: (clientId) => this.ctx.getWebSockets(clientId),
@@ -203,6 +209,23 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	/** Store a balance that dropped by 300,000 credits or is empty. A smaller drop writes nothing. */
 	private persistCreditDebt(): Promise<void> {
 		return saveCreditDebt(this.ctx.storage, this.budget);
+	}
+
+	/**
+	 * Control Room entry. A stored room uses the same destroy callback as Judge Advisor and retention.
+	 * An empty object has no storage to wipe, so only the directory row is removed.
+	 */
+	async destroyRoom(auditId: number): Promise<void> {
+		this.roomDirectory.setDestructionAudit(auditId);
+		if (sqliteRoomWasInitialized(this.storage.sql)) {
+			await this.network.destroy();
+			return;
+		}
+		const removed = await this.roomDirectory.remove();
+		if (!removed) {
+			throw new Error('directory delete failed');
+		}
+		await this.roomDirectory.acknowledgeDestruction();
 	}
 
 	/** Read the live public fields and upsert the directory row. A missing binding does not write. */

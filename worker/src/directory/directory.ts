@@ -40,13 +40,14 @@ const listedColumns = {
 	judgeCount: rooms.judgeCount,
 	teamCount: rooms.teamCount,
 	suspended: rooms.suspended,
+	deleting: rooms.deleting,
 	createdAt: rooms.createdAt,
 	updatedAt: rooms.updatedAt,
 	syncedAt: rooms.syncedAt
 };
 
 export async function upsertRoom(db: DirectoryDatabase, record: RoomDirectoryRecord): Promise<void> {
-	// suspended and createdAt are not updated
+	// suspended, deleting, and createdAt are not updated
 	await db
 		.insert(rooms)
 		.values(record)
@@ -94,6 +95,8 @@ export interface Directory {
 export class RoomDirectory implements Directory {
 	/** Public id from create or from wrpc-data at wake. A later value does not replace it. */
 	private roomId: string | null = null;
+	/** Control Room audit for this destroy. Judge Advisor and retention leave it unset. */
+	private destructionAuditId: number | null = null;
 
 	constructor(
 		private readonly room: DrizzleSqliteDODatabase,
@@ -103,6 +106,10 @@ export class RoomDirectory implements Directory {
 
 	setRoomId(roomId: string): void {
 		this.roomId ??= roomId;
+	}
+
+	setDestructionAudit(auditId: number): void {
+		this.destructionAuditId = auditId;
 	}
 
 	async photoUploadsAllowed(): Promise<boolean> {
@@ -115,6 +122,40 @@ export class RoomDirectory implements Directory {
 			logDirectoryFailure(error);
 			return false;
 		}
+	}
+
+	async markDeleting(): Promise<void> {
+		if (!this.directory) {
+			return;
+		}
+		try {
+			await setDirectoryDeleting(this.directory, this.durableObjectId, true);
+		} catch (error) {
+			logDirectoryFailure(error);
+		}
+	}
+
+	/** Remove the directory row. A missing binding does nothing. A failed delete leaves the row. */
+	async remove(): Promise<boolean> {
+		if (!this.directory) {
+			return true;
+		}
+		try {
+			await removeDirectoryRoom(this.directory, this.durableObjectId);
+			return true;
+		} catch (error) {
+			logDirectoryFailure(error);
+			return false;
+		}
+	}
+
+	/** Mark the audit row for this destroy. Judge Advisor and retention never set one, so this does nothing. */
+	async acknowledgeDestruction(): Promise<void> {
+		const auditId = this.destructionAuditId;
+		if (!this.directory || auditId === null) {
+			return;
+		}
+		await acknowledgeDirectoryAudit(this.directory, auditId);
 	}
 
 	async sync(options?: RoomDirectorySyncOptions): Promise<void> {
@@ -208,6 +249,14 @@ export async function readBackfillState(db: DirectoryDatabase): Promise<Backfill
 	return { cursor: row.cursor ?? null, done: row.done };
 }
 
+export async function setDirectoryDeleting(db: DirectoryDatabase, durableObjectId: string, deleting: boolean): Promise<void> {
+	await db.update(rooms).set({ deleting }).where(eq(rooms.durableObjectId, durableObjectId));
+}
+
+export async function removeDirectoryRoom(db: DirectoryDatabase, durableObjectId: string): Promise<void> {
+	await db.delete(rooms).where(eq(rooms.durableObjectId, durableObjectId));
+}
+
 export async function setDirectorySuspended(db: DirectoryDatabase, durableObjectId: string, suspended: boolean): Promise<void> {
 	await db.update(rooms).set({ suspended }).where(eq(rooms.durableObjectId, durableObjectId));
 }
@@ -263,8 +312,16 @@ export async function readGlobalPolicy(directory: D1Database | undefined): Promi
 	}
 }
 
-export async function insertDirectoryAudit(db: DirectoryDatabase, row: DirectoryAuditInput): Promise<void> {
-	await db.insert(directoryAudit).values(row);
+export async function insertDirectoryAudit(db: DirectoryDatabase, row: DirectoryAuditInput): Promise<number> {
+	const [inserted] = await db.insert(directoryAudit).values(row).returning({ id: directoryAudit.id });
+	if (inserted?.id === undefined) {
+		throw new Error('directory audit insert failed');
+	}
+	return inserted.id;
+}
+
+export async function acknowledgeDirectoryAudit(db: DirectoryDatabase, id: number): Promise<void> {
+	await db.update(directoryAudit).set({ acknowledged: true }).where(eq(directoryAudit.id, id));
 }
 
 export function publicSettings(settings: Record<string, boolean | number>): string {

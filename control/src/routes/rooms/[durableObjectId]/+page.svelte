@@ -6,6 +6,8 @@
 	const room = $derived(form?.room !== undefined ? form.room : data.room);
 	const roomPolicy = $derived(form?.roomPolicy ?? null);
 	const suspended = $derived(roomPolicy ? roomPolicy.suspended : Boolean(room?.suspended));
+	const deleting = $derived(Boolean(room?.deleting));
+	const status = $derived(deleting ? 'Deleting' : suspended ? 'Suspended' : 'Open');
 </script>
 
 <main class="mx-auto max-w-3xl px-6 py-10">
@@ -31,7 +33,7 @@
 			<dt class="text-neutral-600">Teams</dt>
 			<dd>{room.teamCount}</dd>
 			<dt class="text-neutral-600">Status</dt>
-			<dd>{suspended ? 'Suspended' : 'Open'}</dd>
+			<dd>{status}</dd>
 			<dt class="text-neutral-600">Created</dt>
 			<dd>{formatTimestamp(room.createdAt)}</dd>
 			<dt class="text-neutral-600">Updated</dt>
@@ -53,6 +55,31 @@
 		<form method="POST" action="?/refresh" class="mt-8">
 			<button class="rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Refresh</button>
 		</form>
+		{#if deleting}
+			<form method="POST" action="?/destroy" class="mt-6">
+				<p class="text-sm text-neutral-700">Deletion has not finished. Try again to remove what remains.</p>
+				<label class="mt-3 block text-sm text-neutral-900">
+					Reason
+					<input class="mt-1 w-full rounded border border-neutral-300 px-2 py-1.5" name="reason" required />
+				</label>
+				<button class="mt-3 rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Try again</button>
+			</form>
+		{:else if suspended}
+			<form method="POST" action="?/destroy" class="mt-6">
+				<p class="text-sm text-neutral-700">This permanently deletes the room. Type the event name to confirm.</p>
+				<label class="mt-3 block text-sm text-neutral-900">
+					Event name
+					<input class="mt-1 w-full rounded border border-neutral-300 px-2 py-1.5" name="eventName" required />
+				</label>
+				<label class="mt-3 block text-sm text-neutral-900">
+					Reason
+					<input class="mt-1 w-full rounded border border-neutral-300 px-2 py-1.5" name="reason" required />
+				</label>
+				<input type="hidden" name="syncedAt" value={room.syncedAt} />
+				<button class="mt-3 rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Destroy</button>
+			</form>
+		{/if}
+		{#if !deleting}
 		<form method="POST" action="?/suspend" class="mt-6">
 			<label class="block text-sm text-neutral-900">
 				Reason
@@ -89,6 +116,7 @@
 			</label>
 			<button class="mt-3 rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Reset credits</button>
 		</form>
+		{/if}
 	{:else}
 		<p class="mt-8 text-neutral-800">This room is not in the directory.</p>
 	{/if}

@@ -49,6 +49,13 @@ declare global {
 			operator: string;
 			reason: string;
 		}): Promise<RoomInspection>;
+		destroyRoom(input: {
+			durableObjectId: string;
+			operator: string;
+			reason: string;
+			eventName: string;
+			syncedAt: number;
+		}): Promise<RoomInspection>;
 		backfillPage(): Promise<BackfillPageResult>;
 	}
 

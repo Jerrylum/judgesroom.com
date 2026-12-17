@@ -26,6 +26,16 @@ export const actions = {
 			operator: locals.operator,
 			reason: String(form.get('reason') ?? '')
 		});
+	},
+	destroy: async ({ params, locals, request }) => {
+		const form = await request.formData();
+		return env.ROOM_ADMIN.destroyRoom({
+			durableObjectId: params.durableObjectId,
+			operator: locals.operator,
+			reason: String(form.get('reason') ?? ''),
+			eventName: String(form.get('eventName') ?? ''),
+			syncedAt: Number(form.get('syncedAt'))
+		});
 	}
 };
 

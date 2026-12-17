@@ -13,6 +13,8 @@ export const rooms = sqliteTable('rooms', {
 	teamCount: integer('team_count').notNull(),
 	/** Set by an operator. A later room sync does not clear it. */
 	suspended: integer('suspended', { mode: 'boolean' }).notNull().default(false),
+	/** Set while storage and photos are being removed. A later room sync does not clear it. */
+	deleting: integer('deleting', { mode: 'boolean' }).notNull().default(false),
 	/** Null for rooms that existed before the directory recorded a creation time. */
 	createdAt: integer('created_at'),
 	/** Last event-setup save. Null when that timestamp was not stored. */
