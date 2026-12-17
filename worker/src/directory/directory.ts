@@ -226,24 +226,6 @@ function logDirectoryFailure(error: unknown): void {
 	);
 }
 
-/** Write the directory row. A missing binding or a failed write does not undo the room. */
-export async function publishNewRoom(directory: D1Database | undefined, record: RoomDirectoryRecord): Promise<void> {
-	if (!directory) {
-		return;
-	}
-	try {
-		await upsertRoom(drizzle(directory, { schema: directorySchema }), record);
-	} catch (error) {
-		console.error(
-			JSON.stringify({
-				event: 'room_directory_publish_failed',
-				roomId: record.roomId,
-				message: error instanceof Error ? error.message : 'directory publish failed'
-			})
-		);
-	}
-}
-
 export type BackfillState = {
 	cursor: string | null;
 	done: boolean;

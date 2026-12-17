@@ -1,6 +1,6 @@
 # Control Room
 
-The Control Room is a separate Worker at `control.judgesroom.com`. It lists public room fields. It does not suspend, delete, or change a room. The public site has no admin route. `RoomAdmin` is a private service binding from the Control Room to the room Worker.
+The Control Room is a separate Worker at `control.judgesroom.com`. It lists public room fields. From a room page, an operator can suspend or resume that room, set its credit cap and refill per 10 seconds, restore the default credit limits, or destroy it after it is suspended. Destroy asks for the current event name. A room that is still deleting can be tried again on a later visit. Each change requires a reason and records the operator. The public site has no admin route. `RoomAdmin` is a private service binding from the Control Room to the room Worker.
 
 Self-hosting is unchanged. The standalone package strips the directory binding, and a missing `ROOM_DIRECTORY` binding still returns the new room to its creator.
 

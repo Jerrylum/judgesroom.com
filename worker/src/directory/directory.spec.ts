@@ -15,7 +15,6 @@ import {
 	insertDirectoryAudit,
 	listDirectoryRooms,
 	mirrorDirectorySuspension,
-	publishNewRoom,
 	publicSettings,
 	readBackfillState,
 	readGlobalPolicy,
@@ -310,7 +309,6 @@ describe('room directory', () => {
 
 	it('does not write when the directory binding is absent', async () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-		await publishNewRoom(undefined, record());
 		await new InactiveDirectory().sync();
 		const room = createTestDatabase();
 		await new RoomDirectory(room.db, undefined, 'abc').sync();
@@ -371,20 +369,14 @@ describe('room directory', () => {
 
 	it('logs a failed directory write and does not throw', async () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-		const directory = {
-			prepare() {
-				throw new Error('directory unavailable');
-			}
-		} as unknown as D1Database;
 		const room = {
 			select() {
 				throw new Error('room read failed');
 			}
 		};
 
-		await expect(publishNewRoom(directory, record())).resolves.toBeUndefined();
 		await expect(new RoomDirectory(room as never, {} as DirectoryDatabase, 'abc').sync()).resolves.toBe(false);
-		expect(error).toHaveBeenCalledTimes(2);
+		expect(error).toHaveBeenCalledTimes(1);
 	});
 
 	it('advances the stored cursor, skips empty objects, and does not repeat a finished import', async () => {

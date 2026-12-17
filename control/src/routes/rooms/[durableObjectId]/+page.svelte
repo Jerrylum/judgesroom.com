@@ -46,7 +46,7 @@
 				<dd>{roomPolicy.balance}</dd>
 				<dt class="text-neutral-600">Cap</dt>
 				<dd>{roomPolicy.cap}</dd>
-				<dt class="text-neutral-600">Refill</dt>
+				<dt class="text-neutral-600">Refill per 10 seconds</dt>
 				<dd>{roomPolicy.refill}</dd>
 			{/if}
 		</dl>
@@ -104,7 +104,7 @@
 				<input class="mt-1 w-full rounded border border-neutral-300 px-2 py-1.5" name="cap" type="number" min="1" step="1" required />
 			</label>
 			<label class="mt-3 block text-sm text-neutral-900">
-				Refill
+				Refill per 10 seconds
 				<input class="mt-1 w-full rounded border border-neutral-300 px-2 py-1.5" name="refill" type="number" min="1" step="1" required />
 			</label>
 			<label class="mt-3 block text-sm text-neutral-900">
@@ -118,7 +118,7 @@
 				Reason
 				<input class="mt-1 w-full rounded border border-neutral-300 px-2 py-1.5" name="reason" required />
 			</label>
-			<button class="mt-3 rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Reset credits</button>
+			<button class="mt-3 rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Restore default credit limits</button>
 		</form>
 		{/if}
 	{:else}
