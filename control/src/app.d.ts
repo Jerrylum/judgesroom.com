@@ -29,6 +29,7 @@ declare global {
 		room: RoomDirectoryListItem | null;
 		roomPolicy: RoomPolicyState | null;
 		error?: string;
+		pendingDestruction?: boolean;
 	}
 
 	interface GlobalPolicyResult {

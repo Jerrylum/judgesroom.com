@@ -7,6 +7,7 @@
 	const roomPolicy = $derived(form?.roomPolicy ?? null);
 	const suspended = $derived(roomPolicy ? roomPolicy.suspended : Boolean(room?.suspended));
 	const deleting = $derived(Boolean(room?.deleting));
+	const pendingDestruction = $derived(form?.pendingDestruction === true);
 	const status = $derived(deleting ? 'Deleting' : suspended ? 'Suspended' : 'Open');
 </script>
 
@@ -55,7 +56,10 @@
 		<form method="POST" action="?/refresh" class="mt-8">
 			<button class="rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Refresh</button>
 		</form>
-		{#if deleting}
+		{#if pendingDestruction}
+			<p class="mt-6 text-sm text-neutral-700">Deletion has started.</p>
+			<a class="mt-3 inline-block text-sm text-neutral-900 underline" href="/rooms/{room.durableObjectId}">Check status</a>
+		{:else if deleting}
 			<form method="POST" action="?/destroy" class="mt-6">
 				<p class="text-sm text-neutral-700">Deletion has not finished. Try again to remove what remains.</p>
 				<label class="mt-3 block text-sm text-neutral-900">
@@ -79,7 +83,7 @@
 				<button class="mt-3 rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Destroy</button>
 			</form>
 		{/if}
-		{#if !deleting}
+		{#if !deleting && !pendingDestruction}
 		<form method="POST" action="?/suspend" class="mt-6">
 			<label class="block text-sm text-neutral-900">
 				Reason

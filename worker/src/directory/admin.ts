@@ -28,6 +28,8 @@ export type RoomInspection = {
 	room: RoomDirectoryListItem | null;
 	roomPolicy: RoomPolicyState | null;
 	error?: string;
+	/** True only for the action that has just accepted a deletion. A later load uses the directory row. */
+	pendingDestruction?: boolean;
 };
 
 export type GlobalPolicyResult = {
@@ -260,7 +262,7 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 				error: message === LIVE_ROOM_NOT_SUSPENDED ? message : 'Room did not accept the change'
 			};
 		}
-		return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: null };
+		return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: null, pendingDestruction: true };
 	}
 
 	private async recordAudit(db: DirectoryDatabase, row: Omit<DirectoryAuditInput, 'at'>): Promise<void> {

@@ -1,29 +1,33 @@
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
+import type { RoomDirectoryListItem } from '@judgesroom.com/worker/src/directory/list-item';
 import Page from './+page.svelte';
+
+function room(overrides: Partial<RoomDirectoryListItem> = {}): RoomDirectoryListItem {
+	return {
+		durableObjectId: 'abc',
+		roomId: null,
+		eventName: 'Stored Event',
+		program: 'V5RC',
+		sku: 'RE-VIQRC-24-9999',
+		divisionId: null,
+		judgeCount: 0,
+		teamCount: 0,
+		suspended: false,
+		deleting: false,
+		createdAt: null,
+		updatedAt: null,
+		syncedAt: 1_700_000_000_000,
+		...overrides
+	};
+}
 
 describe('room page', () => {
 	it('renders an unknown creation time and a blank room id', () => {
 		const { body } = render(Page, {
 			props: {
 				form: null,
-				data: {
-					room: {
-						durableObjectId: 'abc',
-						roomId: null,
-						eventName: 'Stored Event',
-						program: 'V5RC',
-						sku: 'RE-VIQRC-24-9999',
-						divisionId: null,
-						judgeCount: 0,
-						teamCount: 0,
-						suspended: false,
-						deleting: false,
-						createdAt: null,
-						updatedAt: null,
-						syncedAt: 1_700_000_000_000
-					}
-				}
+				data: { room: room() }
 			}
 		});
 
@@ -34,5 +38,27 @@ describe('room page', () => {
 		expect(body).toContain('>Refresh<');
 		const roomValue = body.match(/font-mono text-xs">([^<]*)</);
 		expect(roomValue?.[1]).toBe('');
+	});
+
+	it('shows a status check after destruction is accepted and a retry only on a later deleting load', () => {
+		const deletingRoom = room({ deleting: true, suspended: true });
+		const pending = render(Page, {
+			props: {
+				data: { room: deletingRoom },
+				form: { room: deletingRoom, roomPolicy: null, pendingDestruction: true }
+			}
+		});
+		expect(pending.body).toContain('Deletion has started.');
+		expect(pending.body).toContain('href="/rooms/abc"');
+		expect(pending.body).not.toContain('Try again');
+
+		const retry = render(Page, {
+			props: {
+				data: { room: deletingRoom },
+				form: null
+			}
+		});
+		expect(retry.body).toContain('Try again');
+		expect(retry.body).not.toContain('Deletion has started.');
 	});
 });
