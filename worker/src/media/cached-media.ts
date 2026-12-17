@@ -5,6 +5,7 @@ import { parseRoomId } from '../room-id';
 /**
  * Cached entrypoint for team interview photo GETs.
  * Workers Cache sits in front of this class — on a HIT, fetch() never runs.
+ * Suspending a room does not purge these entries. A hit stays available until its 24-hour lifetime ends.
  * Purges must run here (purge is scoped per entrypoint).
  */
 export class CachedMedia extends WorkerEntrypoint<Env> {

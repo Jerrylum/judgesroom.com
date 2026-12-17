@@ -376,6 +376,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		}
 
 		if (this.budget.isSuspended()) {
+			// A cached photo GET never reaches this room. Suspension leaves that response available until its 24-hour lifetime ends.
 			return roomSuspendedResponse();
 		}
 		if (this.budget.isExhausted()) {
