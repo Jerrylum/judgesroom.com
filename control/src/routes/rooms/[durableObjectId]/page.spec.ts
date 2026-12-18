@@ -27,7 +27,7 @@ describe('room page', () => {
 		const { body } = render(Page, {
 			props: {
 				form: null,
-				data: { room: room() }
+				data: { room: room(), activity: null }
 			}
 		});
 
@@ -38,13 +38,37 @@ describe('room page', () => {
 		expect(body).toContain('>Refresh<');
 		const roomValue = body.match(/font-mono text-xs">([^<]*)</);
 		expect(roomValue?.[1]).toBe('');
+		expect(body).toContain('Usage history is unavailable.');
+	});
+
+	it('renders credit totals from the sampled history', () => {
+		const { body } = render(Page, {
+			props: {
+				form: null,
+				data: {
+					room: room(),
+					activity: {
+						minutes: [],
+						credits: 1200,
+						refusals: 3,
+						rowsRead: 40,
+						rowsWritten: 2
+					}
+				}
+			}
+		});
+		expect(body).toContain('1200');
+		expect(body).toContain('3');
+		expect(body).toContain('Rows read');
+		expect(body).toContain('Samples from the last 24 hours.');
+		expect(body).not.toContain('Usage history is unavailable.');
 	});
 
 	it('shows a status check after destruction is accepted and a retry only on a later deleting load', () => {
 		const deletingRoom = room({ deleting: true, suspended: true });
 		const pending = render(Page, {
 			props: {
-				data: { room: deletingRoom },
+				data: { room: deletingRoom, activity: null },
 				form: { room: deletingRoom, roomPolicy: null, pendingDestruction: true }
 			}
 		});
@@ -54,7 +78,7 @@ describe('room page', () => {
 
 		const retry = render(Page, {
 			props: {
-				data: { room: deletingRoom },
+				data: { room: deletingRoom, activity: null },
 				form: null
 			}
 		});

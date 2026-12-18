@@ -1,0 +1,9 @@
+# Optional. Copy to .dev.vars to show usage history in the local Control Room.
+# Restart `bun run dev` after changing this file. Do not commit .dev.vars.
+# Setup: DEVELOPMENT.md at the repository root.
+
+# 32 hex characters, no dashes. `bunx wrangler whoami` from worker/ prints it.
+CLOUDFLARE_ACCOUNT_ID=
+
+# API token with Account Analytics Read. The browser never receives it.
+ANALYTICS_READ_TOKEN=

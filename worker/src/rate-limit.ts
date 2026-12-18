@@ -34,6 +34,20 @@ export type CreditBalance = {
 	refill?: number;
 };
 
+/** Credits subtracted for one statement, and the balance after that subtraction. */
+export type CreditCharge = {
+	credits: number;
+	rowsRead: number;
+	rowsWritten: number;
+	balance: number;
+	cap: number;
+	refill: number;
+	/** True only for the charge that crosses from a positive balance to empty. */
+	exhausted: boolean;
+};
+
+export type CreditObserver = (charge: CreditCharge) => void;
+
 export class RoomCreditBudget {
 	private balance = CREDIT_CAP;
 	private asOf: number | null = null;
@@ -123,12 +137,12 @@ export class RoomCreditBudget {
 	 * Subtract one statement's Cloudflare counters from the balance.
 	 * Does not throw. A statement that passes zero still commits; the next user request is refused.
 	 */
-	chargeRows(rowsRead: number, rowsWritten: number, now = this.now()): void {
+	chargeRows(rowsRead: number, rowsWritten: number, now = this.now()): CreditCharge {
 		const read = normalizeCount(rowsRead);
 		const written = normalizeCount(rowsWritten);
 		const credits = read * ROW_READ_CREDITS + written * ROW_WRITE_CREDITS;
 		if (credits === 0) {
-			return;
+			return this.chargeResult(0, 0, 0, false);
 		}
 
 		this.refill(now);
@@ -157,6 +171,19 @@ export class RoomCreditBudget {
 				})
 			);
 		}
+		return this.chargeResult(credits, read, written, before > 0 && this.balance <= 0);
+	}
+
+	private chargeResult(credits: number, rowsRead: number, rowsWritten: number, exhausted: boolean): CreditCharge {
+		return {
+			credits,
+			rowsRead,
+			rowsWritten,
+			balance: this.balance,
+			cap: this.cap,
+			refill: this.refillAmount,
+			exhausted
+		};
 	}
 
 	/** Replace the in-memory balance with the stored row, then refill it to `now`. No row means a full balance. */
@@ -302,7 +329,26 @@ function rememberRoomId(budget: RoomCreditBudget, value: unknown): void {
  * `setAlarm` is not charged: room cleanup has to be able to schedule itself.
  * The balance key is the budget's own bookkeeping and is not charged.
  */
-export function meterDurableObjectStorage(storage: DurableObjectStorage, budget: RoomCreditBudget): DurableObjectStorage {
+export function meterDurableObjectStorage(
+	storage: DurableObjectStorage,
+	budget: RoomCreditBudget,
+	observe?: CreditObserver
+): DurableObjectStorage {
+	const report = (charge: CreditCharge): void => {
+		if (charge.credits <= 0 || !observe) {
+			return;
+		}
+		try {
+			observe(charge);
+		} catch (error) {
+			console.error(
+				JSON.stringify({
+					event: 'room_activity_write_failed',
+					message: error instanceof Error ? error.message : 'activity write failed'
+				})
+			);
+		}
+	};
 	const sql = new Proxy(storage.sql, {
 		get(target, prop, receiver) {
 			if (prop !== 'exec') {
@@ -317,7 +363,7 @@ export function meterDurableObjectStorage(storage: DurableObjectStorage, budget:
 						return;
 					}
 					charged = true;
-					budget.chargeRows(cursor.rowsRead, cursor.rowsWritten);
+					report(budget.chargeRows(cursor.rowsRead, cursor.rowsWritten));
 				});
 				return cursor;
 			};
@@ -332,7 +378,7 @@ export function meterDurableObjectStorage(storage: DurableObjectStorage, budget:
 			if (prop === 'get') {
 				return (key: string | string[], options?: DurableObjectGetOptions) => {
 					if (key !== CREDIT_BUDGET_KEY) {
-						budget.chargeRows(Array.isArray(key) ? Math.max(1, key.length) : 1, 0);
+						report(budget.chargeRows(Array.isArray(key) ? Math.max(1, key.length) : 1, 0));
 					}
 					const result = target.get(key as string, options);
 					if (key !== 'wrpc-data') {
@@ -348,7 +394,7 @@ export function meterDurableObjectStorage(storage: DurableObjectStorage, budget:
 				return (key: string | Record<string, unknown>, value?: unknown, options?: DurableObjectPutOptions) => {
 					if (key !== CREDIT_BUDGET_KEY) {
 						const writes = typeof key === 'string' ? 1 : Math.max(1, Object.keys(key).length);
-						budget.chargeRows(0, writes);
+						report(budget.chargeRows(0, writes));
 					}
 					if (typeof key === 'string') {
 						return target.put(key, value, options);

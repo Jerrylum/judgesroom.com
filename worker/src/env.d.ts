@@ -6,6 +6,8 @@ interface Env {
 	PRIVATE_ROBOTEVENTS_TOKENS?: string;
 	/** Absent when the packaged self-host config strips the directory binding. */
 	ROOM_DIRECTORY?: D1Database;
+	/** Absent for self-host. A missing binding writes no activity samples. */
+	ROOM_ACTIVITY?: AnalyticsEngineDataset;
 	/** Worker secret. Used to list existing rooms. The browser never receives it. */
 	CLOUDFLARE_API_TOKEN?: string;
 	CLOUDFLARE_ACCOUNT_ID?: string;

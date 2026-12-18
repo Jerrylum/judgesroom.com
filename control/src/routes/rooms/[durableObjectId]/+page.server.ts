@@ -1,8 +1,13 @@
 import { env } from 'cloudflare:workers';
 import type { RoomDirectoryListItem } from '@judgesroom.com/worker/src/directory/list-item';
+import { readRoomActivity, type RoomActivityHistory } from '#lib/activity.ts';
 
-export async function load({ params }): Promise<{ room: RoomDirectoryListItem | null }> {
-	return { room: await env.ROOM_ADMIN.getRoom(params.durableObjectId) };
+export async function load({ params }): Promise<{ room: RoomDirectoryListItem | null; activity: RoomActivityHistory | null }> {
+	const [room, activity] = await Promise.all([
+		env.ROOM_ADMIN.getRoom(params.durableObjectId),
+		readRoomActivity(env, params.durableObjectId)
+	]);
+	return { room, activity };
 }
 
 export const actions = {

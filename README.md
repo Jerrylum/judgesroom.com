@@ -78,7 +78,7 @@ The standalone zip does not include the Control Room. Packaging removes every `d
 
 ### Run from source-code (advanced)
 
-Use this if you are developing judgesroom.com or you want to run the Worker yourself instead of the standalone zip.
+Use this when you want to run the Worker yourself instead of the standalone zip. Day-to-day development uses the development environment in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 Prerequisites:
 
@@ -152,7 +152,7 @@ bunx wrangler d1 migrations apply judgesroom-directory-production --env producti
 
 Skip the directory, and remove the production `d1_databases` block instead. Do not create the database in that case. Room creation still succeeds without it. The Control Room is a separate Worker and is not part of `bun run deploy`.
 
-Set two Worker secrets for that deployment. For a beta deployment, use `--env beta` on both commands. For local `wrangler dev`, add the same names to `worker/.dev.vars`.
+Set two Worker secrets for that deployment. For a beta deployment, use `--env beta` on both commands. For local `wrangler dev`, add the same names to `worker/.dev.vars`. What a blank value does is in [DEVELOPMENT.md](DEVELOPMENT.md).
 
 `ROOM_API_TOKEN_SEAL_KEY` seals a room's VEX Events API Token. The script prints a new 32-byte key and does not save it.
 
@@ -205,37 +205,9 @@ The hosted room list is documented in [control/README.md](control/README.md).
 
 ## Development
 
-Prerequisites are Bun and Node.js. Node is what Wrangler runs on. From the repository root:
+Changing the app uses the development environment in [DEVELOPMENT.md](DEVELOPMENT.md). That file lists the required local processes and the optional secrets, Control Room, and usage history.
 
-```bash
-bun install
-```
-
-Create `worker/.dev.vars` when you want the local Worker to behave like a hosted one. These names are optional. Leave `TURNSTILE_SECRET_KEY` unset and room creation skips the Turnstile check. Leave `ROOM_API_TOKEN_SEAL_KEY` unset and this process does not mint room API token seals. Leave `PRIVATE_ROBOTEVENTS_TOKENS` unset and the browser fetches VEX Events itself. Generate a seal key with `bun run room-api-token-seal-key` from the repository root, then put the printed value in `.dev.vars`. Do not commit that file.
-
-Apply the local room directory once, and again after `bun run db:generate:directory` adds a new SQL file. From `worker/`:
-
-```bash
-bunx wrangler d1 migrations apply judgesroom-directory-development --env development --local
-```
-
-That command creates the `rooms` table in the local D1 database. It does not migrate a room's Durable Object database. Those migrations live in `worker/drizzle/` and run inside the Durable Object when a room opens.
-
-Start the site and the room Worker in two terminals:
-
-```bash
-cd web && bun run dev
-cd worker && bun run dev
-```
-
-The Worker listens on port 8787. Open the URL printed by the web app. To list new local rooms, leave the Worker running and start the Control Room from `control/` with `bun run dev`. Local development does not require Cloudflare Access. Skip the Control Room when you are only working on a Judges' Room. A missing directory table is logged, and the room is still created.
-
-### Pack Standalone
-
-```bash
-bun run pack:standalone -- --target windows-x64
-bun run pack:standalone -- --target macos-arm64
-```
+Running a room at an event stays under [Self-Hosting](#self-hosting).
 
 ## Architecture
 
@@ -243,7 +215,7 @@ bun run pack:standalone -- --target macos-arm64
 - `robotevents`: Shared VEX Events download. The web app and the Worker both call it. Event 59999, the demo room, is bundled here and is returned without calling VEX Events
 - `web`: SvelteKit UI built to a static site. It talks to the Worker over HTTP and WebSocket. A room download uses the browser's public token pool when the room has no token of its own and the server has no private pool. Otherwise the browser asks the Worker to download
 - `worker`: Cloudflare Worker. One Durable Object per Judges' Room holds the room's SQLite database and its WebSocket connections. In production the Worker also serves the static site. Team photos are stored in R2. New hosted rooms also write a public directory row to D1
-- `control`: Access-protected Control Room. It lists that directory through a private `RoomAdmin` binding. Loading or reloading a page reads the directory only. The Refresh button wakes that one room, and Backfill wakes the stored rooms on that page
+- `control`: Access-protected Control Room. It lists that directory through a private `RoomAdmin` binding and reads the last 24 hours of usage from Workers Analytics Engine. Loading or reloading a page reads the directory and that usage query. The Refresh button wakes that one room, and Backfill wakes the stored rooms on that page
 - `@jerrylum/wrpc`: Bidirectional, type-safe WebSocket RPC (npm), used by `web` and `worker`
 
 Key configs: `worker/wrangler.jsonc`, `worker/drizzle.config.ts`

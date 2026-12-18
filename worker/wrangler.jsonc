@@ -55,6 +55,13 @@
 					"migrations_dir": "directory/migrations"
 				}
 			],
+			"analytics_engine_datasets": [
+				{
+					"binding": "ROOM_ACTIVITY",
+					"dataset": "judgesroom-activity-development",
+					"remote": true
+				}
+			],
 			"services": [
 				{
 					"binding": "CACHED_MEDIA",
@@ -118,6 +125,12 @@
 					"migrations_dir": "directory/migrations"
 				}
 			],
+			"analytics_engine_datasets": [
+				{
+					"binding": "ROOM_ACTIVITY",
+					"dataset": "judgesroom-activity-beta"
+				}
+			],
 			"services": [
 				{
 					"binding": "CACHED_MEDIA",
@@ -178,6 +191,12 @@
 					"database_name": "judgesroom-directory-production",
 					"database_id": "dc76f7a9-d4b0-43f8-a623-863d942a7790",
 					"migrations_dir": "directory/migrations"
+				}
+			],
+			"analytics_engine_datasets": [
+				{
+					"binding": "ROOM_ACTIVITY",
+					"dataset": "judgesroom-activity-production"
 				}
 			],
 			"services": [

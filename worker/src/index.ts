@@ -31,6 +31,7 @@ import { incomingMessageTooLargeResponse, isIncomingWebSocketMessageTooLarge } f
 import { sqliteRoomWasInitialized } from './durable-room-state';
 import { EMPTY_ROOM_TTL_MS, retentionDecision } from './retention';
 import { handleCreateRoom } from './create-room';
+import { ActivityWindow, notePausedRoomCreation, writeActivityPoint, type ActivityBalance } from './activity';
 import { createRoomDirectory, readGlobalPolicy, type RoomDirectory, type RoomDirectorySyncOptions } from './directory/directory';
 import { createJudgesRoomRecord } from './routes/handshake';
 import {
@@ -126,6 +127,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	private photos: PhotosBucket;
 	private network: JudgesRoomNetwork;
 	private budget: RoomCreditBudget;
+	private activity: ActivityWindow;
 	private storage: DurableObjectStorage;
 	/** Set when setup finishes and left set after destroy, so this live instance is not migrated again. */
 	private isRoomInitialized = false;
@@ -143,7 +145,15 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 		this.budget = new RoomCreditBudget(ctx.id.toString());
-		this.storage = meterDurableObjectStorage(ctx.storage, this.budget);
+		this.activity = new ActivityWindow(
+			ctx.id.toString(),
+			() => Date.now(),
+			(point) => writeActivityPoint(env.ROOM_ACTIVITY, point),
+			(delay, flush) => {
+				ctx.waitUntil(scheduler.wait(delay).then(() => flush()));
+			}
+		);
+		this.storage = meterDurableObjectStorage(ctx.storage, this.budget, (charge) => this.activity.noteCharge(charge));
 		this.db = drizzle(this.storage);
 		this.roomDirectory = createRoomDirectory(this.db, env.ROOM_DIRECTORY, ctx.id.toString());
 		this.photos = createPhotosBucket(this.env.TEAM_PHOTOS, (photoIds) => this.env.CACHED_MEDIA.purgeTags(photoIds.map(photoCacheTag)));
@@ -173,6 +183,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			await this.initializeRoom();
 			const authentication = await createJudgesRoomRecord(this.db, input);
 			await this.syncDirectory({ roomId, createdAt: Date.now() });
+			writeActivityPoint(this.env.ROOM_ACTIVITY, { kind: 'create', index: this.ctx.id.toString() });
 			return authentication;
 		} finally {
 			await this.persistCreditDebt();
@@ -216,6 +227,12 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	/** Store a balance that dropped by 300,000 credits or is empty. A smaller drop writes nothing. */
 	private persistCreditDebt(): Promise<void> {
 		return saveCreditDebt(this.ctx.storage, this.budget);
+	}
+
+	private noteCreditRefusal(): void {
+		const state = this.budget.policyState();
+		const balance: ActivityBalance = { balance: state.balance, cap: state.cap, refill: state.refill };
+		this.activity.noteRefusal(balance);
 	}
 
 	/**
@@ -305,7 +322,15 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		if (this.budget.isSuspended()) {
 			this.closeSuspendedSockets();
 		}
-		return { ok: true, before, after: this.budget.policyState() };
+		const after = this.budget.policyState();
+		writeActivityPoint(this.env.ROOM_ACTIVITY, {
+			kind: 'policy',
+			index: this.ctx.id.toString(),
+			cap: after.cap,
+			refill: after.refill,
+			suspended: after.suspended
+		});
+		return { ok: true, before, after };
 	}
 
 	private closeSuspendedSockets(): void {
@@ -356,6 +381,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				return roomSuspendedResponse();
 			}
 			if (this.budget.isExhausted()) {
+				this.noteCreditRefusal();
 				return roomBudgetExceededResponse();
 			}
 
@@ -383,6 +409,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			return roomSuspendedResponse();
 		}
 		if (this.budget.isExhausted()) {
+			this.noteCreditRefusal();
 			return roomBudgetExceededResponse();
 		}
 
@@ -416,6 +443,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 					return new Response('Content-Length does not match body size', { status: 400 });
 				}
 				const photo = await completePhotoUpload(ctx, token, body, request.headers.get('Content-Type'));
+				writeActivityPoint(this.env.ROOM_ACTIVITY, { kind: 'photo', index: this.ctx.id.toString(), bytes: body.byteLength });
 
 				void this.wsHandler.broadcast<ClientRouter>().onTeamPhotoUpdate.notify({
 					action: 'added',
@@ -560,6 +588,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 					ws.send(budgetExceededWebSocketResponse);
 				}
 				if (decision !== 'allow') {
+					this.noteCreditRefusal();
 					return;
 				}
 			}
@@ -669,6 +698,9 @@ export default {
 		if (url.pathname === '/rooms') {
 			const policy = await readGlobalPolicy(env.ROOM_DIRECTORY);
 			const roomCreation = policy === 'open' || (policy !== 'closed' && policy.roomCreation);
+			if (request.method === 'POST' && !roomCreation) {
+				notePausedRoomCreation(ctx, env.ROOM_ACTIVITY);
+			}
 			return handleCreateRoom(request, env.TURNSTILE_SECRET_KEY, env.WEBSOCKET_HIBERNATION_SERVER, { roomCreation });
 		}
 

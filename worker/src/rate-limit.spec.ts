@@ -30,6 +30,19 @@ afterEach(() => {
 });
 
 describe('RoomCreditBudget', () => {
+	it('reports the statement cost after a refill, not the balance change', () => {
+		let now = 0;
+		const budget = new RoomCreditBudget('room-1', () => now);
+		budget.chargeRows(0, 100);
+		now += CREDIT_BUCKET_MS;
+		const charge = budget.chargeRows(4, 2);
+		const balanceBeforeRefill = CREDIT_CAP - 100 * ROW_WRITE_CREDITS;
+		expect(charge.credits).toBe(4 + 2 * ROW_WRITE_CREDITS);
+		expect(charge.balance).toBe(CREDIT_CAP - charge.credits);
+		expect(balanceBeforeRefill - charge.balance).not.toBe(charge.credits);
+		expect(charge.exhausted).toBe(false);
+	});
+
 	it('keeps a small charge on the balance without writing it', () => {
 		const budget = new RoomCreditBudget('room-1', () => 1_000);
 		budget.chargeRows(4, 2);
@@ -148,6 +161,25 @@ describe('credit balance storage', () => {
 });
 
 describe('meterDurableObjectStorage', () => {
+	it('keeps the balance when the activity observer throws', async () => {
+		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const budget = new RoomCreditBudget('do-id', () => 1);
+		const storage = {
+			sql: { exec: () => { throw new Error('unused'); } },
+			async get() {
+				return undefined;
+			},
+			async put() {},
+			async setAlarm() {}
+		} as unknown as DurableObjectStorage;
+		const metered = meterDurableObjectStorage(storage, budget, () => {
+			throw new Error('down');
+		});
+		await metered.get('notes');
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - 1);
+		error.mockRestore();
+	});
+
 	it('charges one hidden-table row for get and put, skips setAlarm, and keeps the room id', async () => {
 		const budget = new RoomCreditBudget('do-id', () => 1);
 		const storage = {

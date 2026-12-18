@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { activityChart, type ActivityChartPoint } from '#lib/activity.ts';
 	import { formatRoomId, formatTimestamp, vexEventsUrl } from '#lib/room-fields.ts';
 
 	let { data, form } = $props();
@@ -9,6 +10,12 @@
 	const deleting = $derived(Boolean(room?.deleting));
 	const pendingDestruction = $derived(form?.pendingDestruction === true);
 	const status = $derived(deleting ? 'Deleting' : suspended ? 'Suspended' : 'Open');
+	const activity = $derived(data.activity ?? null);
+	const chart = $derived(activity ? activityChart(activity.minutes, Date.now()) : null);
+
+	function line(segment: ActivityChartPoint[]): string {
+		return segment.map((point) => `${point.x},${point.y}`).join(' ');
+	}
 </script>
 
 <main class="mx-auto max-w-3xl px-6 py-10">
@@ -53,6 +60,41 @@
 		{#if form?.error}
 			<p class="mt-6 text-sm text-neutral-700">{form.error}</p>
 		{/if}
+		<section class="mt-8">
+			<h2 class="text-sm font-medium text-neutral-950">Last 24 hours</h2>
+			{#if activity && chart}
+				<dl class="mt-3 grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
+					<dt class="text-neutral-600">Credits</dt>
+					<dd>{activity.credits}</dd>
+					<dt class="text-neutral-600">Refusals</dt>
+					<dd>{activity.refusals}</dd>
+					<dt class="text-neutral-600">Rows read</dt>
+					<dd>{activity.rowsRead}</dd>
+					<dt class="text-neutral-600">Rows written</dt>
+					<dd>{activity.rowsWritten}</dd>
+				</dl>
+				<svg class="mt-4 w-full" viewBox="0 0 {chart.width} {chart.height}" role="img" aria-label="Credit balance, last 24 hours">
+					<line x1="0" y1={chart.zeroY} x2={chart.width} y2={chart.zeroY} class="stroke-neutral-200" stroke-width="1" />
+					{#each chart.cap as segment, index (index)}
+						<polyline points={line(segment)} fill="none" class="stroke-neutral-300" stroke-width="1" />
+					{/each}
+					{#each chart.low as segment, index (index)}
+						<polyline points={line(segment)} fill="none" class="stroke-neutral-950" stroke-width="1.5" />
+						{#each segment as point, pointIndex (`${index}-${pointIndex}`)}
+							<circle cx={point.x} cy={point.y} r="1.5" class="fill-neutral-950" />
+						{/each}
+					{/each}
+					{#each chart.last as segment, index (index)}
+						<polyline points={line(segment)} fill="none" class="stroke-neutral-500" stroke-width="1.5" />
+					{/each}
+				</svg>
+				<p class="mt-3 text-sm text-neutral-600">
+					Samples from the last 24 hours. Quiet minutes are blank. Deletion does not erase them immediately.
+				</p>
+			{:else}
+				<p class="mt-3 text-sm text-neutral-700">Usage history is unavailable.</p>
+			{/if}
+		</section>
 		<form method="POST" action="?/refresh" class="mt-8">
 			<button class="rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Refresh</button>
 		</form>

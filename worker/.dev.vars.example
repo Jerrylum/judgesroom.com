@@ -1,5 +1,7 @@
-# Wrangler loads .dev.vars automatically for local hosted dev.
-# Leave empty to skip verification (self-host). Do not commit a real secret.
+# Optional local secrets for `wrangler dev --env development`.
+# Copy to .dev.vars and fill the ones you need. A blank value is described in
+# DEVELOPMENT.md at the repository root. Do not commit .dev.vars.
+# Usage history does not go in this file. It uses control/.dev.vars.
 TURNSTILE_SECRET_KEY=
 
 # 32-byte AES key, base64 (`openssl rand -base64 32`).

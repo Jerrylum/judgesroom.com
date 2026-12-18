@@ -1,5 +1,6 @@
 import type { GlobalPolicy, RoomPolicyCommand, RoomPolicyState } from '@judgesroom.com/worker/src/directory/policy-types';
 import type { RoomDirectoryListItem } from '@judgesroom.com/worker/src/directory/list-item';
+import type { GlobalActivitySummary, RoomActivityHistory } from './lib/activity';
 
 declare global {
 	namespace App {
@@ -12,6 +13,8 @@ declare global {
 			room?: RoomDirectoryListItem | null;
 			policy?: GlobalPolicy;
 			policyError?: string;
+			usage?: GlobalActivitySummary | null;
+			activity?: RoomActivityHistory | null;
 		}
 		// interface PageState {}
 		// interface Platform {}
@@ -65,6 +68,9 @@ declare global {
 		CONTROL_ACCESS?: string;
 		ACCESS_TEAM_DOMAIN?: string;
 		ACCESS_AUD?: string;
+		ANALYTICS_DATASET?: string;
+		ANALYTICS_READ_TOKEN?: string;
+		CLOUDFLARE_ACCOUNT_ID?: string;
 	}
 }
 

@@ -6,22 +6,15 @@ Self-hosting is unchanged. The standalone package strips the directory binding, 
 
 ## Local
 
-From `worker/`, apply the directory migration to the local database, then start the room Worker:
-
-```bash
-bunx wrangler d1 migrations apply judgesroom-directory-development --env development --local
-bun run dev
-```
-
-From this directory, start the Control Room. Leave the room Worker running so the `ROOM_ADMIN` service binding can connect.
+Local setup for the web app, the room Worker, and this Control Room is in [DEVELOPMENT.md](../DEVELOPMENT.md). Start the room Worker before this app so the `ROOM_ADMIN` service binding can connect. From this directory:
 
 ```bash
 bun run dev
 ```
 
-Local development leaves `CONTROL_ACCESS` unset, so the page does not require Cloudflare Access. Open the URL Vite prints. The table shows the event name, SKU, room id, judge count, team count, and creation time. A SKU links to its page on VEX Events. A room that was stored but never joined has a blank room id. A room created before the directory stored a creation time shows Unknown.
+Local development leaves `CONTROL_ACCESS` unset, so the page does not require Cloudflare Access. Open the URL Vite prints. That URL is the Control Room. The table shows the event name, SKU, room id, judge count, team count, and creation time. A SKU links to its page on VEX Events. A room that was stored but never joined has a blank room id. A room created before the directory stored a creation time shows Unknown.
 
-The Backfill button calls `RoomAdmin.backfillPage()`. Local development has no Cloudflare API token, so the button reports that backfill is not configured. The page logic is covered by the room Worker tests: it stores the cursor, skips empty objects, and a finished cursor does not sync again.
+The Backfill button calls `RoomAdmin.backfillPage()`. Leave `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `ROOM_NAMESPACE_ID` unset in `worker/.dev.vars` and the button reports that backfill is not configured. Those three list rooms that already exist on a hosted Worker. New local rooms appear in the list without them. The page logic is covered by the room Worker tests: it stores the cursor, skips empty objects, and a finished cursor does not sync again.
 
 ## Beta backfill
 
@@ -68,6 +61,21 @@ bunx wrangler deploy --config .svelte-kit/cloudflare/worker/wrangler.json
 ```
 
 Use `CLOUDFLARE_ENV=production` for production. The workflow does this on a `control-v*` tag or a manual dispatch.
+
+## Usage history
+
+The room list and each room page read the last 24 hours from Workers Analytics Engine. The page load does not wake a room. Samples are approximate: quiet minutes stay blank, and deleting a room does not erase its samples immediately. The development dataset is `judgesroom-activity-development`, beta is `judgesroom-activity-beta`, and production is `judgesroom-activity-production`. `wrangler dev --env development` writes to the development dataset because that binding sets `"remote": true`.
+
+On a deployed Control Room, set `ANALYTICS_READ_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as secrets. The token needs Account Analytics Read for that account. The browser never receives it. From `control/`, for beta:
+
+```bash
+bunx wrangler secret put ANALYTICS_READ_TOKEN --env beta
+bunx wrangler secret put CLOUDFLARE_ACCOUNT_ID --env beta
+```
+
+Use `--env production` on both commands for the production Worker.
+
+Local development reads the same names from `control/.dev.vars`. That file is optional. Without it, the pages still list rooms and say that usage history is unavailable. The local steps are in [DEVELOPMENT.md](../DEVELOPMENT.md).
 
 ## Cloudflare Access
 

@@ -7,6 +7,7 @@
 	const rooms = $derived(data.rooms ?? []);
 	const policy = $derived(form?.policy ?? data.policy);
 	const policyError = $derived(form?.policyError ?? data.policyError);
+	const usage = $derived(data.usage ?? null);
 </script>
 
 <main class="mx-auto max-w-5xl px-6 py-10">
@@ -52,6 +53,31 @@
 	{:else if policyError}
 		<p class="mt-8 text-sm text-neutral-700">{policyError}</p>
 	{/if}
+
+	<section class="mt-8">
+		<h2 class="text-sm font-medium text-neutral-950">Last 24 hours</h2>
+		{#if usage}
+			<dl class="mt-3 grid max-w-md grid-cols-[12rem_1fr] gap-y-2 text-sm">
+				<dt class="text-neutral-600">Credits</dt>
+				<dd>{usage.credits}</dd>
+				<dt class="text-neutral-600">Rooms</dt>
+				<dd>{usage.rooms}</dd>
+				<dt class="text-neutral-600">Creates</dt>
+				<dd>{usage.creates}</dd>
+				<dt class="text-neutral-600">Rooms empty more than once</dt>
+				<dd>{usage.repeatedExhaustion}</dd>
+				<dt class="text-neutral-600">Credit refusals</dt>
+				<dd>{usage.refusals}</dd>
+				<dt class="text-neutral-600">Uploaded bytes</dt>
+				<dd>{usage.uploadBytes}</dd>
+			</dl>
+			<p class="mt-3 text-sm text-neutral-600">
+				Samples from the last 24 hours. Quiet minutes are blank. Deletion does not erase them immediately.
+			</p>
+		{:else}
+			<p class="mt-3 text-sm text-neutral-700">Usage history is unavailable.</p>
+		{/if}
+	</section>
 
 	{#if rooms.length === 0}
 		<p class="mt-8 text-neutral-800">No rooms yet. Rooms created before this release are not listed until a backfill reads them.</p>
