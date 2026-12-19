@@ -5,6 +5,7 @@
 	import JudgingPanel from './JudgingPanel.svelte';
 	import MiscellaneousPanel from './MiscellaneousPanel.svelte';
 	import TeamsPanel from './TeamsPanel.svelte';
+	import JudgesPanel from './JudgesPanel.svelte';
 	import VexEventsConnectionPanel from './VexEventsConnectionPanel.svelte';
 	import ApiKeysPanel from './ApiKeysPanel.svelte';
 	import RemoveAwardsDialog from './RemoveAwardsDialog.svelte';
@@ -29,20 +30,24 @@
 		sectionEssentialData,
 		sectionIsDirty,
 		teamDataForEventSave,
+		judgesSectionIsDirty,
 		type RosterStatus,
 		type SetupSection,
 		type VexEventsTokenStatus
 	} from '#lib/event-setup.ts';
+	import { EditingJudgeGroup } from '#lib/judging.svelte.ts';
+	import type { Judge } from '@judgesroom.com/protocol/src/judging';
 	import { DEFAULT_RUBRIC_SCORE_STEP, type EssentialData, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 	import { translateConnectionCloseReason } from '#lib/app.svelte.ts';
 	import { errorToString } from '#lib/utils.svelte.ts';
 
-	type SettingsPage = 'event' | 'judging' | 'teams' | 'awards' | 'miscellaneous' | 'connection' | 'apiKeys';
+	type SettingsPage = 'event' | 'judging' | 'teams' | 'judges' | 'awards' | 'miscellaneous' | 'connection' | 'apiKeys';
 
 	const pages: { id: SettingsPage; label: () => string }[] = [
 		{ id: 'event', label: () => m.event_and_teams() },
 		{ id: 'judging', label: () => m.judging_settings() },
 		{ id: 'teams', label: () => m.settings_teams() },
+		{ id: 'judges', label: () => m.settings_judges() },
 		{ id: 'awards', label: () => m.awards_setup() },
 		{ id: 'miscellaneous', label: () => m.settings_room_access() },
 		{ id: 'connection', label: () => m.vex_events_connection() },
@@ -72,6 +77,9 @@
 	let selectedEventGradeLevel: EventGradeLevel = $state('Blended');
 	let teams: TeamInfoAndData[] = $state([]);
 	let judgingMethod: JudgingMethod = $state('assigned');
+	let judgeGroups: EditingJudgeGroup[] = $state([]);
+	let judges: Judge[] = $state([]);
+	let savedJudges: Judge[] = $state([]);
 	let savingSection = false;
 	// The baseline has to stay reactive. A plain value leaves Save enabled after the second successful save.
 	let savedSetup = $state<EssentialData | null>(null);
@@ -90,14 +98,52 @@
 		if (page === 'event') return 'event';
 		if (page === 'judging') return 'judging';
 		if (page === 'teams') return 'teams';
+		if (page === 'judges') return 'judges';
 		if (page === 'awards') return 'awards';
 		if (page === 'miscellaneous') return 'review';
 		return null;
 	}
 
+	function serializeJudgeGroups(groups: EditingJudgeGroup[], teamIds?: Set<string>) {
+		return groups.map((group) => ({
+			id: group.id,
+			name: group.name,
+			assignedTeams: group.assignedTeams.map((team) => team.id).filter((teamId) => !teamIds || teamIds.has(teamId))
+		}));
+	}
+
+	function copyJudges(source: readonly Judge[]): Judge[] {
+		return source.map((judge) => ({ ...judge }));
+	}
+
+	function editingJudgeGroupsFrom(groups: EssentialData['judgeGroups'], teamList: TeamInfoAndData[]): EditingJudgeGroup[] {
+		return groups.map((group) => {
+			const judgeGroup = new EditingJudgeGroup(group.name);
+			Object.assign(judgeGroup, { id: group.id });
+			judgeGroup.assignedTeams = group.assignedTeams
+				.map((id) => teamList.find((team) => team.id === id) ?? null)
+				.filter((team): team is TeamInfoAndData => team !== null);
+			return judgeGroup;
+		});
+	}
+
+	function loadJudgeRoster(eventSetup: EssentialData, teamList: TeamInfoAndData[]) {
+		judgeGroups = editingJudgeGroupsFrom(eventSetup.judgeGroups, teamList);
+		judges = copyJudges(app.getAllJudges());
+	}
+
 	const pageDirty = $derived.by(() => {
-		const section = pageSection(currentPage);
 		const saved = savedRoom();
+		if (currentPage === 'judges') {
+			if (!saved) return false;
+			return judgesSectionIsDirty({
+				savedGroups: saved.judgeGroups,
+				savedJudges,
+				groups: serializeJudgeGroups(judgeGroups),
+				judges
+			});
+		}
+		const section = pageSection(currentPage);
 		if (!section || !saved) return false;
 		return sectionIsDirty({
 			section,
@@ -152,6 +198,8 @@
 			return { ...teamInfo, ...teamData } satisfies TeamInfoAndData;
 		});
 		judgingMethod = eventSetup.judgingMethod;
+		loadJudgeRoster(eventSetup, teams);
+		savedJudges = copyJudges(judges);
 		accessControlEnabled = eventSetup.accessControlEnabled;
 		wasAccessControlEnabled = eventSetup.accessControlEnabled;
 		notebookRubricScoreStep = eventSetup.notebookRubricScoreStep;
@@ -223,6 +271,12 @@
 		}
 		if (page === 'teams') {
 			teams = teamsFromEssential(saved);
+			settingsRosterRevision += 1;
+			return;
+		}
+		if (page === 'judges') {
+			judgeGroups = editingJudgeGroupsFrom(saved.judgeGroups, teams);
+			judges = copyJudges(savedJudges);
 			settingsRosterRevision += 1;
 			return;
 		}
@@ -313,6 +367,7 @@
 		const live = app.getEssentialData();
 		if (!baseline || !live || !app.isJudgesRoomJoined()) return false;
 		if (section === 'event' && !eventStepReady) return false;
+		if (section === 'judges' && judgeGroups.length === 0) return false;
 
 		savingSection = true;
 		try {
@@ -373,7 +428,7 @@
 				groupTeamInfos,
 				awards: nextSelectedAwards,
 				writeEventAwards,
-				judgeGroups: judgeGroupsForSave(teamIds, live)
+				judgeGroups: section === 'judges' ? serializeJudgeGroups(judgeGroups, teamIds) : judgeGroupsForSave(teamIds, live)
 			});
 
 			await app.wrpcClient.essential.updateEssentialData.mutation(essentialData);
@@ -384,6 +439,12 @@
 					live.notebookSubmissionMethod
 				);
 				await app.wrpcClient.team.updateAllTeamData.mutation(teamData);
+			}
+			if (section === 'judges') {
+				const remainingGroupIds = new Set(essentialData.judgeGroups.map((group) => group.id));
+				const nextJudges = judges.filter((judge) => remainingGroupIds.has(judge.groupId));
+				await app.wrpcClient.judge.updateAllJudges.mutation(nextJudges);
+				app.handleAllJudgesUpdate(nextJudges);
 			}
 
 			app.handleEssentialDataUpdate(essentialData);
@@ -548,6 +609,16 @@
 						onSave={() => saveSection('teams')}
 						saveDisabled={!pageDirty}
 						externalRosterRevision={settingsRosterRevision}
+					/>
+				{:else if currentPage === 'judges'}
+					<JudgesPanel
+						{teams}
+						{judgingMethod}
+						bind:judgeGroups
+						bind:judges
+						onSave={() => saveSection('judges')}
+						saveDisabled={!pageDirty || judgeGroups.length === 0}
+						rosterRevision={settingsRosterRevision}
 					/>
 				{:else if currentPage === 'awards'}
 					<AwardsPanel

@@ -22,6 +22,7 @@ import {
 	recoverFailedEventImport,
 	sectionEssentialData,
 	sectionIsDirty,
+	judgesSectionIsDirty,
 	changeSettingsPage,
 	openEventSettings,
 	takeEventSettingsPage,
@@ -415,6 +416,52 @@ describe('sectionIsDirty', () => {
 		expect(sectionIsDirty({ ...nextAwards, section: 'awards' })).toBe(true);
 		expect(sectionIsDirty({ ...nextAwards, section: 'review' })).toBe(false);
 		expect(sectionIsDirty({ ...form(saved), section: 'review', accessControlEnabled: true })).toBe(true);
+	});
+});
+
+describe('judgesSectionIsDirty', () => {
+	const JUDGE_ID = '33333333-3333-4333-8333-333333333333';
+
+	it('stays clean when groups and judges match the saved roster', () => {
+		const saved = liveRoom([award('Think Award')]);
+		const judges = [{ id: JUDGE_ID, name: 'Alex', groupId: GROUP_ID }];
+		expect(
+			judgesSectionIsDirty({
+				savedGroups: saved.judgeGroups,
+				savedJudges: judges,
+				groups: saved.judgeGroups,
+				judges
+			})
+		).toBe(false);
+	});
+
+	it('marks a group rename, assignment change, or judge rename as dirty', () => {
+		const saved = liveRoom([award('Think Award')]);
+		const judges = [{ id: JUDGE_ID, name: 'Alex', groupId: GROUP_ID }];
+		expect(
+			judgesSectionIsDirty({
+				savedGroups: saved.judgeGroups,
+				savedJudges: judges,
+				groups: [{ ...saved.judgeGroups[0], name: 'Design' }],
+				judges
+			})
+		).toBe(true);
+		expect(
+			judgesSectionIsDirty({
+				savedGroups: saved.judgeGroups,
+				savedJudges: judges,
+				groups: [{ ...saved.judgeGroups[0], assignedTeams: [] }],
+				judges
+			})
+		).toBe(true);
+		expect(
+			judgesSectionIsDirty({
+				savedGroups: saved.judgeGroups,
+				savedJudges: judges,
+				groups: saved.judgeGroups,
+				judges: [{ id: JUDGE_ID, name: 'Alex Chen', groupId: GROUP_ID }]
+			})
+		).toBe(true);
 	});
 });
 

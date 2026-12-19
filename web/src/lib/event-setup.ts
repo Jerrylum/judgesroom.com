@@ -1,6 +1,6 @@
 import type { Award, Program } from '@judgesroom.com/protocol/src/award';
 import type { EssentialData, EventGradeLevel } from '@judgesroom.com/protocol/src/event';
-import type { JudgingMethod } from '@judgesroom.com/protocol/src/judging';
+import type { Judge, JudgeGroup, JudgingMethod } from '@judgesroom.com/protocol/src/judging';
 import {
 	initialNotebookDevelopmentStatus,
 	type NotebookSubmissionMethod,
@@ -11,7 +11,7 @@ import { isCompetitionSetupReady } from './event.svelte';
 
 export type RosterStatus = 'idle' | 'loading' | 'ready' | 'failed';
 export type RosterFailure = 'empty' | 'error' | null;
-export type SetupSection = 'event' | 'judging' | 'teams' | 'awards' | 'review';
+export type SetupSection = 'event' | 'judging' | 'teams' | 'judges' | 'awards' | 'review';
 export type VexEventsConnectionMode = 'shared' | 'own';
 
 export type VexEventsTokenStatus = 'ready' | 'failed';
@@ -90,6 +90,42 @@ function sameTeam(a: TeamInfo, b: TeamInfo): boolean {
 
 function sameTeams(current: readonly TeamInfo[], saved: readonly TeamInfo[]): boolean {
 	return current.length === saved.length && current.every((team, index) => sameTeam(team, saved[index]));
+}
+
+function sameAssignedTeams(current: readonly string[], saved: readonly string[]): boolean {
+	return current.length === saved.length && current.every((teamId, index) => teamId === saved[index]);
+}
+
+function sameJudgeGroup(current: JudgeGroup, saved: JudgeGroup): boolean {
+	return current.id === saved.id && current.name === saved.name && sameAssignedTeams(current.assignedTeams, saved.assignedTeams);
+}
+
+/** Judge group ids, names, and team assignments, in room order. */
+export function sameJudgeGroups(current: readonly JudgeGroup[], saved: readonly JudgeGroup[]): boolean {
+	return current.length === saved.length && current.every((group, index) => sameJudgeGroup(group, saved[index]));
+}
+
+function sameJudge(current: Judge, saved: Judge): boolean {
+	return current.id === saved.id && current.name === saved.name && current.groupId === saved.groupId;
+}
+
+/** Judge ids, names, and groups. Order is ignored so a rename still counts as a change. */
+export function sameJudges(current: readonly Judge[], saved: readonly Judge[]): boolean {
+	if (current.length !== saved.length) return false;
+	const savedById = new Map(saved.map((judge) => [judge.id, judge]));
+	return current.every((judge) => {
+		const match = savedById.get(judge.id);
+		return match !== undefined && sameJudge(judge, match);
+	});
+}
+
+export function judgesSectionIsDirty(input: {
+	savedGroups: readonly JudgeGroup[];
+	savedJudges: readonly Judge[];
+	groups: readonly JudgeGroup[];
+	judges: readonly Judge[];
+}): boolean {
+	return !sameJudgeGroups(input.groups, input.savedGroups) || !sameJudges(input.judges, input.savedJudges);
 }
 
 /** Event save keeps the saved group for a team that already exists. */

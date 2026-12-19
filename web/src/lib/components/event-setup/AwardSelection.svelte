@@ -153,7 +153,7 @@
 <div class="space-y-6">
 	<div class="flex items-center justify-between">
 		<h2 class="text-xl font-semibold text-gray-900">{m.awards_setup()}</h2>
-		<button type="button" onclick={openCustomAwardDialog} class="success tiny">{m.add_custom_award()}</button>
+		<button type="button" onclick={openCustomAwardDialog} class="secondary shrink-0">{m.add_custom_award()}</button>
 	</div>
 
 	<div class="grid grid-cols-1 gap-6 lg:grid-cols-3">

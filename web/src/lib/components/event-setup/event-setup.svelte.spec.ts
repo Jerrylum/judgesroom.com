@@ -154,6 +154,8 @@ function setupEventSettingsMocks(options: {
 	setTokenMutation?: (input: { token: string }) => Promise<void>;
 	updateEssentialData?: (data: EssentialData) => Promise<void>;
 	updateAllTeamData?: (data: unknown) => Promise<void>;
+	updateAllJudges?: (data: unknown) => Promise<void>;
+	judges?: { id: string; name: string; groupId: string }[];
 	listApiKeys?: () => Promise<ApiKeySummary[]>;
 	createApiKey?: (input: { name: string; scopes: string[] }) => Promise<{ token: string }>;
 	revokeApiKey?: (input: { id: string }) => Promise<void>;
@@ -161,9 +163,11 @@ function setupEventSettingsMocks(options: {
 	const room = options.room ?? makeRoom();
 	app.handleEssentialDataUpdate(room);
 	app.handleAllTeamDataUpdate([]);
+	app.handleAllJudgesUpdate(options.judges ?? []);
 
 	const updateEssentialData = vi.fn(options.updateEssentialData ?? (async () => {}));
 	const updateAllTeamData = vi.fn(options.updateAllTeamData ?? (async () => {}));
+	const updateAllJudges = vi.fn(options.updateAllJudges ?? (async () => {}));
 	const getTokenStatus = vi.fn(options.tokenStatusQuery ?? (async () => ({ configured: false })));
 	const setToken = vi.fn(options.setTokenMutation ?? (async () => {}));
 	const listApiKeys = vi.fn(options.listApiKeys ?? (async () => []));
@@ -173,6 +177,7 @@ function setupEventSettingsMocks(options: {
 	const wrpcClient = {
 		essential: { updateEssentialData: { mutation: updateEssentialData } },
 		team: { updateAllTeamData: { mutation: updateAllTeamData } },
+		judge: { updateAllJudges: { mutation: updateAllJudges } },
 		robotevents: {
 			getRobotEventsApiTokenStatus: { query: getTokenStatus },
 			setRobotEventsApiToken: { mutation: setToken }
@@ -192,6 +197,7 @@ function setupEventSettingsMocks(options: {
 	return {
 		updateEssentialData,
 		updateAllTeamData,
+		updateAllJudges,
 		getTokenStatus,
 		setToken,
 		listApiKeys,
@@ -522,6 +528,41 @@ describe('EventSettings component regressions', () => {
 		await screen.getByRole('button', { name: 'API Keys' }).click();
 		expect(confirmSpy).toHaveBeenCalledTimes(1);
 		await expect.element(screen.getByRole('heading', { name: 'API Keys' })).toBeVisible();
+	});
+
+	it('saves renamed judge groups and new judges from the Judges page', async () => {
+		const judgeId = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+		const { updateEssentialData, updateAllJudges } = setupEventSettingsMocks({
+			judges: [{ id: judgeId, name: 'Alex', groupId: GROUP_1 }]
+		});
+		const screen = await render(EventSettings);
+
+		await screen.getByRole('button', { name: 'Judges', exact: true }).click();
+		await expect.element(screen.getByRole('heading', { name: 'Judges', exact: true })).toBeVisible();
+		await expect.element(screen.getByText('Alex')).toBeVisible();
+		await expect.element(screen.getByText('100A')).toBeVisible();
+
+		const saveButton = screen.getByRole('button', { name: 'Save' });
+		await expect.element(saveButton).toBeDisabled();
+
+		await screen.getByTitle('Rename group').nth(0).click();
+		const groupNameInput = screen.getByRole('textbox').nth(0);
+		setInputValue(groupNameInput.element() as HTMLInputElement, 'Design');
+		groupNameInput.element().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await expect.element(saveButton).toBeEnabled();
+
+		const judgeNameBoxes = screen.getByPlaceholder('Enter judge names (one per line)');
+		await judgeNameBoxes.nth(0).fill('Jordan');
+		await screen.getByRole('button', { name: 'Add Judges' }).nth(0).click();
+		await expect.element(screen.getByText('Jordan')).toBeVisible();
+
+		await saveButton.click();
+		await expect.element(saveButton).toBeDisabled();
+
+		expect(updateEssentialData).toHaveBeenCalledTimes(1);
+		expect(updateEssentialData.mock.calls[0][0].judgeGroups[0].name).toBe('Design');
+		expect(updateAllJudges).toHaveBeenCalledTimes(1);
+		expect(updateAllJudges.mock.calls[0][0].map((judge: { name: string }) => judge.name).sort()).toEqual(['Alex', 'Jordan']);
 	});
 });
 
