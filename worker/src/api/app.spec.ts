@@ -223,6 +223,7 @@ describe('room API app', () => {
 		expect(specResponse.status).toBe(200);
 		const spec = (await specResponse.json()) as {
 			info: { description: string };
+			tags: { name: string }[];
 			paths: Record<string, { get?: { security: { bearerAuth: string[] }[] }; post?: unknown; put?: unknown; delete?: unknown }>;
 			components: {
 				schemas: Record<string, unknown>;
@@ -231,6 +232,15 @@ describe('room API app', () => {
 		};
 		expect(spec.info.description).toBe(withRequestOrigin(ROOM_API_DESCRIPTION, 'https://judgesroom.com/api/v1/openapi.json'));
 		expect(spec.info.description).toContain('https://judgesroom.com/api/skills/initialize-judges-room.md');
+		expect(spec.tags.map((tag) => tag.name)).toEqual([
+			'Event',
+			'Teams',
+			'Judges',
+			'Judge groups',
+			'Award winners',
+			'VEX Events',
+			'API keys'
+		]);
 		expect(Object.keys(spec.paths)).toEqual([
 			'/api/v1/event',
 			'/api/v1/teams',

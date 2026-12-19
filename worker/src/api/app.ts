@@ -791,15 +791,15 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 		},
 		{ name: 'Award winners', description: 'Published award winners, controlled by the Judge Advisor.' },
 		{
-			name: 'API keys',
-			description: 'Bootstrap a room API key from a join link without an existing key.'
-		},
-		{
 			name: 'VEX Events',
 			description: [
 				"Fetch public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) on behalf of a Judges' Room. This endpoint does not use a room API key.",
 				"**What is a seal?** A seal is a short-lived, encrypted token (valid for 5 minutes) issued by a room when it instructs a browser to refetch on a deployment with a seal key. It carries the room ID and, if configured, the room's own VEX Events API Token. Passing the seal to this endpoint lets the server authenticate the request and use the room's token directly without contacting the room or exposing the API token to browsers. The `eventId`, `divisionId`, and `resources` stay outside the seal in the request body."
 			].join('\n\n')
+		},
+		{
+			name: 'API keys',
+			description: 'Bootstrap a room API key from a join link without an existing key.'
 		}
 	]
 }));
