@@ -4,6 +4,7 @@ import { readAwardWinners } from './award-winners';
 import { readJudges, removeJudgeForApi, replaceJudgesForApi, updateJudgeForApi } from './judges';
 import { readJudgeGroups, reassignJudgeGroupTeamsForApi, removeJudgeGroupForApi, updateJudgeGroupForApi } from './judge-groups';
 import { createApiKeyFromJoin } from './issue-api-key';
+import { readRobotEventsApiTokenStatus, setRobotEventsApiTokenForApi } from './robotevents-token';
 import type { ServerContext } from '../server-router';
 
 /** One Durable Object call for a bearer `/api/v1` route. Add an operation here when a bearer route is added. */
@@ -19,6 +20,8 @@ export type RoomApiCall =
 	| { operation: 'updateJudgeGroup'; keyIdHex: string; body: unknown }
 	| { operation: 'removeJudgeGroup'; keyIdHex: string; body: unknown }
 	| { operation: 'reassignJudgeGroupTeams'; keyIdHex: string; body: unknown }
+	| { operation: 'getRobotEventsApiTokenStatus'; keyIdHex: string }
+	| { operation: 'setRobotEventsApiToken'; keyIdHex: string; body: unknown }
 	| { operation: 'createApiKeyFromJoin'; body: unknown };
 
 export type RoomApiStub = {
@@ -62,6 +65,10 @@ export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall): Pr
 			return removeJudgeGroupForApi(ctx, call.keyIdHex, call.body);
 		case 'reassignJudgeGroupTeams':
 			return reassignJudgeGroupTeamsForApi(ctx, call.keyIdHex, call.body);
+		case 'getRobotEventsApiTokenStatus':
+			return jsonOrUnauthorized(() => readRobotEventsApiTokenStatus(ctx.db, call.keyIdHex));
+		case 'setRobotEventsApiToken':
+			return setRobotEventsApiTokenForApi(ctx, call.keyIdHex, call.body);
 		case 'createApiKeyFromJoin':
 			return createApiKeyFromJoin(ctx, call.body);
 		default: {

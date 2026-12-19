@@ -8,7 +8,9 @@ export const ApiScopeSchema = z.enum([
 	'judges:write',
 	'judge_groups:read',
 	'judge_groups:write',
-	'award_winners:read'
+	'award_winners:read',
+	'robotevents:read',
+	'robotevents:write'
 ]);
 
 export type ApiScope = z.infer<typeof ApiScopeSchema>;
@@ -22,3 +24,5 @@ export const JUDGES_READ_SCOPE = 'judges:read' satisfies ApiScope;
 export const JUDGES_WRITE_SCOPE = 'judges:write' satisfies ApiScope;
 export const JUDGE_GROUPS_READ_SCOPE = 'judge_groups:read' satisfies ApiScope;
 export const JUDGE_GROUPS_WRITE_SCOPE = 'judge_groups:write' satisfies ApiScope;
+export const ROBOTEVENTS_READ_SCOPE = 'robotevents:read' satisfies ApiScope;
+export const ROBOTEVENTS_WRITE_SCOPE = 'robotevents:write' satisfies ApiScope;

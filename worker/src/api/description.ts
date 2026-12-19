@@ -5,7 +5,7 @@ export const ROOM_API_DESCRIPTION = [
 	'## Authentication',
 	'Most endpoints authenticate with a **room API key**. A Judge Advisor can create one inside the room, or you can generate one from a join link with `POST /api/v1/rooms/{roomId}/api-keys`. Send the key in the `Authorization` header:\n\n`Authorization: Bearer jr_...`',
 	[
-		'- **Least privilege:** select only the scopes your tool needs (`event:read`, `teams:read`, `award_winners:read`, `judges:read`, `judges:write`, `judge_groups:read`, `judge_groups:write`). Write scopes do not imply read scopes.',
+		'- **Least privilege:** select only the scopes your tool needs (`event:read`, `teams:read`, `award_winners:read`, `judges:read`, `judges:write`, `judge_groups:read`, `judge_groups:write`, `robotevents:read`, `robotevents:write`). Write scopes do not imply read scopes.',
 		'- **Shown once:** each key is displayed only when created and is bound to one room. It is not a join link and does not expose the room ID.',
 		'- **Key management:** treat keys like passwords and revoke them in the room when no longer needed. A room can hold up to **10 API keys**.',
 		'- **Endpoints without a room API key:** `POST /api/v1/rooms/{roomId}/api-keys` (uses a join link) and `POST /api/v1/robotevents/fetch` (uses a server-issued seal or room credentials).'
@@ -18,7 +18,13 @@ export const ROOM_API_DESCRIPTION = [
 	'## Award publication',
 	'`event:read` and `teams:read` are available throughout judging. `award_winners:read` returns an empty `awards: []` list until a Judge Advisor publishes the winners, and returns `awards: []` again if they are unpublished. Check `judgingStep` to distinguish between these states.',
 	'## VEX Events',
-	"Use `POST /api/v1/robotevents/fetch` to fetch public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) on behalf of a room without a room API key. When a room asks a browser to refetch, it tells the browser how to proceed: call this endpoint when the room has its own VEX Events API Token (BYOT) or the server has a private token pool (using a short-lived **seal** on deployments with a seal key, or room credentials on deployments without one), or fetch directly with the browser's public token pool when neither is available. See the **VEX Events** section below for full details.",
+	"A VEX Events API Token authenticates downloads of `teams`, `rankings`, `skills`, and `matches`. An **API token pool** is a set of those tokens shared by many clients or rooms, so one token is not used by every request.",
+	[
+		"- **Room private token:** `GET /api/v1/robotevents/token` reports whether this room has its own token (`robotevents:read`). `PUT /api/v1/robotevents/token` saves it (`robotevents:write`). Downloads then use that token. Send an empty `token` to clear it. The token is never returned.",
+		'- **Server private token pool:** tokens configured on the Judges\' Room server. A room without its own token uses one token from this pool. The same room always receives the same pool token.',
+		"- **Client public token pool:** tokens built into the Judges' Room client. When neither the room nor the server has a token, the browser fetches VEX Events itself with this pool."
+	].join('\n'),
+	"Use `POST /api/v1/robotevents/fetch` to fetch those resources on behalf of a room without a room API key. When a room asks a browser to refetch, it tells the browser how to proceed: call this endpoint when the room has its own VEX Events API Token or the server has a private token pool, or fetch directly with the browser's public token pool when neither is available. See the **VEX Events** section below for full details.",
 	'## Rate limits & errors',
 	'Each room holds **1,800,000 credits**, refilled by **300,000** every 10 seconds, shared by the room API, the open Judges\' Room, and photo uploads. **1 row read = 1 credit. 1 row written = 1,000 credits.** Indexes count as extra rows written, so replacing a roster costs about 1,000 credits per billed write row, not a fixed price per endpoint. A small GET is a handful of credits. `429 Too Many Requests` means the balance was already empty when the request started. The request that spends the last of the balance still succeeds. A large create leaves whatever balance remains, so later small requests still run. Credits return at 300,000 every 10 seconds.',
 	[

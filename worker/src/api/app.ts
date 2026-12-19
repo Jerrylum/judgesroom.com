@@ -18,6 +18,9 @@ import {
 	IssueApiKeyErrorSchema,
 	IssueApiKeyRequestSchema,
 	IssuedApiKeySchema,
+	RobotEventsApiTokenApiErrorSchema,
+	RobotEventsApiTokenStatusSchema,
+	SetRobotEventsApiTokenRequestSchema,
 	TeamsResponseSchema
 } from '@judgesroom.com/protocol/src/room-api';
 import {
@@ -28,6 +31,7 @@ import {
 	ISSUE_API_KEY_CORS_METHODS,
 	JUDGE_GROUP_CORS_METHODS,
 	READ_CORS_METHODS,
+	ROBOT_EVENTS_TOKEN_CORS_METHODS,
 	rejectRoomApiMethod,
 	withApiCors,
 	type RoomApiNamespace
@@ -688,11 +692,11 @@ const robotEventsFetchRoute = createRoute({
 			'- `authMethod: "seal"` (deployments with a seal key): send `sealToken`. The server decrypts and verifies the seal directly without contacting the room.',
 			'- `authMethod: "room"` (self-hosted or local deployments without a seal key): send `roomId`, plus `authToken` (a judge or Judge Advisor token) when room access control is enabled. When access control is off, `authToken` is ignored. An unknown room returns `401`.'
 		].join('\n'),
-		'**Token selection & rate limits:**',
+		'**API token pools** — a pool is a set of VEX Events API Tokens shared by many clients or rooms:',
 		[
-			"- **BYOT (Bring Your Own Token):** if the room has its own VEX Events API Token, the server uses it directly. Requests still count toward the room's limit of 50 upstream pages per minute.",
+			"- **Room private token:** if the room has its own VEX Events API Token, the server uses it directly. Requests still count toward the room's limit of 50 upstream pages per minute.",
 			'- **Server private token pool:** if the room has no token of its own, the server picks one token from its private pool consistently based on the room ID. Each upstream page counts toward both the room limit (50 pages/min) and the shared pool limit (300 pages/min across the pool).',
-			'- **Fallback (`409 use_client_pool`):** if this endpoint is called when neither the room nor the server has a token, it returns `409` with `useClientPool: true` so the client can fall back to its public token pool.'
+			"- **Client public token pool (`409 use_client_pool`):** if this endpoint is called when neither the room nor the server has a token, it returns `409` with `useClientPool: true` so the client can fall back to its public token pool."
 		].join('\n'),
 		'The requested `eventId` and `divisionId` do not need to match what is currently saved in the room.'
 	].join('\n\n'),
@@ -769,6 +773,94 @@ roomApi.openapi(
 );
 roomApi.all(robotEventsFetchRoute.path, (c) => rejectRoomApiMethod(c.req.raw, ROBOT_EVENTS_FETCH_CORS_METHODS));
 
+const getRobotEventsApiTokenStatusRoute = createRoute({
+	method: 'get',
+	path: '/api/v1/robotevents/token',
+	operationId: 'getRobotEventsApiTokenStatus',
+	tags: ['VEX Events'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Get whether the room VEX Events API Token is set',
+	description: [
+		"Reports whether this room has its own private VEX Events API Token. The token itself is never returned.",
+		'`configured` is `true` when a room token is saved, and `false` when the room uses the server private token pool or the client public token pool.',
+		'**Scope:** `robotevents:read`.'
+	].join('\n\n'),
+	responses: {
+		200: {
+			description: 'Whether this room has a private VEX Events API Token. The token is not included.',
+			content: {
+				'application/json': {
+					schema: RobotEventsApiTokenStatusSchema,
+					example: { configured: false }
+				}
+			}
+		},
+		...errorResponses('GET', readLimit)
+	}
+});
+
+const setRobotEventsApiTokenRoute = createRoute({
+	method: 'put',
+	path: '/api/v1/robotevents/token',
+	operationId: 'setRobotEventsApiToken',
+	tags: ['VEX Events'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Set the room VEX Events API Token',
+	description: [
+		"Saves this room's private VEX Events API Token, or clears it when `token` is an empty string. The token is never returned.",
+		[
+			'- **Room private token:** when a token is saved, VEX Events downloads use it. Those pages count toward the room limit of 50 per minute and do not use the server private token pool.',
+			'- **Clearing the token:** an empty `token` removes the saved value. The room then uses the server private token pool when the server has one, or the client public token pool when it does not.',
+			'- The response reports only whether a token is configured.'
+		].join('\n'),
+		'**Scope:** `robotevents:write`.'
+	].join('\n\n'),
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: SetRobotEventsApiTokenRequestSchema,
+					example: { token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.example' }
+				}
+			}
+		}
+	},
+	responses: {
+		200: {
+			description: 'Whether this room now has a private VEX Events API Token. The token is not included.',
+			content: {
+				'application/json': {
+					schema: RobotEventsApiTokenStatusSchema,
+					example: { configured: true }
+				}
+			}
+		},
+		400: {
+			description: 'The request body is missing required fields or contains invalid values.',
+			content: {
+				'application/json': {
+					schema: RobotEventsApiTokenApiErrorSchema,
+					example: { error: 'invalid_request' }
+				}
+			}
+		},
+		...errorResponses('PUT', writeLimit)
+	}
+});
+
+mount(
+	getRobotEventsApiTokenStatusRoute,
+	(stub, keyIdHex) => stub.handleApiRequest({ operation: 'getRobotEventsApiTokenStatus', keyIdHex }),
+	ROBOT_EVENTS_TOKEN_CORS_METHODS
+);
+mountJson(
+	setRobotEventsApiTokenRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'setRobotEventsApiToken', keyIdHex, body }),
+	ROBOT_EVENTS_TOKEN_CORS_METHODS
+);
+roomApi.all(setRobotEventsApiTokenRoute.path, (c) => rejectRoomApiMethod(c.req.raw, ROBOT_EVENTS_TOKEN_CORS_METHODS));
+
 roomApi.doc('/api/v1/openapi.json', (c) => ({
 	openapi: '3.0.0',
 	info: {
@@ -793,7 +885,13 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 		{
 			name: 'VEX Events',
 			description: [
-				"Fetch public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) on behalf of a Judges' Room. This endpoint does not use a room API key.",
+				"Fetch public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) on behalf of a Judges' Room, read whether the room has a private VEX Events API Token, and set that token.",
+				'**What is an API token pool?** A VEX Events API Token authenticates those downloads. A pool is a set of tokens that many clients or rooms share, so one token is not used by every request.',
+				[
+					"- **Room private token:** a token saved on this room with `PUT /api/v1/robotevents/token`. `GET /api/v1/robotevents/token` reports whether one is saved. Downloads use this token when it is set. Those pages count toward the room limit of 50 per minute.",
+					'- **Server private token pool:** tokens configured on the Judges\' Room server. A room without its own token uses one token from this pool. The same room always receives the same pool token. Those pages count toward both the room limit (50 per minute) and a shared pool limit (300 per minute).',
+					"- **Client public token pool:** tokens built into the Judges' Room client. When neither the room nor the server has a token, the browser fetches VEX Events itself with this pool."
+				].join('\n'),
 				"**What is a seal?** A seal is a short-lived, encrypted token (valid for 5 minutes) issued by a room when it instructs a browser to refetch on a deployment with a seal key. It carries the room ID and, if configured, the room's own VEX Events API Token. Passing the seal to this endpoint lets the server authenticate the request and use the room's token directly without contacting the room or exposing the API token to browsers. The `eventId`, `divisionId`, and `resources` stay outside the seal in the request body."
 			].join('\n\n')
 		},

@@ -71,6 +71,7 @@ export async function handleRoomApiRequest<TStub>(
 }
 
 export const ISSUE_API_KEY_CORS_METHODS = 'POST, OPTIONS';
+export const ROBOT_EVENTS_TOKEN_CORS_METHODS = 'GET, PUT, OPTIONS';
 
 function issueApiKeyInvalid(request: Request): Response {
 	return withApiCors(request, Response.json({ error: 'invalid_request' }, { status: 400 }), ISSUE_API_KEY_CORS_METHODS);

@@ -73,8 +73,22 @@ The JSON response contains the event identity and current judging step. The key 
 - `DELETE /api/v1/judge-groups` requires `judge_groups:write`. The body is `{ "judgeGroupId": "..." }`. Judges in the group are removed and disconnected, and rubrics they scored are deleted with them. Teams assigned to the group become unassigned. Rankings and final nominations stored for that group are deleted with it. The room must keep at least one judge group.
 - `POST /api/v1/judge-groups/assignments` requires `judge_groups:write`. The body is a list of `{ "teamId": "...", "toJudgeGroupId": "..." }`. One request can move many teams, including to different groups. The groups must already exist. Reviewed teams, award rankings, and final nominations stay with the previous group.
 - `GET /api/v1/award-winners` requires `award_winners:read`. It returns the current award winners in room display order.
+- `GET /api/v1/robotevents/token` requires `robotevents:read`. It returns `{ "configured": true }` when this room has its own VEX Events API Token, and `{ "configured": false }` when it does not. The token itself is never returned.
+- `PUT /api/v1/robotevents/token` requires `robotevents:write`. The body is `{ "token": "..." }`. It saves this room's private VEX Events API Token. An empty `token` clears it. The response is `{ "configured": true }` or `{ "configured": false }`. The token itself is never returned.
 
-A key may have more than one scope. `judges:write` does not include `judges:read`. `judge_groups:write` does not include `judge_groups:read`. Creating a judge still requires a group that already exists.
+A key may have more than one scope. `judges:write` does not include `judges:read`. `judge_groups:write` does not include `judge_groups:read`. `robotevents:write` does not include `robotevents:read`. Creating a judge still requires a group that already exists.
+
+## VEX Events API token pools
+
+A VEX Events API Token authenticates downloads of teams, rankings, skills, and matches. An API token pool is a set of those tokens shared by many clients or rooms, so one token is not used by every request.
+
+The room uses tokens in this order:
+
+1. **Room private token.** A token saved on this room, including with `PUT /api/v1/robotevents/token`. `GET /api/v1/robotevents/token` reports whether one is saved. Downloads use this token. Those pages count toward the room limit of 50 per minute.
+2. **Server private token pool.** Tokens configured on the Judges' Room server. A room without its own token uses one token from this pool. The same room always receives the same pool token. Those pages count toward both the room limit (50 per minute) and a shared pool limit (300 per minute).
+3. **Client public token pool.** Tokens built into the Judges' Room client. When neither the room nor the server has a token, the browser fetches VEX Events itself with this pool.
+
+`POST /api/v1/robotevents/fetch` performs the download on the server when the room private token or the server private token pool is available. That endpoint does not use a room API key.
 
 ## Award publication
 
@@ -89,7 +103,7 @@ An empty `awards` array is a successful response, not an authentication error.
 ## Errors and limits
 
 - `401 Unauthorized`: the key is missing, invalid, revoked, or missing the required scope; or the room no longer exists. The response intentionally does not reveal which condition failed.
-- `400 Bad Request`: a judge or judge group write was rejected. A judge write uses `invalid_request`, `unknown_judge_group`, or `too_many_judges`. A room holds at most 100 judges. A judge group write uses `invalid_request`, `unknown_judge_group`, `unknown_team`, `last_judge_group`, or `too_many_judge_groups`. A room holds at most 20 judge groups.
+- `400 Bad Request`: a write was rejected. A judge write uses `invalid_request`, `unknown_judge_group`, or `too_many_judges`. A room holds at most 100 judges. A judge group write uses `invalid_request`, `unknown_judge_group`, `unknown_team`, `last_judge_group`, or `too_many_judge_groups`. A room holds at most 20 judge groups. Setting the room VEX Events API Token uses `invalid_request` when the body does not match the schema.
 - `405 Method Not Allowed`: the method is not one of the methods documented for that path.
 - `429 Too Many Requests`: the room's credit balance was already empty when the request started. One row read costs 1 credit and one row written costs 1,000 credits. The room holds 1,800,000 credits and refills 300,000 every 10 seconds. Indexes count as extra rows written, so there is no fixed credit price per endpoint. The request that spends the last of the balance still succeeds. A large create leaves whatever balance remains, so later small requests still run.
 

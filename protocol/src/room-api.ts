@@ -275,3 +275,45 @@ export const IssueApiKeyErrorSchema = z
 	})
 	.meta({ id: 'IssueApiKeyError', description: 'Why creating an API key from a join link was rejected.' });
 export type IssueApiKeyError = z.infer<typeof IssueApiKeyErrorSchema>;
+
+/** JWT compact form: base64url segments, `.` separators, and optional `=` padding. Empty clears the saved token. */
+export const RobotEventsApiTokenSchema = z
+	.string()
+	.trim()
+	.max(2048)
+	.regex(/^[A-Za-z0-9._=-]*$/)
+	.meta({
+		description:
+			"The room's private VEX Events API Token. JWT characters only, up to 2048 characters. An empty string removes the saved token so the room uses the server private token pool, or the client public token pool when the server has none."
+	});
+
+export const SetRobotEventsApiTokenRequestSchema = z
+	.object({
+		token: RobotEventsApiTokenSchema
+	})
+	.meta({
+		id: 'SetRobotEventsApiToken',
+		description: "Sets or clears this room's private VEX Events API Token. The token itself is never returned."
+	});
+export type SetRobotEventsApiTokenRequest = z.infer<typeof SetRobotEventsApiTokenRequestSchema>;
+
+export const RobotEventsApiTokenStatusSchema = z
+	.object({
+		configured: z.boolean().meta({
+			description: 'True when this room has its own VEX Events API Token. The token is never included.'
+		})
+	})
+	.meta({
+		id: 'RobotEventsApiTokenStatus',
+		description: "Whether this room has a private VEX Events API Token. The token is never returned."
+	});
+export type RobotEventsApiTokenStatus = z.infer<typeof RobotEventsApiTokenStatusSchema>;
+
+export const RobotEventsApiTokenApiErrorSchema = z
+	.object({
+		error: z.enum(['invalid_request']).meta({
+			description: 'invalid_request: the JSON body does not match the schema.'
+		})
+	})
+	.meta({ id: 'RobotEventsApiTokenApiError', description: 'Why setting the room VEX Events API Token was rejected.' });
+export type RobotEventsApiTokenApiError = z.infer<typeof RobotEventsApiTokenApiErrorSchema>;

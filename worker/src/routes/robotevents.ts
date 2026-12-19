@@ -20,6 +20,7 @@ import {
 	type RobotEventsSkills,
 	type RobotEventsTeam
 } from '@judgesroom.com/protocol/src/robotevents-cache';
+import { RobotEventsApiTokenSchema } from '@judgesroom.com/protocol/src/room-api';
 import { assertAuthenticatedJudgeAdvisor } from '../access/tokens';
 import { decideRobotEventsRefetch } from '../api/robotevents-fetch';
 import { robotEventsCache, subscriptions as subscriptionRows } from '../db/schema';
@@ -148,13 +149,6 @@ async function assertCanSetRobotEventsApiToken(ctx: ServerContext): Promise<void
 		assertAuthenticatedJudgeAdvisor(ctx.auth);
 	}
 }
-
-/** JWT compact form: base64url segments, `.` separators, and optional `=` padding. */
-const RobotEventsApiTokenSchema = z
-	.string()
-	.trim()
-	.max(2048)
-	.regex(/^[A-Za-z0-9._=-]*$/);
 
 const RobotEventsApiTokenInputSchema = z.object({
 	token: RobotEventsApiTokenSchema

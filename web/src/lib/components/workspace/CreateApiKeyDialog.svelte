@@ -15,7 +15,9 @@
 		'judges:write': () => m.judges_write_scope(),
 		'judge_groups:read': () => m.judge_groups_read_scope(),
 		'judge_groups:write': () => m.judge_groups_write_scope(),
-		'award_winners:read': () => m.award_winners_read_scope()
+		'award_winners:read': () => m.award_winners_read_scope(),
+		'robotevents:read': () => m.robotevents_read_scope(),
+		'robotevents:write': () => m.robotevents_write_scope()
 	};
 
 	const scopeHelpText: Record<ApiScope, () => string> = {
@@ -25,7 +27,9 @@
 		'judges:write': () => m.judges_write_scope_help(),
 		'judge_groups:read': () => m.judge_groups_read_scope_help(),
 		'judge_groups:write': () => m.judge_groups_write_scope_help(),
-		'award_winners:read': () => m.award_winners_read_scope_help()
+		'award_winners:read': () => m.award_winners_read_scope_help(),
+		'robotevents:read': () => m.robotevents_read_scope_help(),
+		'robotevents:write': () => m.robotevents_write_scope_help()
 	};
 
 	const defaultScopes: ApiScope[] = ['event:read', 'award_winners:read'];
