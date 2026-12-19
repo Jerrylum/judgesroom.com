@@ -98,6 +98,14 @@ function setInputValue(input: HTMLInputElement, value: string) {
 	input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
+async function openSettingsPage(screen: Awaited<ReturnType<typeof render>>, name: string, exact = false) {
+	const menu = screen.container.querySelector('button[aria-controls="event-settings-nav"]');
+	if (menu instanceof HTMLElement && menu.getClientRects().length > 0) {
+		await screen.getByRole('button', { name: 'Menu' }).click();
+	}
+	await (exact ? screen.getByRole('button', { name, exact: true }) : screen.getByRole('button', { name })).click();
+}
+
 function uploadCsvFile(container: HTMLElement, fileName: string, contents: string) {
 	const input = container.querySelector('input[type="file"]') as HTMLInputElement | null;
 	if (!input) throw new Error('File input not found');
@@ -275,7 +283,7 @@ describe('EventSettings component regressions', () => {
 		expect(savedPayload.teamInfos.map((team) => team.number)).toEqual(['100A', '200B', '300C']);
 		expect(savedPayload.awards.map((award) => award.name)).toEqual(['Excellence Award', 'Think Award']);
 
-		await screen.getByRole('button', { name: 'Teams' }).click();
+		await openSettingsPage(screen, 'Teams');
 		await expect.element(screen.getByText('300C')).toBeVisible();
 	});
 
@@ -303,7 +311,7 @@ describe('EventSettings component regressions', () => {
 		await screen.getByRole('button', { name: 'Connect VEX Events' }).click();
 		await expect.element(screen.getByLabelText('Event Name')).toHaveValue('Imported Event');
 
-		await screen.getByRole('button', { name: 'Teams' }).click();
+		await openSettingsPage(screen, 'Teams');
 		expect(confirmSpy).toHaveBeenCalledTimes(1);
 
 		await expect.element(screen.getByText('100A')).toBeVisible();
@@ -325,7 +333,7 @@ describe('EventSettings component regressions', () => {
 		});
 
 		const screen = await render(EventSettings);
-		await screen.getByRole('button', { name: 'VEX Events connection' }).click();
+		await openSettingsPage(screen, 'VEX Events connection');
 
 		await expect
 			.element(screen.getByText("Could not load this room's VEX Events connection setting. Try again to view or change it."))
@@ -350,7 +358,7 @@ describe('EventSettings component regressions', () => {
 		});
 
 		const screen = await render(EventSettings);
-		await screen.getByRole('button', { name: 'VEX Events connection' }).click();
+		await openSettingsPage(screen, 'VEX Events connection');
 
 		const ownRadio = screen.getByRole('radio', { name: /Use your own VEX Events API token/i });
 		const sharedRadio = screen.getByRole('radio', { name: /Use the shared VEX Events API token pool/i });
@@ -383,7 +391,7 @@ describe('EventSettings component regressions', () => {
 		});
 
 		const screen = await render(EventSettings);
-		await screen.getByRole('button', { name: 'VEX Events connection' }).click();
+		await openSettingsPage(screen, 'VEX Events connection');
 
 		const sharedRadio = screen.getByRole('radio', { name: /Use the shared VEX Events API token pool/i });
 		const saveButton = screen.getByRole('button', { name: 'Save' });
@@ -410,7 +418,7 @@ describe('EventSettings component regressions', () => {
 		});
 
 		const screen = await render(EventSettings);
-		await screen.getByRole('button', { name: 'VEX Events connection' }).click();
+		await openSettingsPage(screen, 'VEX Events connection');
 
 		const ownRadio = screen.getByRole('radio', { name: /Use your own VEX Events API token/i });
 		await ownRadio.click();
@@ -441,7 +449,7 @@ describe('EventSettings component regressions', () => {
 		});
 		const screen = await render(EventSettings);
 
-		await screen.getByRole('button', { name: 'API Keys' }).click();
+		await openSettingsPage(screen, 'API Keys');
 		await expect.element(screen.getByRole('heading', { name: 'API Keys' })).toBeVisible();
 		await expect.element(screen.getByText('Award slides')).toBeVisible();
 		expect(screen.container.textContent).not.toContain('Save');
@@ -467,7 +475,7 @@ describe('EventSettings component regressions', () => {
 		});
 		const screen = await render(EventSettingsDialogHarness);
 
-		await screen.getByRole('button', { name: 'API Keys' }).click();
+		await openSettingsPage(screen, 'API Keys');
 		await expect.element(screen.getByText('No API keys yet.')).toBeVisible();
 		await screen.getByRole('button', { name: 'Create New Key' }).click();
 
@@ -503,7 +511,7 @@ describe('EventSettings component regressions', () => {
 		});
 		const screen = await render(EventSettingsDialogHarness);
 
-		await screen.getByRole('button', { name: 'API Keys' }).click();
+		await openSettingsPage(screen, 'API Keys');
 		await expect.element(screen.getByText('Old slides')).toBeVisible();
 		await screen.getByRole('button', { name: 'Revoke' }).click();
 		await expect.element(screen.getByText('Revoke Old slides? Tools using this key will stop working.')).toBeVisible();
@@ -518,14 +526,14 @@ describe('EventSettings component regressions', () => {
 		const confirmSpy = vi.spyOn(dialogs, 'showConfirmation').mockResolvedValue(true);
 		const screen = await render(EventSettings);
 
-		await screen.getByRole('button', { name: 'API Keys' }).click();
+		await openSettingsPage(screen, 'API Keys');
 		await expect.element(screen.getByRole('heading', { name: 'API Keys' })).toBeVisible();
-		await screen.getByRole('button', { name: 'Event', exact: true }).click();
+		await openSettingsPage(screen, 'Event', true);
 		expect(confirmSpy).not.toHaveBeenCalled();
 		await expect.element(screen.getByLabelText('Event Name')).toHaveValue('Event A');
 
 		setInputValue(screen.getByLabelText('Event Name').element() as HTMLInputElement, 'Event B');
-		await screen.getByRole('button', { name: 'API Keys' }).click();
+		await openSettingsPage(screen, 'API Keys');
 		expect(confirmSpy).toHaveBeenCalledTimes(1);
 		await expect.element(screen.getByRole('heading', { name: 'API Keys' })).toBeVisible();
 	});
@@ -537,7 +545,7 @@ describe('EventSettings component regressions', () => {
 		});
 		const screen = await render(EventSettings);
 
-		await screen.getByRole('button', { name: 'Judges', exact: true }).click();
+		await openSettingsPage(screen, 'Judges', true);
 		await expect.element(screen.getByRole('heading', { name: 'Judges', exact: true })).toBeVisible();
 		await expect.element(screen.getByText('Alex')).toBeVisible();
 		await expect.element(screen.getByText('100A')).toBeVisible();
@@ -569,7 +577,7 @@ describe('EventSettings component regressions', () => {
 		setupEventSettingsMocks();
 		const screen = await render(EventSettings);
 
-		await screen.getByRole('button', { name: 'Awards', exact: true }).click();
+		await openSettingsPage(screen, 'Awards', true);
 		await expect.element(screen.getByRole('heading', { name: 'Awards', exact: true })).toBeVisible();
 		await expect.element(screen.getByRole('heading', { name: 'Think Award' })).toBeVisible();
 

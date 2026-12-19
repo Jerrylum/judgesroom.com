@@ -55,6 +55,8 @@
 	];
 
 	let currentPage = $state<SettingsPage>(takeEventSettingsPage());
+	let navOpen = $state(false);
+	let headerHeight = $state(0);
 	let loaded = $state(false);
 	let accessControlEnabled = $state(false);
 	let wasAccessControlEnabled = $state(false);
@@ -487,7 +489,10 @@
 	}
 
 	async function openPage(page: SettingsPage) {
-		if (page === currentPage) return;
+		if (page === currentPage) {
+			navOpen = false;
+			return;
+		}
 		const leavingDirty = pageDirty;
 		const leavingToken = tokenPending && currentPage !== 'connection';
 		if (!(await confirmDiscard())) return;
@@ -503,11 +508,17 @@
 			robotEventsApiToken = '';
 			removeRobotEventsApiToken = false;
 		}
+		navOpen = false;
 	}
 
 	async function requestExit() {
 		if (!(await confirmDiscard())) return;
+		navOpen = false;
 		if (app.isJudgesRoomJoined()) AppUI.appPhase = 'workspace';
+	}
+
+	function handleNavKeydown(event: KeyboardEvent) {
+		if (event.key === 'Escape' && navOpen) navOpen = false;
 	}
 
 	async function loadTokenStatus() {
@@ -540,16 +551,51 @@
 	<title>{m.event_settings()} | Judges' Room</title>
 </svelte:head>
 
-<div class="flex min-h-screen flex-col bg-slate-100 md:flex-row">
+<svelte:window onkeydown={handleNavKeydown} />
+
+<div class={['flex min-h-screen flex-col bg-slate-100 md:flex-row', navOpen && 'overflow-hidden md:overflow-visible']}>
+	<header
+		bind:clientHeight={headerHeight}
+		class="sticky top-0 z-50 flex items-center gap-3 border-b border-slate-200 bg-white p-4 md:hidden"
+	>
+		<button
+			type="button"
+			aria-label={m.menu()}
+			aria-expanded={navOpen}
+			aria-controls="event-settings-nav"
+			onclick={() => (navOpen = !navOpen)}
+			class="rounded-md border border-slate-300 bg-white p-2 text-slate-700 hover:bg-slate-50"
+		>
+			<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+			</svg>
+		</button>
+		<h1 class="text-xl font-bold text-gray-900">{m.event_settings()}</h1>
+	</header>
+
+	{#if navOpen}
+		<button
+			type="button"
+			class="fixed inset-0 z-30 bg-black/40 md:hidden"
+			aria-label={m.cancel()}
+			onclick={() => (navOpen = false)}
+		></button>
+	{/if}
+
 	<aside
-		class="w-full shrink-0 border-b border-slate-200 bg-white md:sticky md:top-0 md:h-screen md:w-64 md:overflow-auto md:border-r md:border-b-0"
+		id="event-settings-nav"
+		style:--event-settings-header-height="{headerHeight}px"
+		class={[
+			'fixed inset-y-0 left-0 z-40 w-64 shrink-0 overflow-auto border-r border-slate-200 bg-white transition-transform duration-200 max-md:top-(--event-settings-header-height,0px) md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:visible',
+			navOpen ? 'translate-x-0' : '-translate-x-full max-md:invisible'
+		]}
 	>
 		<div class="space-y-4 p-4">
-			<h1 class="text-xl font-bold text-gray-900">{m.event_settings()}</h1>
+			<h1 class="hidden text-xl font-bold text-gray-900 md:block">{m.event_settings()}</h1>
 			<button type="button" onclick={requestExit} class="text-sm font-medium text-slate-600 underline hover:text-slate-900">
 				{m.back_to_judges_room()}
 			</button>
-			<nav class="flex gap-2 overflow-x-auto md:flex-col">
+			<nav class="flex flex-col gap-2">
 				{#each pages as page (page.id)}
 					<button
 						type="button"
