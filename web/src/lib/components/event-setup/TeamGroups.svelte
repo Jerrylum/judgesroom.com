@@ -63,48 +63,45 @@
 	});
 </script>
 
-<div class="space-y-6">
-	<h2 class="text-xl font-semibold text-gray-900">{m.team_groups()}</h2>
-
-	<div class="space-y-6">
-		<div class="flex items-center justify-between">
-			<h3 class="text-lg font-medium text-gray-800">{m.organize_teams()}</h3>
+<div class="space-y-4">
+	<div class="space-y-1">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h3 class="text-lg font-medium text-gray-800">{m.team_groups()}</h3>
 			<div class="flex items-center gap-2">
 				<input type="text" bind:value={newGroupName} placeholder={m.new_group_name()} maxlength="100" class="classic" />
-				<button type="button" onclick={createNewGroup} disabled={!newGroupName.trim()} class="primary tiny">{m.create_group()}</button>
+				<button type="button" onclick={createNewGroup} disabled={!newGroupName.trim()} class="secondary shrink-0">{m.create_group()}</button>
 			</div>
 		</div>
-
 		<p class="text-sm text-gray-600">{m.organize_teams_description()}</p>
-
-		{#if Object.keys(teamGroups).length > 0}
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				{#each Object.keys(teamGroups) as groupName (groupName)}
-					<TeamGroup
-						{groupName}
-						bind:teamList={teamGroups[groupName]}
-						bind:selectedItems
-						bind:activeZoneId
-						onRenameGroup={handleRenameGroup}
-						onDeleteGroup={handleDeleteGroup}
-						showGrade={!allTeamsHaveSameGrade}
-					/>
-				{/each}
-			</div>
-		{:else}
-			<div class="rounded-lg bg-gray-50 p-8 text-center">
-				<p class="text-gray-500">{emptyMessage}</p>
-			</div>
-		{/if}
-
-		{#if teams.length > 0}
-			<div class="rounded-lg bg-slate-50 p-4">
-				<h4 class="mb-2 font-medium text-slate-900">{m.team_summary()}</h4>
-				<div class="space-y-1 text-sm text-slate-800">
-					<p>{m.total_teams_count({ count: teams.length })}</p>
-					<p>{m.groups({ count: Object.keys(teamGroups).length })}</p>
-				</div>
-			</div>
-		{/if}
 	</div>
+
+	{#if Object.keys(teamGroups).length > 0}
+		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+			{#each Object.keys(teamGroups) as groupName (groupName)}
+				<TeamGroup
+					{groupName}
+					bind:teamList={teamGroups[groupName]}
+					bind:selectedItems
+					bind:activeZoneId
+					onRenameGroup={handleRenameGroup}
+					onDeleteGroup={handleDeleteGroup}
+					showGrade={!allTeamsHaveSameGrade}
+				/>
+			{/each}
+		</div>
+	{:else}
+		<div class="rounded-lg bg-gray-50 p-8 text-center">
+			<p class="text-gray-500">{emptyMessage}</p>
+		</div>
+	{/if}
+
+	{#if teams.length > 0}
+		<div class="rounded-lg bg-slate-50 p-4">
+			<h4 class="mb-2 font-medium text-slate-900">{m.team_summary()}</h4>
+			<div class="space-y-1 text-sm text-slate-800">
+				<p>{m.total_teams_count({ count: teams.length })}</p>
+				<p>{m.groups({ count: Object.keys(teamGroups).length })}</p>
+			</div>
+		</div>
+	{/if}
 </div>
