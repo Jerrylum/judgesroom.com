@@ -1,6 +1,7 @@
 import type { GlobalPolicy, RoomPolicyCommand, RoomPolicyState } from '@judgesroom.com/worker/src/directory/policy-types';
 import type { RoomDirectoryListItem } from '@judgesroom.com/worker/src/directory/list-item';
 import type { GlobalActivitySummary, RoomActivityHistory } from './lib/activity';
+import type { DirectoryAuditRecord } from '@judgesroom.com/worker/src/directory/audit-record';
 
 declare global {
 	namespace App {
@@ -15,6 +16,7 @@ declare global {
 			policyError?: string;
 			usage?: GlobalActivitySummary | null;
 			activity?: RoomActivityHistory | null;
+			audits?: DirectoryAuditRecord[];
 		}
 		// interface PageState {}
 		// interface Platform {}
@@ -43,6 +45,7 @@ declare global {
 
 	interface RoomAdminBinding {
 		listRooms(): Promise<RoomDirectoryListItem[]>;
+		listAudits(): Promise<DirectoryAuditRecord[]>;
 		getRoom(durableObjectId: string): Promise<RoomDirectoryListItem | null>;
 		refreshRoom(durableObjectId: string): Promise<RoomInspection>;
 		getGlobalPolicy(): Promise<GlobalPolicyResult>;

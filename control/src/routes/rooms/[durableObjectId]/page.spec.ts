@@ -57,10 +57,31 @@ describe('room page', () => {
 				}
 			}
 		});
-		expect(body).toContain('1200');
-		expect(body).toContain('3');
+		expect(body).toContain('1,200');
+		expect(body).toContain('Credit used');
 		expect(body).toContain('Rows read');
-		expect(body).toContain('Samples from the last 24 hours.');
+		expect(body).toContain('Rows written');
+		expect(body).toContain('40');
+		expect(body).toContain('Activity from the last 24 hours.');
+		expect(body).not.toContain('Low balance');
+		expect(body).not.toContain('Last balance');
+		expect(body).not.toContain('Credit cap');
+		expect(body).not.toContain('Refusals');
+		expect(body).not.toContain('Usage history is unavailable.');
+	});
+
+	it('shows loaded usage after the directory row is gone', () => {
+		const { body } = render(Page, {
+			props: {
+				form: null,
+				data: {
+					room: null,
+					activity: { minutes: [], credits: 50, refusals: 0, rowsRead: 1, rowsWritten: 0 }
+				}
+			}
+		});
+		expect(body).toContain('This room is no longer in the directory.');
+		expect(body).toContain('50');
 		expect(body).not.toContain('Usage history is unavailable.');
 	});
 
@@ -74,7 +95,7 @@ describe('room page', () => {
 		});
 		expect(pending.body).toContain('Deletion has started.');
 		expect(pending.body).toContain('href="/rooms/abc"');
-		expect(pending.body).not.toContain('Try again');
+		expect(pending.body).not.toContain('Actions for Stored Event');
 
 		const retry = render(Page, {
 			props: {
@@ -82,7 +103,7 @@ describe('room page', () => {
 				form: null
 			}
 		});
-		expect(retry.body).toContain('Try again');
+		expect(retry.body).toContain('Actions for Stored Event');
 		expect(retry.body).not.toContain('Deletion has started.');
 	});
 });

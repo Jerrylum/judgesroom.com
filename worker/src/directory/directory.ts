@@ -4,10 +4,12 @@ import type { DrizzleSqliteDODatabase } from 'drizzle-orm/durable-sqlite';
 import { directoryAudit, directoryBackfill, directoryPolicy, rooms } from '../../directory/schema';
 import { judges, metadata, teams } from '../db/schema';
 import type { GlobalPolicy, RoomPolicyResult } from './policy-types';
+import type { DirectoryAuditRecord } from './audit-record';
 import type { RoomDirectoryListItem } from './list-item';
 
 export type { GlobalPolicy } from './policy-types';
 export type { RoomDirectoryListItem } from './list-item';
+export type { DirectoryAuditRecord } from './audit-record';
 
 const directorySchema = { rooms, directoryBackfill, directoryPolicy, directoryAudit };
 const globalPolicyId = 'global';
@@ -69,6 +71,11 @@ export async function upsertRoom(db: DirectoryDatabase, record: RoomDirectoryRec
 
 export async function listDirectoryRooms(db: DirectoryDatabase): Promise<RoomDirectoryListItem[]> {
 	return db.select(listedColumns).from(rooms).orderBy(desc(rooms.createdAt));
+}
+
+/** Newest directory changes first. This reads the directory only. */
+export async function listDirectoryAudits(db: DirectoryDatabase, limit = 200): Promise<DirectoryAuditRecord[]> {
+	return db.select().from(directoryAudit).orderBy(desc(directoryAudit.id)).limit(limit);
 }
 
 export async function getDirectoryRoom(db: DirectoryDatabase, durableObjectId: string): Promise<RoomDirectoryListItem | null> {

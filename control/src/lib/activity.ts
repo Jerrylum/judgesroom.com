@@ -47,15 +47,11 @@ export type ActivityGroupRow = {
 	crossings: number;
 };
 
-export type ActivityChartPoint = { x: number; y: number };
-
+/** Contiguous minutes. A missing minute starts a new run so the chart does not connect across it. */
 export type ActivityChart = {
-	width: number;
-	height: number;
-	zeroY: number;
-	low: ActivityChartPoint[][];
-	last: ActivityChartPoint[][];
-	cap: ActivityChartPoint[][];
+	low: ActivityMinute[][];
+	last: ActivityMinute[][];
+	cap: ActivityMinute[][];
 };
 
 export type AnalyticsReadEnv = {
@@ -153,26 +149,12 @@ export function summarizeActivityGroups(rows: ActivityGroupRow[]): GlobalActivit
 	return { credits, rooms: rooms.size, creates, repeatedExhaustion, refusals, uploadBytes };
 }
 
-/** Draw sampled minutes on a 24-hour axis. A gap does not connect the lines on either side. */
+/** Split sampled minutes on a 24-hour axis. A gap does not connect the lines on either side. */
 export function activityChart(minutes: ActivityMinute[], now: number): ActivityChart {
-	const width = 600;
-	const height = 120;
 	const start = now - DAY_MS;
 	const visible = minutes.filter((minute) => minute.minute >= start && minute.minute <= now);
-	const values = visible.flatMap((minute) => [minute.lowBalance, minute.lastBalance, minute.cap, 0]);
-	const min = values.length > 0 ? Math.min(...values) : 0;
-	const max = values.length > 0 ? Math.max(...values) : 1;
-	const span = max - min || 1;
-	const yFor = (value: number) => Math.round((height - ((value - min) / span) * height) * 10) / 10;
-	const xFor = (minute: number) => Math.round(((minute - start) / DAY_MS) * width * 10) / 10;
-	return {
-		width,
-		height,
-		zeroY: yFor(0),
-		low: segments(visible, (minute) => ({ x: xFor(minute.minute), y: yFor(minute.lowBalance) })),
-		last: segments(visible, (minute) => ({ x: xFor(minute.minute), y: yFor(minute.lastBalance) })),
-		cap: segments(visible, (minute) => ({ x: xFor(minute.minute), y: yFor(minute.cap) }))
-	};
+	const runs = segments(visible);
+	return { low: runs, last: runs, cap: runs };
 }
 
 export async function readRoomActivity(
@@ -212,24 +194,24 @@ function quoteDataset(dataset: string): string | null {
 	return `"${dataset}"`;
 }
 
-function segments(minutes: ActivityMinute[], point: (minute: ActivityMinute) => ActivityChartPoint): ActivityChartPoint[][] {
-	const paths: ActivityChartPoint[][] = [];
-	let current: ActivityChartPoint[] = [];
+function segments(minutes: ActivityMinute[]): ActivityMinute[][] {
+	const runs: ActivityMinute[][] = [];
+	let current: ActivityMinute[] = [];
 	let previous: number | null = null;
 	for (const minute of minutes) {
 		if (previous !== null && minute.minute - previous > MINUTE_MS) {
 			if (current.length > 0) {
-				paths.push(current);
+				runs.push(current);
 			}
 			current = [];
 		}
-		current.push(point(minute));
+		current.push(minute);
 		previous = minute.minute;
 	}
 	if (current.length > 0) {
-		paths.push(current);
+		runs.push(current);
 	}
-	return paths;
+	return runs;
 }
 
 function sum(minutes: ActivityMinute[], value: (minute: ActivityMinute) => number): number {

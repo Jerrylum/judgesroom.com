@@ -25,9 +25,11 @@ export const actions = {
 	},
 	budget: async ({ params, locals, request }) => {
 		const form = await request.formData();
+		const cap = Number(form.get('cap'));
+		const refill = Number.isFinite(cap) ? Math.max(1, Math.round(cap / 6)) : NaN;
 		return env.ROOM_ADMIN.applyRoomPolicy({
 			durableObjectId: params.durableObjectId,
-			command: { action: 'budget', cap: Number(form.get('cap')), refill: Number(form.get('refill')) },
+			command: { action: 'budget', cap, refill },
 			operator: locals.operator,
 			reason: String(form.get('reason') ?? '')
 		});

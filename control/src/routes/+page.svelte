@@ -1,5 +1,10 @@
 <script lang="ts">
 	import { formatRoomId, formatTimestamp, vexEventsUrl } from '#lib/room-fields.ts';
+	import Disclosure from '#lib/ui/Disclosure.svelte';
+	import Paginator from '#lib/ui/Paginator.svelte';
+	import RoomMenu from '#lib/ui/RoomMenu.svelte';
+	import StatusPill from '#lib/ui/StatusPill.svelte';
+	import { formatCount, pageCount, pageSlice, roomStatus } from '#lib/ui/format.ts';
 
 	let { data, form } = $props();
 
@@ -8,112 +13,180 @@
 	const policy = $derived(form?.policy ?? data.policy);
 	const policyError = $derived(form?.policyError ?? data.policyError);
 	const usage = $derived(data.usage ?? null);
+
+	let query = $state('');
+	let statusFilter = $state<'All' | 'Open' | 'Suspended' | 'Deleting'>('All');
+	let roomPage = $state(1);
+
+	const visibleRooms = $derived(
+		rooms.filter((room) => {
+			const status = roomStatus(room);
+			if (statusFilter !== 'All' && status !== statusFilter) {
+				return false;
+			}
+			const haystack = `${room.eventName} ${room.sku ?? ''} ${formatRoomId(room.roomId)}`.toLowerCase();
+			return haystack.includes(query.trim().toLowerCase());
+		})
+	);
+	const roomPageCount = $derived(pageCount(visibleRooms.length));
+	const currentRoomPage = $derived(Math.min(roomPage, roomPageCount));
+	const pagedRooms = $derived(pageSlice(visibleRooms, currentRoomPage));
+
+	const cards = $derived(
+		usage
+			? [
+					{ label: 'Credits', value: formatCount(usage.credits), detail: 'Total storage credits used.' },
+					{
+						label: 'Active rooms',
+						value: formatCount(usage.rooms),
+						detail: 'Rooms with activity in the last 24 hours, including deleted rooms.'
+					},
+					{ label: 'Rooms created', value: formatCount(usage.creates), detail: 'New rooms created in the last 24 hours.' },
+					{
+						label: 'Repeated limit hits',
+						value: formatCount(usage.repeatedExhaustion),
+						detail: 'Rooms that ran out of credits more than once.'
+					},
+					{ label: 'Credit refusals', value: formatCount(usage.refusals), detail: 'Requests blocked because the room was out of credits.' },
+					{ label: 'Uploaded bytes', value: formatCount(usage.uploadBytes), detail: 'Total size of interview photos uploaded.' }
+				]
+			: []
+	);
 </script>
 
-<main class="mx-auto max-w-5xl px-6 py-10">
-	<h1 class="text-2xl font-semibold text-neutral-950">Rooms</h1>
-	<p class="mt-2 text-sm text-neutral-600">Public room fields. Refresh a room after its event or roster changes.</p>
-	<form method="POST" action="?/backfill" class="mt-6">
-		<button class="rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Backfill</button>
-	</form>
-	{#if backfill}
-		<p class="mt-3 text-sm text-neutral-700">
-			{#if !backfill.configured}
-				Backfill is not configured on this Worker.
-			{:else if backfill.error}
-				{backfill.error}
-			{:else}
-				Read {backfill.read} room{backfill.read === 1 ? '' : 's'}.
-				{backfill.done ? 'No further pages.' : 'Another page remains.'}
-			{/if}
-		</p>
-	{/if}
-
-	{#if policy}
-		<form method="POST" action="?/policy" class="mt-8 max-w-xl">
-			<h2 class="text-sm font-medium text-neutral-950">Switches</h2>
-			<p class="mt-1 text-sm text-neutral-600">These stop new rooms and new photo uploads. Judging in an existing room continues.</p>
-			<label class="mt-3 flex items-center gap-2 text-sm text-neutral-900">
-				<input type="checkbox" name="roomCreation" checked={policy.roomCreation} />
-				Allow room creation
-			</label>
-			<label class="mt-2 flex items-center gap-2 text-sm text-neutral-900">
-				<input type="checkbox" name="photoUploads" checked={policy.photoUploads} />
-				Allow photo uploads
-			</label>
-			<label class="mt-3 block text-sm text-neutral-900">
-				Reason
-				<input class="mt-1 w-full rounded border border-neutral-300 px-2 py-1.5" name="reason" required />
-			</label>
-			<button class="mt-3 rounded border border-neutral-300 px-3 py-1.5 text-sm text-neutral-900" type="submit">Save switches</button>
-			{#if policyError}
-				<p class="mt-2 text-sm text-neutral-700">{policyError}</p>
-			{/if}
-		</form>
-	{:else if policyError}
-		<p class="mt-8 text-sm text-neutral-700">{policyError}</p>
-	{/if}
-
-	<section class="mt-8">
-		<h2 class="text-sm font-medium text-neutral-950">Last 24 hours</h2>
+<main class="mx-auto max-w-5xl space-y-6 px-6 py-8">
+	<section class="rounded-lg border border-slate-200 bg-white p-5">
+		<h1 class="text-xl font-semibold text-slate-950">Last 24 hours</h1>
 		{#if usage}
-			<dl class="mt-3 grid max-w-md grid-cols-[12rem_1fr] gap-y-2 text-sm">
-				<dt class="text-neutral-600">Credits</dt>
-				<dd>{usage.credits}</dd>
-				<dt class="text-neutral-600">Rooms</dt>
-				<dd>{usage.rooms}</dd>
-				<dt class="text-neutral-600">Creates</dt>
-				<dd>{usage.creates}</dd>
-				<dt class="text-neutral-600">Rooms empty more than once</dt>
-				<dd>{usage.repeatedExhaustion}</dd>
-				<dt class="text-neutral-600">Credit refusals</dt>
-				<dd>{usage.refusals}</dd>
-				<dt class="text-neutral-600">Uploaded bytes</dt>
-				<dd>{usage.uploadBytes}</dd>
-			</dl>
-			<p class="mt-3 text-sm text-neutral-600">
-				Samples from the last 24 hours. Quiet minutes are blank. Deletion does not erase them immediately.
-			</p>
+			<div class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+				{#each cards as card (card.label)}
+					<div class="rounded-md bg-slate-50 px-3 py-3">
+						<p class="text-xs text-slate-500">{card.label}</p>
+						<p class="mt-1 text-lg font-semibold text-slate-950">{card.value}</p>
+						<p class="mt-1 text-xs text-slate-600">{card.detail}</p>
+					</div>
+				{/each}
+			</div>
 		{:else}
-			<p class="mt-3 text-sm text-neutral-700">Usage history is unavailable.</p>
+			<p class="mt-3 text-sm text-slate-700">Usage history is unavailable.</p>
 		{/if}
 	</section>
 
-	{#if rooms.length === 0}
-		<p class="mt-8 text-neutral-800">No rooms yet. Rooms created before this release are not listed until a backfill reads them.</p>
-	{:else}
-		<table class="mt-8 w-full border-collapse text-left text-sm">
-			<thead class="border-b border-neutral-300 text-neutral-600">
-				<tr>
-					<th class="py-2 pr-4 font-medium">Event</th>
-					<th class="py-2 pr-4 font-medium">SKU</th>
-					<th class="py-2 pr-4 font-medium">Room</th>
-					<th class="py-2 pr-4 font-medium">Judges</th>
-					<th class="py-2 pr-4 font-medium">Teams</th>
-					<th class="py-2 pr-4 font-medium">Status</th>
-					<th class="py-2 font-medium">Created</th>
-				</tr>
-			</thead>
-			<tbody>
-				{#each rooms as room (room.durableObjectId)}
-					{@const skuUrl = vexEventsUrl(room.sku)}
-					<tr class="border-b border-neutral-200">
-						<td class="py-3 pr-4">
-							<a class="underline" href="/rooms/{room.durableObjectId}">{room.eventName}</a>
-						</td>
-						<td class="py-3 pr-4 font-mono text-xs">
-							{#if skuUrl}
-								<a class="underline" href={skuUrl} target="_blank" rel="noopener noreferrer">{room.sku}</a>
-							{/if}
-						</td>
-						<td class="py-3 pr-4 font-mono text-xs">{formatRoomId(room.roomId)}</td>
-						<td class="py-3 pr-4">{room.judgeCount}</td>
-						<td class="py-3 pr-4">{room.teamCount}</td>
-						<td class="py-3 pr-4">{room.deleting ? 'Deleting' : room.suspended ? 'Suspended' : 'Open'}</td>
-						<td class="py-3">{formatTimestamp(room.createdAt)}</td>
-					</tr>
-				{/each}
-			</tbody>
-		</table>
-	{/if}
+	<section class="rounded-lg border border-slate-200 bg-white p-5">
+		<div class="flex flex-wrap items-end justify-between gap-3">
+			<h2 class="text-xl font-semibold text-slate-950">Rooms</h2>
+			<input
+				class="classic w-64 max-w-full"
+				type="search"
+				placeholder="Event, SKU, or room"
+				bind:value={query}
+				oninput={() => (roomPage = 1)}
+				aria-label="Filter rooms"
+			/>
+		</div>
+		<div class="mt-3 flex flex-wrap gap-2">
+			{#each ['All', 'Open', 'Suspended', 'Deleting'] as label (label)}
+				<button
+					class={statusFilter === label ? 'primary' : 'cancel'}
+					type="button"
+					onclick={() => {
+						statusFilter = label as typeof statusFilter;
+						roomPage = 1;
+					}}
+				>
+					{label}
+				</button>
+			{/each}
+		</div>
+		{#if form?.roomActionError}
+			<p class="mt-4 text-sm text-slate-700">{form.roomActionError}</p>
+		{/if}
+		{#if rooms.length === 0}
+			<p class="mt-6 text-sm text-slate-800">No rooms yet. Rooms created before this release are not listed until a backfill reads them.</p>
+		{:else if visibleRooms.length === 0}
+			<p class="mt-6 text-sm text-slate-700">No rooms match this filter.</p>
+		{:else}
+			<div class="mt-4 overflow-x-auto">
+				<table class="w-full text-left text-sm">
+					<thead class="text-xs text-slate-500">
+						<tr>
+							<th class="px-3 py-2 font-medium">Event</th>
+							<th class="px-3 py-2 font-medium">SKU</th>
+							<th class="px-3 py-2 font-medium">Judges</th>
+							<th class="px-3 py-2 font-medium">Teams</th>
+							<th class="px-3 py-2 font-medium">Status</th>
+							<th class="px-3 py-2 font-medium">Created</th>
+							<th class="px-3 py-2 text-right font-medium">Actions</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each pagedRooms as room (room.durableObjectId)}
+							{@const skuUrl = vexEventsUrl(room.sku)}
+							<tr class="hover:bg-slate-50">
+								<td class="px-3 py-3">
+									<a class="font-medium text-slate-950 underline" href="/rooms/{room.durableObjectId}">{room.eventName}</a>
+								</td>
+								<td class="px-3 py-3 font-mono text-xs">
+									{#if skuUrl}
+										<a class="underline" href={skuUrl} target="_blank" rel="noopener noreferrer">{room.sku}</a>
+									{/if}
+								</td>
+								<td class="px-3 py-3">{room.judgeCount}</td>
+								<td class="px-3 py-3">{room.teamCount}</td>
+								<td class="px-3 py-3"><StatusPill status={roomStatus(room)} /></td>
+								<td class="px-3 py-3 whitespace-nowrap">{formatTimestamp(room.createdAt)}</td>
+								<td class="px-3 py-3 text-right">
+									<RoomMenu {room} />
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			<Paginator page={currentRoomPage} pageCount={roomPageCount} onpage={(page) => (roomPage = page)} />
+		{/if}
+	</section>
+
+	<Disclosure title="Maintenance">
+		<form method="POST" action="?/backfill">
+			<button class="lightweight" type="submit">Backfill</button>
+		</form>
+		{#if backfill}
+			<p class="mt-3 text-sm text-slate-700">
+				{#if !backfill.configured}
+					Backfill is not configured on this Worker.
+				{:else if backfill.error}
+					{backfill.error}
+				{:else}
+					Read {backfill.read} room{backfill.read === 1 ? '' : 's'}.
+					{backfill.done ? 'No further pages.' : 'Another page remains.'}
+				{/if}
+			</p>
+		{/if}
+
+		{#if policy}
+			<form method="POST" action="?/policy" class="mt-6 max-w-xl">
+				<h3 class="text-sm font-medium text-slate-950">Switches</h3>
+				<p class="mt-1 text-sm text-slate-600">These stop new rooms and new photo uploads. Judging in an existing room continues.</p>
+				<label class="mt-3 flex items-center gap-2 text-sm text-slate-900">
+					<input type="checkbox" name="roomCreation" checked={policy.roomCreation} />
+					Allow room creation
+				</label>
+				<label class="mt-2 flex items-center gap-2 text-sm text-slate-900">
+					<input type="checkbox" name="photoUploads" checked={policy.photoUploads} />
+					Allow photo uploads
+				</label>
+				<label class="mt-3 block text-sm text-slate-900">
+					Reason
+					<input class="classic mt-1 w-full" name="reason" type="text" required />
+				</label>
+				<button class="primary mt-3" type="submit">Save switches</button>
+				{#if policyError}
+					<p class="mt-2 text-sm text-slate-700">{policyError}</p>
+				{/if}
+			</form>
+		{:else if policyError}
+			<p class="mt-6 text-sm text-slate-700">{policyError}</p>
+		{/if}
+	</Disclosure>
 </main>

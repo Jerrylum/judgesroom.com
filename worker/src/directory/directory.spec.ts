@@ -13,6 +13,7 @@ import {
 	directoryListMirrorError,
 	getDirectoryRoom,
 	insertDirectoryAudit,
+	listDirectoryAudits,
 	listDirectoryRooms,
 	mirrorDirectorySuspension,
 	publicSettings,
@@ -239,6 +240,33 @@ describe('room directory', () => {
 		expect(row?.acknowledged).toBe(true);
 		expect(JSON.parse(row?.next ?? '')).toEqual({ suspended: true });
 		expect(JSON.stringify(row)).not.toMatch(/token|judgeName|notes|photo/i);
+		sqlite.close();
+	});
+
+	it('lists audit rows newest first', async () => {
+		const { sqlite, db } = openDirectory();
+		await insertDirectoryAudit(db, {
+			at: 1_000,
+			operator: 'ada@example.com',
+			reason: 'first',
+			operation: 'suspend',
+			durableObjectId: 'abc',
+			previous: null,
+			next: null,
+			acknowledged: true
+		});
+		await insertDirectoryAudit(db, {
+			at: 2_000,
+			operator: 'ada@example.com',
+			reason: 'second',
+			operation: 'resume',
+			durableObjectId: 'abc',
+			previous: null,
+			next: null,
+			acknowledged: true
+		});
+		const rows = await listDirectoryAudits(db);
+		expect(rows.map((row) => row.reason)).toEqual(['second', 'first']);
 		sqlite.close();
 	});
 

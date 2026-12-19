@@ -1,6 +1,7 @@
 import { WorkerEntrypoint } from 'cloudflare:workers';
 import { drizzle } from 'drizzle-orm/d1';
 import { directoryAudit, directoryBackfill, directoryPolicy, rooms } from '../../directory/schema';
+import type { DirectoryAuditRecord } from './audit-record';
 import type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './policy-types';
 import { applyBackfillPage, BACKFILL_PAGE_SIZE, type DurableObjectPage } from './backfill';
 import { LIVE_ROOM_NOT_SUSPENDED, refuseRoomPolicyChange, roomDestructionError } from './destroy';
@@ -9,6 +10,7 @@ import {
 	directoryListMirrorError,
 	getDirectoryRoom,
 	insertDirectoryAudit,
+	listDirectoryAudits,
 	listDirectoryRooms,
 	mirrorDirectorySuspension,
 	publicSettings,
@@ -57,6 +59,15 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 			return [];
 		}
 		return listDirectoryRooms(db);
+	}
+
+	/** Read the audit log without waking a room. */
+	async listAudits(): Promise<DirectoryAuditRecord[]> {
+		const db = this.directory();
+		if (!db) {
+			return [];
+		}
+		return listDirectoryAudits(db);
 	}
 
 	/** Read one directory row without waking the room. */

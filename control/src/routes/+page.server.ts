@@ -37,5 +37,42 @@ export const actions = {
 			policy: result.unavailable ? undefined : result.policy,
 			policyError: result.error
 		};
+	},
+	suspend: (event) => roomAction(event, 'suspend'),
+	resume: (event) => roomAction(event, 'resume'),
+	reset: (event) => roomAction(event, 'reset'),
+	budget: async (event) => {
+		const form = await event.request.formData();
+		const cap = Number(form.get('cap'));
+		const refill = Number.isFinite(cap) ? Math.max(1, Math.round(cap / 6)) : NaN;
+		const result = await env.ROOM_ADMIN.applyRoomPolicy({
+			durableObjectId: String(form.get('durableObjectId') ?? ''),
+			command: { action: 'budget', cap, refill },
+			operator: event.locals.operator,
+			reason: String(form.get('reason') ?? '')
+		});
+		return { roomActionError: result.error };
+	},
+	destroy: async (event) => {
+		const form = await event.request.formData();
+		const result = await env.ROOM_ADMIN.destroyRoom({
+			durableObjectId: String(form.get('durableObjectId') ?? ''),
+			operator: event.locals.operator,
+			reason: String(form.get('reason') ?? ''),
+			eventName: String(form.get('eventName') ?? ''),
+			syncedAt: Number(form.get('syncedAt'))
+		});
+		return { roomActionError: result.error };
 	}
 };
+
+async function roomAction(event: { locals: App.Locals; request: Request }, action: 'suspend' | 'resume' | 'reset') {
+	const form = await event.request.formData();
+	const result = await env.ROOM_ADMIN.applyRoomPolicy({
+		durableObjectId: String(form.get('durableObjectId') ?? ''),
+		command: { action },
+		operator: event.locals.operator,
+		reason: String(form.get('reason') ?? '')
+	});
+	return { roomActionError: result.error };
+}
