@@ -8,8 +8,10 @@ import { getOfficialAwardOptionsList } from '#lib/award.svelte.ts';
 import { app, dialogs } from '#lib/index.svelte.ts';
 import type { TeamInfoAndData } from '#lib/team.svelte.ts';
 import EventSettings from './EventSettings.svelte';
+import EventSettingsDialogHarness from './EventSettingsDialogHarness.svelte';
 import TeamsPanel from './TeamsPanel.svelte';
 import EventCodeSetup from './EventCodeSetup.svelte';
+import { takeEventSettingsPage } from '#lib/event-setup.ts';
 
 const TEAM_1 = '11111111-1111-4111-8111-111111111111';
 const TEAM_2 = '22222222-2222-4222-8222-222222222222';
@@ -138,12 +140,23 @@ function installManualFileReader() {
 	};
 }
 
+type ApiKeySummary = {
+	id: string;
+	name: string;
+	scopes: string[];
+	createdAt: number;
+	lastUsedAt: number | null;
+};
+
 function setupEventSettingsMocks(options: {
 	room?: EssentialData;
 	tokenStatusQuery?: () => Promise<{ configured: boolean }>;
 	setTokenMutation?: (input: { token: string }) => Promise<void>;
 	updateEssentialData?: (data: EssentialData) => Promise<void>;
 	updateAllTeamData?: (data: unknown) => Promise<void>;
+	listApiKeys?: () => Promise<ApiKeySummary[]>;
+	createApiKey?: (input: { name: string; scopes: string[] }) => Promise<{ token: string }>;
+	revokeApiKey?: (input: { id: string }) => Promise<void>;
 } = {}) {
 	const room = options.room ?? makeRoom();
 	app.handleEssentialDataUpdate(room);
@@ -153,6 +166,9 @@ function setupEventSettingsMocks(options: {
 	const updateAllTeamData = vi.fn(options.updateAllTeamData ?? (async () => {}));
 	const getTokenStatus = vi.fn(options.tokenStatusQuery ?? (async () => ({ configured: false })));
 	const setToken = vi.fn(options.setTokenMutation ?? (async () => {}));
+	const listApiKeys = vi.fn(options.listApiKeys ?? (async () => []));
+	const createApiKey = vi.fn(options.createApiKey ?? (async () => ({ token: 'jr_test_secret' })));
+	const revokeApiKey = vi.fn(options.revokeApiKey ?? (async () => {}));
 
 	const wrpcClient = {
 		essential: { updateEssentialData: { mutation: updateEssentialData } },
@@ -160,6 +176,11 @@ function setupEventSettingsMocks(options: {
 		robotevents: {
 			getRobotEventsApiTokenStatus: { query: getTokenStatus },
 			setRobotEventsApiToken: { mutation: setToken }
+		},
+		apiKeys: {
+			listApiKeys: { query: listApiKeys },
+			createApiKey: { mutation: createApiKey },
+			revokeApiKey: { mutation: revokeApiKey }
 		}
 	};
 
@@ -173,6 +194,9 @@ function setupEventSettingsMocks(options: {
 		updateAllTeamData,
 		getTokenStatus,
 		setToken,
+		listApiKeys,
+		createApiKey,
+		revokeApiKey,
 		addErrorNotice,
 		addSuccessNotice
 	};
@@ -181,6 +205,7 @@ function setupEventSettingsMocks(options: {
 afterEach(() => {
 	vi.restoreAllMocks();
 	dialogs.closeAllDialogs();
+	takeEventSettingsPage();
 });
 
 describe('EventSettings component regressions', () => {
@@ -394,6 +419,109 @@ describe('EventSettings component regressions', () => {
 		await expect.element(tokenInput).toBeEnabled();
 		await expect.element(tokenInput).toHaveValue('bad-token');
 		await expect.element(saveButton).toBeEnabled();
+	});
+
+	it('lists API keys on the API Keys page without a Save button', async () => {
+		const { listApiKeys } = setupEventSettingsMocks({
+			listApiKeys: async () => [
+				{
+					id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+					name: 'Award slides',
+					scopes: ['event:read', 'award_winners:read'],
+					createdAt: Date.UTC(2026, 0, 2, 3, 4, 5),
+					lastUsedAt: null
+				}
+			]
+		});
+		const screen = await render(EventSettings);
+
+		await screen.getByRole('button', { name: 'API Keys' }).click();
+		await expect.element(screen.getByRole('heading', { name: 'API Keys' })).toBeVisible();
+		await expect.element(screen.getByText('Award slides')).toBeVisible();
+		expect(screen.container.textContent).not.toContain('Save');
+		expect(listApiKeys).toHaveBeenCalledTimes(1);
+	});
+
+	it('creates an API key immediately and shows the secret once', async () => {
+		let keys: ApiKeySummary[] = [];
+		const { createApiKey, listApiKeys } = setupEventSettingsMocks({
+			listApiKeys: async () => keys,
+			createApiKey: async ({ name, scopes }) => {
+				keys = [
+					{
+						id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+						name,
+						scopes,
+						createdAt: Date.UTC(2026, 0, 2, 3, 4, 5),
+						lastUsedAt: null
+					}
+				];
+				return { token: 'jr_live_secret_once' };
+			}
+		});
+		const screen = await render(EventSettingsDialogHarness);
+
+		await screen.getByRole('button', { name: 'API Keys' }).click();
+		await expect.element(screen.getByText('No API keys yet.')).toBeVisible();
+		await screen.getByRole('button', { name: 'Create New Key' }).click();
+
+		const nameInput = screen.getByLabelText('Name', { exact: true });
+		setInputValue(nameInput.element() as HTMLInputElement, 'Award slides');
+		await screen.getByRole('button', { name: 'Create API key' }).click();
+
+		await expect.element(screen.getByText('Your new API key is ready')).toBeVisible();
+		await expect.element(screen.getByLabelText('New API key secret')).toHaveValue('jr_live_secret_once');
+		expect(createApiKey).toHaveBeenCalledWith({ name: 'Award slides', scopes: ['event:read', 'award_winners:read'] });
+
+		await screen.getByRole('button', { name: 'Dismiss' }).click();
+		await expect.element(screen.getByText('Award slides')).toBeVisible();
+		expect(screen.container.textContent).not.toContain('jr_live_secret_once');
+		expect(listApiKeys.mock.calls.length).toBeGreaterThan(1);
+	});
+
+	it('revokes an API key immediately after confirmation', async () => {
+		let keys: ApiKeySummary[] = [
+			{
+				id: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc',
+				name: 'Old slides',
+				scopes: ['event:read'],
+				createdAt: Date.UTC(2026, 0, 2, 3, 4, 5),
+				lastUsedAt: null
+			}
+		];
+		const { revokeApiKey } = setupEventSettingsMocks({
+			listApiKeys: async () => keys,
+			revokeApiKey: async ({ id }) => {
+				keys = keys.filter((key) => key.id !== id);
+			}
+		});
+		const screen = await render(EventSettingsDialogHarness);
+
+		await screen.getByRole('button', { name: 'API Keys' }).click();
+		await expect.element(screen.getByText('Old slides')).toBeVisible();
+		await screen.getByRole('button', { name: 'Revoke' }).click();
+		await expect.element(screen.getByText('Revoke Old slides? Tools using this key will stop working.')).toBeVisible();
+		await screen.getByRole('button', { name: 'Revoke' }).click();
+
+		expect(revokeApiKey).toHaveBeenCalledWith({ id: 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc' });
+		await expect.element(screen.getByText('No API keys yet.')).toBeVisible();
+	});
+
+	it('leaves the API Keys page without a discard prompt, and still asks when Event is dirty', async () => {
+		setupEventSettingsMocks();
+		const confirmSpy = vi.spyOn(dialogs, 'showConfirmation').mockResolvedValue(true);
+		const screen = await render(EventSettings);
+
+		await screen.getByRole('button', { name: 'API Keys' }).click();
+		await expect.element(screen.getByRole('heading', { name: 'API Keys' })).toBeVisible();
+		await screen.getByRole('button', { name: 'Event', exact: true }).click();
+		expect(confirmSpy).not.toHaveBeenCalled();
+		await expect.element(screen.getByLabelText('Event Name')).toHaveValue('Event A');
+
+		setInputValue(screen.getByLabelText('Event Name').element() as HTMLInputElement, 'Event B');
+		await screen.getByRole('button', { name: 'API Keys' }).click();
+		expect(confirmSpy).toHaveBeenCalledTimes(1);
+		await expect.element(screen.getByRole('heading', { name: 'API Keys' })).toBeVisible();
 	});
 });
 

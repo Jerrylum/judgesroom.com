@@ -6,6 +6,7 @@
 	import MiscellaneousPanel from './MiscellaneousPanel.svelte';
 	import TeamsPanel from './TeamsPanel.svelte';
 	import VexEventsConnectionPanel from './VexEventsConnectionPanel.svelte';
+	import ApiKeysPanel from './ApiKeysPanel.svelte';
 	import RemoveAwardsDialog from './RemoveAwardsDialog.svelte';
 	import AccessLinkVerifyDialog from '#lib/components/access/AccessLinkVerifyDialog.svelte';
 	import { onMount } from 'svelte';
@@ -36,7 +37,7 @@
 	import { translateConnectionCloseReason } from '#lib/app.svelte.ts';
 	import { errorToString } from '#lib/utils.svelte.ts';
 
-	type SettingsPage = 'event' | 'judging' | 'teams' | 'awards' | 'miscellaneous' | 'connection';
+	type SettingsPage = 'event' | 'judging' | 'teams' | 'awards' | 'miscellaneous' | 'connection' | 'apiKeys';
 
 	const pages: { id: SettingsPage; label: () => string }[] = [
 		{ id: 'event', label: () => m.event_and_teams() },
@@ -44,7 +45,8 @@
 		{ id: 'teams', label: () => m.settings_teams() },
 		{ id: 'awards', label: () => m.awards_setup() },
 		{ id: 'miscellaneous', label: () => m.settings_room_access() },
-		{ id: 'connection', label: () => m.vex_events_connection() }
+		{ id: 'connection', label: () => m.vex_events_connection() },
+		{ id: 'apiKeys', label: () => m.api_keys() }
 	];
 
 	let currentPage = $state<SettingsPage>(takeEventSettingsPage());
@@ -557,7 +559,9 @@
 					/>
 				{:else if currentPage === 'miscellaneous'}
 					<MiscellaneousPanel bind:accessControlEnabled onSave={() => saveSection('review')} saveDisabled={!pageDirty} />
-				{:else if showVexEventsConnectionForm(tokenStatus)}
+				{:else if currentPage === 'apiKeys'}
+					<ApiKeysPanel />
+				{:else if currentPage === 'connection' && showVexEventsConnectionForm(tokenStatus)}
 					<VexEventsConnectionPanel
 						configured={robotEventsApiTokenConfigured}
 						bind:token={robotEventsApiToken}
@@ -565,7 +569,7 @@
 						onSave={saveConnection}
 						saveDisabled={!tokenPending}
 					/>
-				{:else}
+				{:else if currentPage === 'connection'}
 					<div class="space-y-4">
 						<h2 class="text-xl font-semibold text-gray-900">{m.vex_events_connection()}</h2>
 						<p class="text-sm text-red-700">{m.vex_events_connection_status_failed()}</p>
