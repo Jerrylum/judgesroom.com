@@ -18,11 +18,7 @@
 	let { type, zone, awardOptions = $bindable(), onConsider, onFinalize }: Props = $props();
 
 	let usedZone = $derived(zone ?? 'others');
-	let editing = $state<AwardOptions[]>([]);
-
-	$effect(() => {
-		editing = [...awardOptions];
-	});
+	let editing = $derived([...awardOptions]);
 
 	const flipDurationMs = 200;
 
@@ -49,9 +45,9 @@
 	onconsider={(e) => handleConsider(e)}
 	onfinalize={(e) => handleFinalize(e)}
 >
-	{#each editing as award, index (award.id)}
+	{#each editing as award (award.id)}
 		<div animate:flip={{ duration: flipDurationMs }}>
-			<AwardOptionsComponent bind:award={editing[index]} />
+			<AwardOptionsComponent {award} />
 		</div>
 	{/each}
 </div>

@@ -26,32 +26,28 @@
 	const gradeOptions = $derived(getEventGradeLevelOptions(selectedProgram));
 	const possibleGrades = $derived(gradeOptions.find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? []);
 
-	let excellenceAward = $state<AwardOptions[]>([]);
-	let designAward = $state<AwardOptions[]>([]);
-	let localState = $state<Record<AwardType, AwardOptions[]>>({
-		performance: [],
-		judged: [],
-		volunteer_nominated: []
-	});
+	function currentAwardOptions(): AwardOptions[] {
+		if (allAwardOptions.length > 0) return allAwardOptions;
+		return getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+	}
 
-	$effect(() => {
-		let using = allAwardOptions;
-
-		if (using.length === 0) {
-			using = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
-		}
-
-		untrack(() => {
-			const judged = using.filter((award) => award.selectedType === 'judged');
-			excellenceAward = judged.filter((award) => isExcellenceAward(award.name));
-			designAward = judged.filter((award) => isDesignAward(award.name));
-			localState = {
+	function splitAwardOptions(using: AwardOptions[]) {
+		const judged = using.filter((award) => award.selectedType === 'judged');
+		return {
+			excellenceAward: judged.filter((award) => isExcellenceAward(award.name)),
+			designAward: judged.filter((award) => isDesignAward(award.name)),
+			localState: {
 				performance: using.filter((award) => award.selectedType === 'performance'),
 				judged: judged.filter((award) => !isExcellenceAward(award.name) && !isDesignAward(award.name)),
 				volunteer_nominated: using.filter((award) => award.selectedType === 'volunteer_nominated')
-			};
-		});
-	});
+			} satisfies Record<AwardType, AwardOptions[]>
+		};
+	}
+
+	const splitAwards = $derived(splitAwardOptions(currentAwardOptions()));
+	let excellenceAward = $derived(splitAwards.excellenceAward);
+	let designAward = $derived(splitAwards.designAward);
+	let localState = $derived(splitAwards.localState);
 
 	let dropOut = $state<{ type: AwardType; awardOptions: AwardOptions[] } | null>(null);
 	let dragIn = $state<{ type: AwardType; awardOptions: AwardOptions[] } | null>(null);

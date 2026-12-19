@@ -564,6 +564,20 @@ describe('EventSettings component regressions', () => {
 		expect(updateAllJudges).toHaveBeenCalledTimes(1);
 		expect(updateAllJudges.mock.calls[0][0].map((judge: { name: string }) => judge.name).sort()).toEqual(['Alex', 'Jordan']);
 	});
+
+	it('makes award cards draggable on the Awards page without clicking a checkbox first', async () => {
+		setupEventSettingsMocks();
+		const screen = await render(EventSettings);
+
+		await screen.getByRole('button', { name: 'Awards', exact: true }).click();
+		await expect.element(screen.getByRole('heading', { name: 'Awards', exact: true })).toBeVisible();
+		await expect.element(screen.getByRole('heading', { name: 'Think Award' })).toBeVisible();
+
+		const awardCard = screen.getByRole('heading', { name: 'Think Award' }).element().closest('[role="listitem"]');
+		expect(awardCard).not.toBeNull();
+		expect(awardCard).toHaveAttribute('tabindex', '0');
+		expect((awardCard as HTMLElement).style.cursor).toBe('grab');
+	});
 });
 
 describe('TeamsPanel component regressions', () => {
