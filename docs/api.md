@@ -62,8 +62,10 @@ The JSON response contains the event identity and current judging step. The key 
 
 ## Endpoints and scopes
 
-- `GET /api/v1/event` requires `event:read`. It returns event identity, judging configuration, `notebookSubmissionMethod` (`digital` or `physical`), RobotEvents references, and `judgingStep`.
-- `GET /api/v1/teams` requires `teams:read`. It returns the public team directory in team-number order. It omits internal ids and notebook information.
+- `GET /api/v1/event` requires `event:read`. It returns event identity, judging configuration, `notebookSubmissionMethod` (`digital` or `physical`), `notebookRubricScoreStep`, `interviewRubricScoreStep`, RobotEvents references, and `judgingStep`.
+- `PATCH /api/v1/event` requires `event:write`. The body may include `eventName`, `judgingMethod`, `notebookSubmissionMethod`, `notebookRubricScoreStep`, and `interviewRubricScoreStep`. Every field is optional, and at least one is required. Omitted fields stay unchanged. Changing `judgingMethod` does not move or unassign teams. Changing `notebookSubmissionMethod` updates notebook review statuses. Changing a score step does not rewrite existing rubric scores. This call cannot change `judgingStep`, program, grade level, or the VEX Events link. Success returns the same body as `GET /api/v1/event`.
+- `GET /api/v1/teams` requires `teams:read`. It returns the public team directory in team-number order. It omits internal ids and notebook information. Each team includes its event-defined `group`.
+- `POST /api/v1/teams/groups` requires `teams:write`. The body is a list of `{ "teamNumber": "...", "group": "..." }`. One request can place many teams into different team groups. These groups are not judge groups. A new group name creates that group by placing a team in it. Teams omitted from the list keep their current group. Success returns the same body as `GET /api/v1/teams`.
 - `GET /api/v1/judges` requires `judges:read`. It returns the judge roster. Access tokens are omitted.
 - `POST /api/v1/judges` requires `judges:write`. The body is one judge. A new id creates a judge. An existing id updates the name and judge group and keeps that judge's access token.
 - `DELETE /api/v1/judges` requires `judges:write`. The body is `{ "judgeId": "..." }`. The judge is removed, their devices are disconnected, and rubrics they scored are deleted.
@@ -76,7 +78,7 @@ The JSON response contains the event identity and current judging step. The key 
 - `GET /api/v1/robotevents/token` requires `robotevents:read`. It returns `{ "configured": true }` when this room has its own VEX Events API Token, and `{ "configured": false }` when it does not. The token itself is never returned.
 - `PUT /api/v1/robotevents/token` requires `robotevents:write`. The body is `{ "token": "..." }`. It saves this room's private VEX Events API Token. An empty `token` clears it. The response is `{ "configured": true }` or `{ "configured": false }`. The token itself is never returned.
 
-A key may have more than one scope. `judges:write` does not include `judges:read`. `judge_groups:write` does not include `judge_groups:read`. `robotevents:write` does not include `robotevents:read`. Creating a judge still requires a group that already exists.
+A key may have more than one scope. `event:write` does not include `event:read`. `teams:write` does not include `teams:read`. `judges:write` does not include `judges:read`. `judge_groups:write` does not include `judge_groups:read`. `robotevents:write` does not include `robotevents:read`. Creating a judge still requires a group that already exists.
 
 ## VEX Events API token pools
 
@@ -103,7 +105,7 @@ An empty `awards` array is a successful response, not an authentication error.
 ## Errors and limits
 
 - `401 Unauthorized`: the key is missing, invalid, revoked, or missing the required scope; or the room no longer exists. The response intentionally does not reveal which condition failed.
-- `400 Bad Request`: a write was rejected. A judge write uses `invalid_request`, `unknown_judge_group`, or `too_many_judges`. A room holds at most 100 judges. A judge group write uses `invalid_request`, `unknown_judge_group`, `unknown_team`, `last_judge_group`, or `too_many_judge_groups`. A room holds at most 20 judge groups. Setting the room VEX Events API Token uses `invalid_request` when the body does not match the schema.
+- `400 Bad Request`: a write was rejected. An event write uses `invalid_request`. A team-group write uses `invalid_request` or `unknown_team`. A judge write uses `invalid_request`, `unknown_judge_group`, or `too_many_judges`. A room holds at most 100 judges. A judge group write uses `invalid_request`, `unknown_judge_group`, `unknown_team`, `last_judge_group`, or `too_many_judge_groups`. A room holds at most 20 judge groups. Setting the room VEX Events API Token uses `invalid_request` when the body does not match the schema.
 - `405 Method Not Allowed`: the method is not one of the methods documented for that path.
 - `429 Too Many Requests`: the room's credit balance was already empty when the request started. One row read costs 1 credit and one row written costs 1,000 credits. The room holds 1,800,000 credits and refills 300,000 every 10 seconds. Indexes count as extra rows written, so there is no fixed credit price per endpoint. The request that spends the last of the balance still succeeds. A large create leaves whatever balance remains, so later small requests still run.
 

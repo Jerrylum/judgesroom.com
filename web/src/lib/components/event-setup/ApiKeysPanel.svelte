@@ -23,7 +23,9 @@
 
 	const scopeLabels: Record<ApiScope, () => string> = {
 		'event:read': () => m.event_read_scope(),
+		'event:write': () => m.event_write_scope(),
 		'teams:read': () => m.teams_read_scope(),
+		'teams:write': () => m.teams_write_scope(),
 		'judges:read': () => m.judges_read_scope(),
 		'judges:write': () => m.judges_write_scope(),
 		'judge_groups:read': () => m.judge_groups_read_scope(),

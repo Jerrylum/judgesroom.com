@@ -5,8 +5,11 @@ import {
 	AddJudgeGroupRequestSchema,
 	ApiJudgeGroupSchema,
 	ApiJudgeSchema,
+	AssignTeamGroupsRequestSchema,
 	AwardWinnersResponseSchema,
+	EventApiErrorSchema,
 	EventResponseSchema,
+	PatchEventRequestSchema,
 	JudgeApiErrorSchema,
 	JudgeGroupApiErrorSchema,
 	JudgeGroupsResponseSchema,
@@ -21,10 +24,12 @@ import {
 	RobotEventsApiTokenApiErrorSchema,
 	RobotEventsApiTokenStatusSchema,
 	SetRobotEventsApiTokenRequestSchema,
+	TeamApiErrorSchema,
 	TeamsResponseSchema
 } from '@judgesroom.com/protocol/src/room-api';
 import {
 	handleRoomApiRequest,
+	EVENT_CORS_METHODS,
 	JUDGE_CORS_METHODS,
 	JUDGE_GROUP_ASSIGNMENT_CORS_METHODS,
 	handleIssueApiKeyRequest,
@@ -32,6 +37,7 @@ import {
 	JUDGE_GROUP_CORS_METHODS,
 	READ_CORS_METHODS,
 	ROBOT_EVENTS_TOKEN_CORS_METHODS,
+	TEAM_GROUP_ASSIGNMENT_CORS_METHODS,
 	rejectRoomApiMethod,
 	withApiCors,
 	type RoomApiNamespace
@@ -106,6 +112,30 @@ const judgeGroupWriteError = {
 	}
 };
 
+const eventExample = {
+	eventName: 'Example Robotics Tournament',
+	program: 'VIQRC',
+	division: 1,
+	eventGradeLevel: 'MS Only',
+	judgingMethod: 'assigned',
+	notebookSubmissionMethod: 'digital',
+	notebookRubricScoreStep: 0.1,
+	interviewRubricScoreStep: 0.1,
+	judgingStep: 'award_deliberations',
+	robotEventsSku: 'RE-VIQRC-26-1234',
+	robotEventsEventId: 1234
+};
+
+const eventWriteError = {
+	description: 'The request body is invalid, empty, or includes a field this endpoint cannot change.',
+	content: {
+		'application/json': {
+			schema: EventApiErrorSchema,
+			example: { error: 'invalid_request' }
+		}
+	}
+};
+
 const eventRoute = createRoute({
 	method: 'get',
 	path: '/api/v1/event',
@@ -114,7 +144,7 @@ const eventRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Get event information',
 	description: [
-		'Returns public event metadata, the current judging stage (`judgingStep`), and the notebook submission method.',
+		'Returns public event metadata, the current judging stage (`judgingStep`), the notebook submission method, and the notebook and interview rubric score steps.',
 		'**Scope:** `event:read`.'
 	].join('\n\n'),
 	responses: {
@@ -123,23 +153,86 @@ const eventRoute = createRoute({
 			content: {
 				'application/json': {
 					schema: EventResponseSchema,
-					example: {
-						eventName: 'Example Robotics Tournament',
-						program: 'VIQRC',
-						division: 1,
-						eventGradeLevel: 'MS Only',
-						judgingMethod: 'assigned',
-						notebookSubmissionMethod: 'digital',
-						judgingStep: 'award_deliberations',
-						robotEventsSku: 'RE-VIQRC-26-1234',
-						robotEventsEventId: 1234
-					}
+					example: eventExample
 				}
 			}
 		},
 		...readErrors
 	}
 });
+
+const patchEventRoute = createRoute({
+	method: 'patch',
+	path: '/api/v1/event',
+	operationId: 'patchEvent',
+	tags: ['Event'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Update event settings',
+	description: [
+		'Updates the event name, judging method, notebook submission method, and rubric score steps.',
+		[
+			'- Every field is optional. At least one field is required. Omitted fields stay unchanged.',
+			'- `judgingMethod` does not move or unassign teams.',
+			'- Changing `notebookSubmissionMethod` updates notebook review statuses for the new method.',
+			'- Changing a score step does not rewrite existing rubric scores.',
+			'- This call cannot change `judgingStep`, program, grade level, or the VEX Events link.'
+		].join('\n'),
+		'**Scope:** `event:write`.'
+	].join('\n\n'),
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: PatchEventRequestSchema,
+					example: {
+						eventName: 'Example Robotics Tournament',
+						judgingMethod: 'assigned',
+						notebookSubmissionMethod: 'physical',
+						notebookRubricScoreStep: 0.5,
+						interviewRubricScoreStep: 0.1
+					}
+				}
+			}
+		}
+	},
+	responses: {
+		200: {
+			description: 'Event information after the update.',
+			content: {
+				'application/json': {
+					schema: EventResponseSchema,
+					example: { ...eventExample, notebookSubmissionMethod: 'physical', notebookRubricScoreStep: 0.5 }
+				}
+			}
+		},
+		400: eventWriteError,
+		...errorResponses('PATCH', writeLimit)
+	}
+});
+
+const teamExample = {
+	number: '123A',
+	name: 'Example Eagles',
+	shortName: 'Eagles',
+	school: 'Example Middle School',
+	city: 'Dallas',
+	state: 'Texas',
+	country: 'United States',
+	grade: 'Middle School',
+	group: 'Group A',
+	absent: false
+};
+
+const teamWriteError = {
+	description: 'The request body is invalid, a team number is repeated, or a team number is not in this room.',
+	content: {
+		'application/json': {
+			schema: TeamApiErrorSchema,
+			example: { error: 'unknown_team' }
+		}
+	}
+};
 
 const teamsRoute = createRoute({
 	method: 'get',
@@ -159,25 +252,58 @@ const teamsRoute = createRoute({
 				'application/json': {
 					schema: TeamsResponseSchema,
 					example: {
-						teams: [
-							{
-								number: '123A',
-								name: 'Example Eagles',
-								shortName: 'Eagles',
-								school: 'Example Middle School',
-								city: 'Dallas',
-								state: 'Texas',
-								country: 'United States',
-								grade: 'Middle School',
-								group: 'Group A',
-								absent: false
-							}
-						]
+						teams: [teamExample]
 					}
 				}
 			}
 		},
 		...readErrors
+	}
+});
+
+const assignTeamGroupsRoute = createRoute({
+	method: 'post',
+	path: '/api/v1/teams/groups',
+	operationId: 'assignTeamGroups',
+	tags: ['Teams'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Assign teams to team groups',
+	description: [
+		'Places one or more teams into event-defined team groups. These groups are not judge groups.',
+		[
+			'- Use `teamNumber` values returned by `GET /api/v1/teams`.',
+			'- Teams may go to different groups in one request.',
+			'- A new group name creates that group by placing a team in it.',
+			'- Teams omitted from the list keep their current group.'
+		].join('\n'),
+		'**Scope:** `teams:write`.'
+	].join('\n\n'),
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: AssignTeamGroupsRequestSchema,
+					example: [
+						{ teamNumber: '123A', group: 'Organization A' },
+						{ teamNumber: '456B', group: 'Organization B' }
+					]
+				}
+			}
+		}
+	},
+	responses: {
+		200: {
+			description: 'Public team directory after the teams were placed in groups.',
+			content: {
+				'application/json': {
+					schema: TeamsResponseSchema,
+					example: { teams: [{ ...teamExample, group: 'Organization A' }] }
+				}
+			}
+		},
+		400: teamWriteError,
+		...errorResponses('POST', writeLimit)
 	}
 });
 
@@ -551,10 +677,21 @@ function mountJson(
 	);
 }
 
-mount(eventRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getEvent', keyIdHex }));
-roomApi.all(eventRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
+mount(eventRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getEvent', keyIdHex }), EVENT_CORS_METHODS);
+mountJson(
+	patchEventRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'patchEvent', keyIdHex, body }),
+	EVENT_CORS_METHODS
+);
+roomApi.all(eventRoute.path, (c) => rejectRoomApiMethod(c.req.raw, EVENT_CORS_METHODS));
 mount(teamsRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getTeams', keyIdHex }));
 roomApi.all(teamsRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
+mountJson(
+	assignTeamGroupsRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'assignTeamGroups', keyIdHex, body }),
+	TEAM_GROUP_ASSIGNMENT_CORS_METHODS
+);
+roomApi.all(assignTeamGroupsRoute.path, (c) => rejectRoomApiMethod(c.req.raw, TEAM_GROUP_ASSIGNMENT_CORS_METHODS));
 
 mount(judgesRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getJudges', keyIdHex }), JUDGE_CORS_METHODS);
 mountJson(updateJudgeRoute, (stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'updateJudge', keyIdHex, body }));
@@ -874,8 +1011,14 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 	},
 	servers: [{ url: '/', description: 'The same host serving this API reference' }],
 	tags: [
-		{ name: 'Event', description: 'Public event metadata, judging progress, and notebook submission mode.' },
-		{ name: 'Teams', description: 'Public directory of teams competing in the room.' },
+		{
+			name: 'Event',
+			description: 'Public event metadata, judging progress, notebook submission mode, and rubric score steps. Reading and writing require separate scopes.'
+		},
+		{
+			name: 'Teams',
+			description: 'Public directory of teams competing in the room, and the event-defined team groups those teams belong to. Reading and writing require separate scopes.'
+		},
 		{ name: 'Judges', description: 'View or manage the judge roster. Reading and writing require separate scopes.' },
 		{
 			name: 'Judge groups',

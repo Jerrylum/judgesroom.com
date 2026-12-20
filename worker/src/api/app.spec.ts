@@ -29,7 +29,11 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 					switch (call.operation) {
 						case 'getEvent':
 							return Response.json({ eventName: 'Room' });
+						case 'patchEvent':
+							return Response.json({ eventName: 'Room' });
 						case 'getTeams':
+							return Response.json({ teams: [] });
+						case 'assignTeamGroups':
 							return Response.json({ teams: [] });
 						case 'getAwardWinners':
 							return Response.json({ awards: [] });
@@ -103,6 +107,45 @@ describe('room API app', () => {
 		const rejected = await roomApi.request(new Request('https://judgesroom.com/api/v1/event', { method: 'POST' }), undefined, env);
 		expect(rejected.status).toBe(405);
 		expect(await rejected.text()).toBe('Method not allowed');
+		expect(rooms.calls).toEqual([]);
+	});
+
+	it('routes event and team-group writes and refuses a method the path does not use', async () => {
+		const rooms = namespace();
+		const token = encodeApiToken(new Uint8Array(16).fill(1), roomId);
+		const env = { WEBSOCKET_HIBERNATION_SERVER: rooms };
+
+		const patched = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/event', {
+				method: 'PATCH',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ eventName: 'Updated Event' })
+			}),
+			undefined,
+			env
+		);
+		const assigned = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/teams/groups', {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify([{ teamNumber: '123A', group: 'A' }])
+			}),
+			undefined,
+			env
+		);
+		expect(patched.status).toBe(200);
+		expect(assigned.status).toBe(200);
+		expect(rooms.calls).toEqual(['patchEvent', 'assignTeamGroups']);
+
+		rooms.calls.length = 0;
+		const rejectedPut = await roomApi.request(new Request('https://judgesroom.com/api/v1/event', { method: 'PUT' }), undefined, env);
+		const rejectedGet = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/teams/groups', { method: 'GET' }),
+			undefined,
+			env
+		);
+		expect(rejectedPut.status).toBe(405);
+		expect(rejectedGet.status).toBe(405);
 		expect(rooms.calls).toEqual([]);
 	});
 
@@ -248,6 +291,7 @@ describe('room API app', () => {
 		expect(Object.keys(spec.paths)).toEqual([
 			'/api/v1/event',
 			'/api/v1/teams',
+			'/api/v1/teams/groups',
 			'/api/v1/judges',
 			'/api/v1/judge-groups',
 			'/api/v1/judge-groups/assignments',
@@ -273,7 +317,9 @@ describe('room API app', () => {
 		expect(spec.components.schemas).toHaveProperty('JudgeGroups');
 		expect(spec.components.securitySchemes.bearerAuth).toMatchObject({ type: 'http', scheme: 'bearer' });
 		expect(spec.paths['/api/v1/event']?.get?.security).toEqual([{ bearerAuth: [] }]);
+		expect(spec.paths['/api/v1/event']).toHaveProperty('patch');
 		expect(spec.paths['/api/v1/teams']?.get?.security).toEqual([{ bearerAuth: [] }]);
+		expect(spec.paths['/api/v1/teams/groups']).toHaveProperty('post');
 		expect(spec.paths['/api/v1/award-winners']?.get?.security).toEqual([{ bearerAuth: [] }]);
 		const fetchPath = spec.paths['/api/v1/robotevents/fetch'] as { post?: { security?: unknown; description?: string } };
 		expect(fetchPath.post?.security).toBeUndefined();

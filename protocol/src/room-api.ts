@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { AwardNameSchema, AwardTypeSchema, GradeSchema, ProgramSchema } from './award';
-import { DivisionIdSchema, EventGradeLevelSchema, EventNameSchema, RobotEventsEventIdSchema, RobotEventsSkuSchema } from './event';
+import {
+	DivisionIdSchema,
+	EventGradeLevelSchema,
+	EventNameSchema,
+	RobotEventsEventIdSchema,
+	RobotEventsSkuSchema,
+	RubricScoreStepSchema
+} from './event';
 import {
 	JudgeGroupSchema,
 	JudgeSchema,
@@ -10,7 +17,7 @@ import {
 	RemoveJudgeInputSchema
 } from './judging';
 import { ApiScopeSchema } from './api-scope';
-import { NotebookSubmissionMethodSchema, TeamInfoSchema } from './team';
+import { NotebookSubmissionMethodSchema, TeamGroupNameSchema, TeamInfoSchema, TeamNumberSchema } from './team';
 
 /** Public event identity returned by GET /api/v1/event. */
 export const EventResponseSchema = z
@@ -22,6 +29,12 @@ export const EventResponseSchema = z
 		judgingMethod: JudgingMethodSchema.meta({ description: 'How teams are assigned to judges.' }),
 		notebookSubmissionMethod: NotebookSubmissionMethodSchema.meta({
 			description: 'How engineering notebooks are submitted. digital opens a link. physical is reviewed in person, without links.'
+		}),
+		notebookRubricScoreStep: RubricScoreStepSchema.meta({
+			description: 'Slider increment for notebook rubrics. Any positive finite number.'
+		}),
+		interviewRubricScoreStep: RubricScoreStepSchema.meta({
+			description: 'Slider increment for interview rubrics. Any positive finite number.'
 		}),
 		judgingStep: JudgingStepSchema.meta({
 			description: 'Current judging workflow step. Award winners are public only when this is winners_released.'
@@ -36,6 +49,38 @@ export const EventResponseSchema = z
 		description: 'Public event identity. Available at every judging step to a key with event:read.'
 	});
 export type EventResponse = z.infer<typeof EventResponseSchema>;
+
+export const PatchEventRequestSchema = z
+	.object({
+		eventName: EventNameSchema.optional().meta({ description: 'Name of the event configured in this room.' }),
+		judgingMethod: JudgingMethodSchema.optional().meta({ description: 'How teams are assigned to judges.' }),
+		notebookSubmissionMethod: NotebookSubmissionMethodSchema.optional().meta({
+			description: 'How engineering notebooks are submitted. digital opens a link. physical is reviewed in person, without links.'
+		}),
+		notebookRubricScoreStep: RubricScoreStepSchema.optional().meta({
+			description: 'Slider increment for notebook rubrics. Any positive finite number.'
+		}),
+		interviewRubricScoreStep: RubricScoreStepSchema.optional().meta({
+			description: 'Slider increment for interview rubrics. Any positive finite number.'
+		})
+	})
+	.strict()
+	.refine((value) => Object.keys(value).length > 0, { message: 'At least one field is required.' })
+	.meta({
+		id: 'PatchEvent',
+		description:
+			'Updates event name, judging method, notebook submission method, and rubric score steps. Omitted fields stay unchanged. At least one field is required.'
+	});
+export type PatchEventRequest = z.infer<typeof PatchEventRequestSchema>;
+
+export const EventApiErrorSchema = z
+	.object({
+		error: z.enum(['invalid_request']).meta({
+			description: 'invalid_request: the JSON body does not match the schema, or no writable field was sent.'
+		})
+	})
+	.meta({ id: 'EventApiError', description: 'Why an event write was rejected.' });
+export type EventApiError = z.infer<typeof EventApiErrorSchema>;
 
 /** One team in GET /api/v1/teams. Notebook fields stay inside the room. */
 export const TeamResponseSchema = TeamInfoSchema.omit({ id: true })
@@ -63,6 +108,34 @@ export const TeamsResponseSchema = z
 		description: 'Public team directory, ordered by team number. Available at every judging step to a key with teams:read.'
 	});
 export type TeamsResponse = z.infer<typeof TeamsResponseSchema>;
+
+export const AssignTeamGroupsRequestSchema = z
+	.array(
+		z.object({
+			teamNumber: TeamNumberSchema.meta({
+				description: 'Competition team number from GET /api/v1/teams.'
+			}),
+			group: TeamGroupNameSchema.meta({
+				description: 'Event-defined team group name. A new name creates that group by placing a team in it.'
+			})
+		})
+	)
+	.min(1)
+	.meta({
+		id: 'AssignTeamGroups',
+		description: 'Places one or many teams into team groups. Teams may go to different groups. Teams omitted from the list keep their current group.'
+	});
+export type AssignTeamGroupsRequest = z.infer<typeof AssignTeamGroupsRequestSchema>;
+
+export const TeamApiErrorSchema = z
+	.object({
+		error: z.enum(['invalid_request', 'unknown_team']).meta({
+			description:
+				'invalid_request: the JSON body does not match the schema, or a team number is repeated. unknown_team: the team number is not in this room.'
+		})
+	})
+	.meta({ id: 'TeamApiError', description: 'Why a team group write was rejected.' });
+export type TeamApiError = z.infer<typeof TeamApiErrorSchema>;
 
 export const AwardWinnerTeamResponseSchema = z
 	.object({

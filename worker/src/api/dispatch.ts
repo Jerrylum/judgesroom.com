@@ -1,5 +1,5 @@
-import { readEvent } from './event';
-import { readTeams } from './teams';
+import { patchEventForApi, readEvent } from './event';
+import { assignTeamGroupsForApi, readTeams } from './teams';
 import { readAwardWinners } from './award-winners';
 import { readJudges, removeJudgeForApi, replaceJudgesForApi, updateJudgeForApi } from './judges';
 import { readJudgeGroups, reassignJudgeGroupTeamsForApi, removeJudgeGroupForApi, updateJudgeGroupForApi } from './judge-groups';
@@ -10,7 +10,9 @@ import type { ServerContext } from '../server-router';
 /** One Durable Object call for a bearer `/api/v1` route. Add an operation here when a bearer route is added. */
 export type RoomApiCall =
 	| { operation: 'getEvent'; keyIdHex: string }
+	| { operation: 'patchEvent'; keyIdHex: string; body: unknown }
 	| { operation: 'getTeams'; keyIdHex: string }
+	| { operation: 'assignTeamGroups'; keyIdHex: string; body: unknown }
 	| { operation: 'getAwardWinners'; keyIdHex: string }
 	| { operation: 'getJudges'; keyIdHex: string }
 	| { operation: 'updateJudge'; keyIdHex: string; body: unknown }
@@ -45,8 +47,12 @@ export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall): Pr
 	switch (call.operation) {
 		case 'getEvent':
 			return jsonOrUnauthorized(() => readEvent(ctx.db, call.keyIdHex));
+		case 'patchEvent':
+			return patchEventForApi(ctx, call.keyIdHex, call.body);
 		case 'getTeams':
 			return jsonOrUnauthorized(() => readTeams(ctx.db, call.keyIdHex));
+		case 'assignTeamGroups':
+			return assignTeamGroupsForApi(ctx, call.keyIdHex, call.body);
 		case 'getAwardWinners':
 			return jsonOrUnauthorized(() => readAwardWinners(ctx.db, call.keyIdHex));
 		case 'getJudges':
