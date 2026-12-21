@@ -6,6 +6,8 @@ export const ApiScopeSchema = z.enum([
 	'event:write',
 	'teams:read',
 	'teams:write',
+	'awards:read',
+	'awards:write',
 	'judges:read',
 	'judges:write',
 	'judge_groups:read',
@@ -23,6 +25,8 @@ export const EVENT_READ_SCOPE = 'event:read' satisfies ApiScope;
 export const EVENT_WRITE_SCOPE = 'event:write' satisfies ApiScope;
 export const TEAMS_READ_SCOPE = 'teams:read' satisfies ApiScope;
 export const TEAMS_WRITE_SCOPE = 'teams:write' satisfies ApiScope;
+export const AWARDS_READ_SCOPE = 'awards:read' satisfies ApiScope;
+export const AWARDS_WRITE_SCOPE = 'awards:write' satisfies ApiScope;
 export const AWARD_WINNERS_READ_SCOPE = 'award_winners:read' satisfies ApiScope;
 export const JUDGES_READ_SCOPE = 'judges:read' satisfies ApiScope;
 export const JUDGES_WRITE_SCOPE = 'judges:write' satisfies ApiScope;

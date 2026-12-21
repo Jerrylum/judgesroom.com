@@ -6,8 +6,11 @@ import {
 	ApiJudgeGroupSchema,
 	ApiJudgeSchema,
 	AssignTeamGroupsRequestSchema,
+	AwardApiErrorSchema,
+	AwardsResponseSchema,
 	AwardWinnersResponseSchema,
 	EventApiErrorSchema,
+	ReplaceAwardsRequestSchema,
 	EventResponseSchema,
 	PatchEventRequestSchema,
 	JudgeApiErrorSchema,
@@ -29,6 +32,7 @@ import {
 } from '@judgesroom.com/protocol/src/room-api';
 import {
 	handleRoomApiRequest,
+	AWARDS_CORS_METHODS,
 	EVENT_CORS_METHODS,
 	JUDGE_CORS_METHODS,
 	JUDGE_GROUP_ASSIGNMENT_CORS_METHODS,
@@ -303,6 +307,141 @@ const assignTeamGroupsRoute = createRoute({
 			}
 		},
 		400: teamWriteError,
+		...errorResponses('POST', writeLimit)
+	}
+});
+
+const awardsExample = {
+	performance_awards: [
+		{
+			name: 'Teamwork Champion Award',
+			type: 'performance',
+			acceptedGrades: ['Elementary School', 'Middle School'],
+			winnersCount: 2,
+			requireNotebook: false,
+			requireTeamInterview: false
+		}
+	],
+	judged_awards: [
+		{
+			name: 'Excellence Award',
+			type: 'judged',
+			acceptedGrades: ['Elementary School', 'Middle School', 'High School', 'College'],
+			winnersCount: 1,
+			requireNotebook: true,
+			requireTeamInterview: true
+		},
+		{
+			name: 'Design Award',
+			type: 'judged',
+			acceptedGrades: ['Elementary School', 'Middle School', 'High School', 'College'],
+			winnersCount: 1,
+			requireNotebook: true,
+			requireTeamInterview: true
+		},
+		{
+			name: 'Community Choice Award',
+			type: 'judged',
+			acceptedGrades: ['Middle School'],
+			winnersCount: 1,
+			requireNotebook: false,
+			requireTeamInterview: true
+		}
+	],
+	volunteer_nominated_awards: []
+};
+
+const awardsWriteExample = {
+	performance_awards: [{ name: 'Teamwork Champion Award', winnersCount: 2 }],
+	judged_awards: [
+		{ name: 'Excellence Award', winnersCount: 1 },
+		{ name: 'Design Award', winnersCount: 1 },
+		{
+			name: 'Community Choice Award',
+			acceptedGrades: ['Middle School'],
+			winnersCount: 1,
+			requireNotebook: false,
+			requireTeamInterview: true
+		}
+	],
+	volunteer_nominated_awards: []
+};
+
+const awardWriteError = {
+	description:
+		'The request body is invalid, an official award is not available for this event, Excellence Award or Design Award is missing or out of order, or an existing award changed category.',
+	content: {
+		'application/json': {
+			schema: AwardApiErrorSchema,
+			example: { error: 'required_award' }
+		}
+	}
+};
+
+const awardsRoute = createRoute({
+	method: 'get',
+	path: '/api/v1/awards',
+	operationId: 'getAwards',
+	tags: ['Awards'],
+	security: [{ bearerAuth: [] }],
+	summary: 'List configured awards',
+	description: [
+		'Returns the configured awards grouped into three categories: performance, judged, and volunteer nominated. Excellence Award and Design Award always appear under those names; on a blended event, `winnersCount: 2` indicates separate grade-level awards.',
+		'**Scope:** `awards:read`.'
+	].join('\n\n'),
+	responses: {
+		200: {
+			description: 'Configured awards in display order.',
+			content: {
+				'application/json': {
+					schema: AwardsResponseSchema,
+					example: awardsExample
+				}
+			}
+		},
+		...readErrors
+	}
+});
+
+const replaceAwardsRoute = createRoute({
+	method: 'post',
+	path: '/api/v1/awards',
+	operationId: 'replaceAwards',
+	tags: ['Awards'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Replace the award list',
+	description: [
+		"Replaces the room's configured awards. The order of items within each array sets their display order in that category.",
+		[
+			'- **Official awards:** include only `name` and `winnersCount`. The server populates `type`, `acceptedGrades`, `requireNotebook`, and `requireTeamInterview` from the official catalog.',
+			'- **Custom awards:** include `name`, `acceptedGrades`, `winnersCount`, `requireNotebook`, and `requireTeamInterview`. You can update these fields on an existing custom award.',
+			'- **Excellence Award and Design Award:** must be the first two items in `judged_awards`. Single-grade events require `winnersCount: 1`; blended events allow `1` or `2` (one per grade level). Switching between `1` and `2` resets rankings and final nominations for that award.',
+			'- **Categories and removals:** an existing award cannot be moved to another category. Any award omitted from the request is removed along with its rankings, final nominations, and no-winner marks; notebook and interview rubrics are kept.'
+		].join('\n'),
+		'**Scope:** `awards:write`.'
+	].join('\n\n'),
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: ReplaceAwardsRequestSchema,
+					example: awardsWriteExample
+				}
+			}
+		}
+	},
+	responses: {
+		200: {
+			description: 'Configured awards after the list was replaced.',
+			content: {
+				'application/json': {
+					schema: AwardsResponseSchema,
+					example: awardsExample
+				}
+			}
+		},
+		400: awardWriteError,
 		...errorResponses('POST', writeLimit)
 	}
 });
@@ -718,6 +857,14 @@ mountJson(
 );
 roomApi.all('/api/v1/judge-groups/assignments', (c) => rejectRoomApiMethod(c.req.raw, JUDGE_GROUP_ASSIGNMENT_CORS_METHODS));
 
+mount(awardsRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getAwards', keyIdHex }), AWARDS_CORS_METHODS);
+mountJson(
+	replaceAwardsRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'replaceAwards', keyIdHex, body }),
+	AWARDS_CORS_METHODS
+);
+roomApi.all(awardsRoute.path, (c) => rejectRoomApiMethod(c.req.raw, AWARDS_CORS_METHODS));
+
 mount(awardWinnersRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getAwardWinners', keyIdHex }));
 roomApi.all(awardWinnersRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
 
@@ -1023,6 +1170,11 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 		{
 			name: 'Judge groups',
 			description: 'View or manage judge groups, their judges, and team assignments. Reading and writing require separate scopes.'
+		},
+		{
+			name: 'Awards',
+			description:
+				'Award configuration for the room. Reading and writing require separate scopes. Published winners stay on the award-winners endpoint.'
 		},
 		{ name: 'Award winners', description: 'Published award winners, controlled by the Judge Advisor.' },
 		{

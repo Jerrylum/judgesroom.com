@@ -5,7 +5,7 @@ export const ROOM_API_DESCRIPTION = [
 	'## Authentication',
 	'Most endpoints authenticate with a **room API key**. A Judge Advisor can create one inside the room, or you can generate one from a join link with `POST /api/v1/rooms/{roomId}/api-keys`. Send the key in the `Authorization` header:\n\n`Authorization: Bearer jr_...`',
 	[
-		'- **Least privilege:** select only the scopes your tool needs (`event:read`, `event:write`, `teams:read`, `teams:write`, `award_winners:read`, `judges:read`, `judges:write`, `judge_groups:read`, `judge_groups:write`, `robotevents:read`, `robotevents:write`). Write scopes do not imply read scopes.',
+		'- **Least privilege:** select only the scopes your tool needs (`event:read`, `event:write`, `teams:read`, `teams:write`, `awards:read`, `awards:write`, `award_winners:read`, `judges:read`, `judges:write`, `judge_groups:read`, `judge_groups:write`, `robotevents:read`, `robotevents:write`). Write scopes do not imply read scopes.',
 		'- **Shown once:** each key is displayed only when created and is bound to one room. It is not a join link and does not expose the room ID.',
 		'- **Key management:** treat keys like passwords and revoke them in the room when no longer needed. A room can hold up to **10 API keys**.',
 		'- **Endpoints without a room API key:** `POST /api/v1/rooms/{roomId}/api-keys` (uses a join link) and `POST /api/v1/robotevents/fetch` (uses a server-issued seal or room credentials).'
@@ -13,7 +13,8 @@ export const ROOM_API_DESCRIPTION = [
 	'## Event & teams',
 	[
 		'- **Event (`event:read`, `event:write`):** read public event metadata, including notebook and interview rubric score steps. Write the event name, judging method, notebook submission method, and those score steps. A judging-method change does not move teams. Changing the notebook method updates notebook review statuses. Changing a score step does not rewrite existing scores.',
-		'- **Teams (`teams:read`, `teams:write`):** read the public team directory. Write event-defined team groups by team number. These groups are not judge groups. A new group name creates that group by placing a team in it.'
+		'- **Teams (`teams:read`, `teams:write`):** read the public team directory. Write event-defined team groups by team number. These groups are not judge groups. A new group name creates that group by placing a team in it.',
+		'- **Awards (`awards:read`, `awards:write`):** read or replace the configured award list. For official awards, provide only `name` and `winnersCount`. For custom awards, you can update `acceptedGrades`, `winnersCount`, `requireNotebook`, and `requireTeamInterview`. Excellence Award and Design Award remain required. Removing an award deletes its rankings, final nominations, and no-winner marks.'
 	].join('\n'),
 	'## Judges & judge groups',
 	[
@@ -39,6 +40,7 @@ export const ROOM_API_DESCRIPTION = [
 		'- **`401 Unauthorized`:** intentionally covers a missing, invalid, revoked, or out-of-scope key, as well as an unknown room.',
 		'- **`400 Bad Request` (event):** returns an `error` code of `invalid_request`.',
 		'- **`400 Bad Request` (teams):** returns an `error` code of `invalid_request` or `unknown_team`.',
+		'- **`400 Bad Request` (awards):** returns an `error` code of `invalid_request`, `award_not_available`, `required_award`, or `award_type_locked`.',
 		'- **`400 Bad Request` (judges):** returns an `error` code of `invalid_request`, `unknown_judge_group`, or `too_many_judges`.',
 		'- **`400 Bad Request` (judge groups):** returns an `error` code of `invalid_request`, `unknown_judge_group`, `unknown_team`, `last_judge_group`, or `too_many_judge_groups`.'
 	].join('\n')

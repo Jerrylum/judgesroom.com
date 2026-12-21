@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AwardSchema } from './award';
+import { AwardSchema, type Grade, type Program } from './award';
 import { ProgramSchema } from './award';
 import { NotebookSubmissionMethodSchema, TeamInfoSchema } from './team';
 import { JudgingMethodSchema, JudgingStepSchema } from './judging';
@@ -19,6 +19,36 @@ export const DivisionIdSchema = z.number();
 
 export const EventGradeLevelSchema = z.enum(['ES Only', 'MS Only', 'HS Only', 'Blended', 'College Only']);
 export type EventGradeLevel = z.infer<typeof EventGradeLevelSchema>;
+
+/** Grades that belong to a program and event grade level. */
+export function getEventGrades(program: Program, eventGradeLevel: EventGradeLevel): Grade[] {
+	switch (program) {
+		case 'VIQRC':
+			switch (eventGradeLevel) {
+				case 'ES Only':
+					return ['Elementary School'];
+				case 'MS Only':
+					return ['Middle School'];
+				case 'Blended':
+					return ['Elementary School', 'Middle School'];
+				default:
+					return [];
+			}
+		case 'V5RC':
+			switch (eventGradeLevel) {
+				case 'MS Only':
+					return ['Middle School'];
+				case 'HS Only':
+					return ['High School'];
+				case 'Blended':
+					return ['Middle School', 'High School'];
+				default:
+					return [];
+			}
+		case 'VURC':
+			return eventGradeLevel === 'College Only' ? ['College'] : [];
+	}
+}
 
 export const EventNameSchema = z
 	.string()

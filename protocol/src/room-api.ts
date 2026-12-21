@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AwardNameSchema, AwardTypeSchema, GradeSchema, ProgramSchema } from './award';
+import { AwardNameSchema, AwardSchema, AwardTypeSchema, GradeSchema, ProgramSchema } from './award';
 import {
 	DivisionIdSchema,
 	EventGradeLevelSchema,
@@ -136,6 +136,85 @@ export const TeamApiErrorSchema = z
 	})
 	.meta({ id: 'TeamApiError', description: 'Why a team group write was rejected.' });
 export type TeamApiError = z.infer<typeof TeamApiErrorSchema>;
+
+const AwardWinnersCountSchema = z.number().int().min(1).max(10000);
+
+export const OfficialAwardWriteSchema = z
+	.object({
+		name: AwardNameSchema.meta({ description: 'Official award name for this room, including Excellence Award and Design Award.' }),
+		winnersCount: AwardWinnersCountSchema.meta({
+			description:
+				'Number of winners. Excellence Award and Design Award use 1, or 2 on a blended event. Other official awards use 1 to 10000.'
+		})
+	})
+	.strict()
+	.meta({
+		id: 'OfficialAwardWrite',
+		description: 'Official award entry. Provide only name and winnersCount; all other fields come from the official catalog.'
+	});
+export type OfficialAwardWrite = z.infer<typeof OfficialAwardWriteSchema>;
+
+export const CustomAwardWriteSchema = z
+	.object({
+		name: AwardNameSchema.meta({ description: 'Custom award name. It cannot match an official award for this room.' }),
+		acceptedGrades: z.array(GradeSchema).min(1).meta({
+			description: 'Grades that can win this award. Each grade must belong to this event.'
+		}),
+		winnersCount: AwardWinnersCountSchema.meta({ description: 'Number of winners, from 1 to 10000.' }),
+		requireNotebook: z.boolean().meta({ description: 'Whether a team needs a notebook to be eligible.' }),
+		requireTeamInterview: z.boolean().meta({ description: 'Whether a team needs an interview to be eligible.' })
+	})
+	.strict()
+	.meta({
+		id: 'CustomAwardWrite',
+		description:
+			'Custom award entry. The award category is determined by the array it appears in. You can update acceptedGrades, winnersCount, requireNotebook, and requireTeamInterview on an existing custom award.'
+	});
+export type CustomAwardWrite = z.infer<typeof CustomAwardWriteSchema>;
+
+export const AwardWriteSchema = z.union([OfficialAwardWriteSchema, CustomAwardWriteSchema]);
+export type AwardWrite = z.infer<typeof AwardWriteSchema>;
+
+export const AwardsResponseSchema = z
+	.object({
+		performance_awards: z.array(AwardSchema).meta({ description: 'Performance awards in display order.' }),
+		judged_awards: z.array(AwardSchema).meta({
+			description: 'Judged awards in display order. Excellence Award and Design Award are first.'
+		}),
+		volunteer_nominated_awards: z.array(AwardSchema).meta({ description: 'Volunteer nominated awards in display order.' })
+	})
+	.meta({
+		id: 'Awards',
+		description:
+			'Configured awards for a key with awards:read. Excellence Award and Design Award always appear under those names; on a blended event, winnersCount 2 indicates separate grade-level awards.'
+	});
+export type AwardsResponse = z.infer<typeof AwardsResponseSchema>;
+
+export const ReplaceAwardsRequestSchema = z
+	.object({
+		performance_awards: z.array(AwardWriteSchema).meta({ description: 'Performance awards in display order.' }),
+		judged_awards: z.array(AwardWriteSchema).meta({
+			description: 'Judged awards in display order. The first two must be Excellence Award, then Design Award.'
+		}),
+		volunteer_nominated_awards: z.array(AwardWriteSchema).meta({ description: 'Volunteer nominated awards in display order.' })
+	})
+	.strict()
+	.meta({
+		id: 'ReplaceAwards',
+		description:
+			'Replaces the configured awards for the room. For official awards, provide name and winnersCount. For custom awards, provide name, acceptedGrades, winnersCount, requireNotebook, and requireTeamInterview. Any omitted award is removed; Excellence Award and Design Award are required.'
+	});
+export type ReplaceAwardsRequest = z.infer<typeof ReplaceAwardsRequestSchema>;
+
+export const AwardApiErrorSchema = z
+	.object({
+		error: z.enum(['invalid_request', 'award_not_available', 'required_award', 'award_type_locked']).meta({
+			description:
+				'invalid_request: the JSON body does not match the schema, a name is repeated, a grade-specific Excellence or Design name was sent, or Excellence and Design winner counts do not match the event grade level. award_not_available: the official award is not available for this program and grade level. required_award: Excellence Award or Design Award is missing, or they are not the first two judged awards. award_type_locked: an existing award was placed in a different category.'
+		})
+	})
+	.meta({ id: 'AwardApiError', description: 'Why an awards write was rejected.' });
+export type AwardApiError = z.infer<typeof AwardApiErrorSchema>;
 
 export const AwardWinnerTeamResponseSchema = z
 	.object({

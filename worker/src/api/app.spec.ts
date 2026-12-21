@@ -35,6 +35,18 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 							return Response.json({ teams: [] });
 						case 'assignTeamGroups':
 							return Response.json({ teams: [] });
+						case 'getAwards':
+							return Response.json({
+								performance_awards: [],
+								judged_awards: [],
+								volunteer_nominated_awards: []
+							});
+						case 'replaceAwards':
+							return Response.json({
+								performance_awards: [],
+								judged_awards: [],
+								volunteer_nominated_awards: []
+							});
 						case 'getAwardWinners':
 							return Response.json({ awards: [] });
 						case 'getJudges':
@@ -93,7 +105,7 @@ describe('room API app', () => {
 		const token = encodeApiToken(new Uint8Array(16).fill(1), roomId);
 		const env = { WEBSOCKET_HIBERNATION_SERVER: rooms };
 
-		for (const path of ['/api/v1/event', '/api/v1/teams', '/api/v1/award-winners']) {
+		for (const path of ['/api/v1/event', '/api/v1/teams', '/api/v1/awards', '/api/v1/award-winners']) {
 			const response = await roomApi.request(
 				new Request(`https://judgesroom.com${path}`, { headers: { Authorization: `Bearer ${token}` } }),
 				undefined,
@@ -101,7 +113,7 @@ describe('room API app', () => {
 			);
 			expect(response.status).toBe(200);
 		}
-		expect(rooms.calls).toEqual(['getEvent', 'getTeams', 'getAwardWinners']);
+		expect(rooms.calls).toEqual(['getEvent', 'getTeams', 'getAwards', 'getAwardWinners']);
 
 		rooms.calls.length = 0;
 		const rejected = await roomApi.request(new Request('https://judgesroom.com/api/v1/event', { method: 'POST' }), undefined, env);
@@ -284,6 +296,7 @@ describe('room API app', () => {
 			'Teams',
 			'Judges',
 			'Judge groups',
+			'Awards',
 			'Award winners',
 			'VEX Events',
 			'API keys'
@@ -295,6 +308,7 @@ describe('room API app', () => {
 			'/api/v1/judges',
 			'/api/v1/judge-groups',
 			'/api/v1/judge-groups/assignments',
+			'/api/v1/awards',
 			'/api/v1/award-winners',
 			'/api/v1/rooms/{roomId}/api-keys',
 			'/api/v1/robotevents/fetch',
@@ -320,6 +334,8 @@ describe('room API app', () => {
 		expect(spec.paths['/api/v1/event']).toHaveProperty('patch');
 		expect(spec.paths['/api/v1/teams']?.get?.security).toEqual([{ bearerAuth: [] }]);
 		expect(spec.paths['/api/v1/teams/groups']).toHaveProperty('post');
+		expect(spec.paths['/api/v1/awards']?.get?.security).toEqual([{ bearerAuth: [] }]);
+		expect(spec.paths['/api/v1/awards']).toHaveProperty('post');
 		expect(spec.paths['/api/v1/award-winners']?.get?.security).toEqual([{ bearerAuth: [] }]);
 		const fetchPath = spec.paths['/api/v1/robotevents/fetch'] as { post?: { security?: unknown; description?: string } };
 		expect(fetchPath.post?.security).toBeUndefined();

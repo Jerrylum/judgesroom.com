@@ -1,5 +1,5 @@
 import type { Program, Grade } from '@judgesroom.com/protocol/src/award';
-import type { EventGradeLevel } from '@judgesroom.com/protocol/src/event';
+import { getEventGrades, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 
 export interface EventGradeLevelOptions {
 	value: EventGradeLevel;
@@ -19,27 +19,27 @@ export function getEventGradeLevelOptions(program: Program): EventGradeLevelOpti
 				{
 					value: 'ES Only',
 					label: 'Elementary School Only',
-					grades: ['Elementary School']
+					grades: getEventGrades(program, 'ES Only')
 				},
-				{ value: 'MS Only', label: 'Middle School Only', grades: ['Middle School'] },
+				{ value: 'MS Only', label: 'Middle School Only', grades: getEventGrades(program, 'MS Only') },
 				{
 					value: 'Blended',
 					label: 'Blended (ES & MS)',
-					grades: ['Elementary School', 'Middle School']
+					grades: getEventGrades(program, 'Blended')
 				}
 			];
 		case 'V5RC':
 			return [
-				{ value: 'MS Only', label: 'Middle School Only', grades: ['Middle School'] },
-				{ value: 'HS Only', label: 'High School Only', grades: ['High School'] },
+				{ value: 'MS Only', label: 'Middle School Only', grades: getEventGrades(program, 'MS Only') },
+				{ value: 'HS Only', label: 'High School Only', grades: getEventGrades(program, 'HS Only') },
 				{
 					value: 'Blended',
 					label: 'Blended (MS & HS)',
-					grades: ['Middle School', 'High School']
+					grades: getEventGrades(program, 'Blended')
 				}
 			];
 		case 'VURC':
-			return [{ value: 'College Only', label: 'College Only', grades: ['College'] }];
+			return [{ value: 'College Only', label: 'College Only', grades: getEventGrades(program, 'College Only') }];
 		default:
 			return [];
 	}
