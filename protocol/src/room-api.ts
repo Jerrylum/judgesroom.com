@@ -17,6 +17,8 @@ import {
 	RemoveJudgeInputSchema
 } from './judging';
 import { ApiScopeSchema } from './api-scope';
+import { AuthTokenSchema } from './access';
+import { RoomIdSchema } from './room-id';
 import { NotebookSubmissionMethodSchema, TeamGroupNameSchema, TeamInfoSchema, TeamNumberSchema } from './team';
 
 /** Public event identity returned by GET /api/v1/event. */
@@ -258,6 +260,86 @@ export const AwardWinnersResponseSchema = z
 		description: 'Current award winners for a key with award_winners:read. awards is empty unless judgingStep is winners_released.'
 	});
 export type AwardWinnersResponse = z.infer<typeof AwardWinnersResponseSchema>;
+
+const AccessAuthTokenSchema = AuthTokenSchema.nullable().meta({
+	description: 'Join-link token. Null when access control is off. Present only while access control is on.'
+});
+
+export const AccessJudgeSchema = z
+	.object({
+		id: JudgeSchema.shape.id.meta({ description: 'Stable id of the judge.' }),
+		name: JudgeSchema.shape.name.meta({ description: 'Name shown in the room.' }),
+		authToken: AccessAuthTokenSchema
+	})
+	.meta({
+		id: 'AccessJudge',
+		description: 'A judge and the join-link token for that judge. The token is null when access control is off.'
+	});
+export type AccessJudge = z.infer<typeof AccessJudgeSchema>;
+
+export const AccessResponseSchema = z
+	.object({
+		roomId: RoomIdSchema.meta({ description: 'Room id used in join links as `roomId`.' }),
+		accessControlEnabled: z.boolean().meta({
+			description: 'True when join links require an access token. False when anyone with the room id can join.'
+		}),
+		judgeAdvisor: z
+			.object({
+				authToken: AccessAuthTokenSchema
+			})
+			.meta({ description: 'Judge Advisor join-link token. Null when access control is off.' }),
+		judges: z.array(AccessJudgeSchema).meta({ description: 'Judges currently in the room, with join-link tokens.' })
+	})
+	.meta({
+		id: 'Access',
+		description:
+			'Room id and join-link tokens for the Judge Advisor and each judge. Tokens are returned only while access control is on. Clients build `/join?roomId=...` and add `&auth=...` only when a token is present.'
+	});
+export type AccessResponse = z.infer<typeof AccessResponseSchema>;
+
+export const PatchAccessRequestSchema = z
+	.object({
+		accessControlEnabled: z.boolean().meta({
+			description: 'True turns access control on and issues a new Judge Advisor token. False turns access control off.'
+		})
+	})
+	.strict()
+	.meta({
+		id: 'PatchAccess',
+		description:
+			'Turns access control on or off. Turning it on issues a new Judge Advisor token and disconnects every connected client. Turning it off disconnects every connected client. A request that leaves the current setting unchanged does not rotate tokens or disconnect anyone.'
+	});
+export type PatchAccessRequest = z.infer<typeof PatchAccessRequestSchema>;
+
+export const RotateAccessRequestSchema = z
+	.union([
+		z
+			.object({
+				target: z.literal('judge_advisor').meta({ description: 'Rotate the Judge Advisor join-link token.' })
+			})
+			.strict(),
+		z
+			.object({
+				judgeId: JudgeSchema.shape.id.meta({ description: 'Id of the judge whose join-link token should be rotated.' })
+			})
+			.strict()
+	])
+	.meta({
+		id: 'RotateAccess',
+		description:
+			'Rotates one join-link token. Send `{ "target": "judge_advisor" }` to rotate the Judge Advisor, or `{ "judgeId": "..." }` to rotate one judge. Rotation disconnects devices that were using the previous token. Access control must be on.'
+	});
+export type RotateAccessRequest = z.infer<typeof RotateAccessRequestSchema>;
+
+export const AccessApiErrorSchema = z
+	.object({
+		error: z.enum(['invalid_request', 'access_control_disabled', 'unknown_judge']).meta({
+			description:
+				'invalid_request: the JSON body does not match the schema. access_control_disabled: rotation requires access control to be on. unknown_judge: judgeId is not a judge in this room.'
+		})
+	})
+	.meta({ id: 'AccessApiError', description: 'Why an access write was rejected.' });
+export type AccessApiError = z.infer<typeof AccessApiErrorSchema>;
 
 /** One judge in `/api/v1/judges`. The access token is never included. */
 export const ApiJudgeSchema = z

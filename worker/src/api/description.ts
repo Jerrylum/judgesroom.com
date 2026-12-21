@@ -5,7 +5,7 @@ export const ROOM_API_DESCRIPTION = [
 	'## Authentication',
 	'Most endpoints authenticate with a **room API key**. A Judge Advisor can create one inside the room, or you can generate one from a join link with `POST /api/v1/rooms/{roomId}/api-keys`. Send the key in the `Authorization` header:\n\n`Authorization: Bearer jr_...`',
 	[
-		'- **Least privilege:** select only the scopes your tool needs (`event:read`, `event:write`, `teams:read`, `teams:write`, `awards:read`, `awards:write`, `award_winners:read`, `judges:read`, `judges:write`, `judge_groups:read`, `judge_groups:write`, `robotevents:read`, `robotevents:write`). Write scopes do not imply read scopes.',
+		'- **Least privilege:** select only the scopes your tool needs (`event:read`, `event:write`, `teams:read`, `teams:write`, `awards:read`, `awards:write`, `award_winners:read`, `access:read`, `access:write`, `judges:read`, `judges:write`, `judge_groups:read`, `judge_groups:write`, `robotevents:read`, `robotevents:write`). Write scopes do not imply read scopes.',
 		'- **Shown once:** each key is displayed only when created and is bound to one room. It is not a join link and does not expose the room ID.',
 		'- **Key management:** treat keys like passwords and revoke them in the room when no longer needed. A room can hold up to **10 API keys**.',
 		'- **Endpoints without a room API key:** `POST /api/v1/rooms/{roomId}/api-keys` (uses a join link) and `POST /api/v1/robotevents/fetch` (uses a server-issued seal or room credentials).'
@@ -23,6 +23,8 @@ export const ROOM_API_DESCRIPTION = [
 	].join('\n'),
 	'## Award publication',
 	'`event:read` and `teams:read` are available throughout judging. `award_winners:read` returns an empty `awards: []` list until a Judge Advisor publishes the winners, and returns `awards: []` again if they are unpublished. Check `judgingStep` to distinguish between these states.',
+	'## Access',
+	'- **Access (`access:read`, `access:write`):** read the room id and, while access control is on, the join-link token for the Judge Advisor and each judge. Write access turns access control on or off, and rotates one join-link token. `access:read` is equivalent to holding every current join link. Judge endpoints still omit tokens.',
 	'## VEX Events',
 	"A VEX Events API Token authenticates downloads of `teams`, `rankings`, `skills`, and `matches`. An **API token pool** is a set of those tokens shared by many clients or rooms, so one token is not used by every request.",
 	[
@@ -42,7 +44,8 @@ export const ROOM_API_DESCRIPTION = [
 		'- **`400 Bad Request` (teams):** returns an `error` code of `invalid_request` or `unknown_team`.',
 		'- **`400 Bad Request` (awards):** returns an `error` code of `invalid_request`, `award_not_available`, `required_award`, or `award_type_locked`.',
 		'- **`400 Bad Request` (judges):** returns an `error` code of `invalid_request`, `unknown_judge_group`, or `too_many_judges`.',
-		'- **`400 Bad Request` (judge groups):** returns an `error` code of `invalid_request`, `unknown_judge_group`, `unknown_team`, `last_judge_group`, or `too_many_judge_groups`.'
+		'- **`400 Bad Request` (judge groups):** returns an `error` code of `invalid_request`, `unknown_judge_group`, `unknown_team`, `last_judge_group`, or `too_many_judge_groups`.',
+		'- **`400 Bad Request` (access):** returns an `error` code of `invalid_request`, `access_control_disabled`, or `unknown_judge`.'
 	].join('\n')
 ].join('\n\n');
 

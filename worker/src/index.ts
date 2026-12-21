@@ -79,7 +79,13 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	private wsHandler = createWebSocketHandler<ServerRouter>({
 		router: serverRouter,
 		loadData: () => this.storage.get('wrpc-data'),
-		saveData: (data) => this.storage.put('wrpc-data', data),
+		saveData: (data) => {
+			const stored = data as { roomId?: unknown };
+			if (typeof stored?.roomId === 'string' && stored.roomId) {
+				this.roomId = stored.roomId;
+			}
+			return this.storage.put('wrpc-data', data);
+		},
 		destroy: async () => {
 			const destructionAuditId = this.roomDirectory.takeDestructionAudit();
 			await this.roomDirectory.markDeleting();
@@ -131,6 +137,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	private storage: DurableObjectStorage;
 	/** Set when setup finishes and left set after destroy, so this live instance is not migrated again. */
 	private isRoomInitialized = false;
+	/** Public room id from `wrpc-data`. Null until initialize reads storage. */
+	private roomId: string | null = null;
 	/** Set synchronously once a destruction is accepted, before its first await. */
 	private destructionInProgress = false;
 
@@ -181,6 +189,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	async createJudgesRoom(input: StarterKit, roomId: string): Promise<ClientAuthentication> {
 		try {
 			await this.initializeRoom();
+			this.roomId = roomId;
 			const authentication = await createJudgesRoomRecord(this.db, input);
 			await this.syncDirectory({ roomId, createdAt: Date.now() });
 			writeActivityPoint(this.env.ROOM_ACTIVITY, { kind: 'create', index: this.ctx.id.toString() });
@@ -208,6 +217,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			await this.wsHandler.initialize();
 			const stored = (await this.ctx.storage.get('wrpc-data')) as { roomId?: unknown } | undefined;
 			if (typeof stored?.roomId === 'string' && stored.roomId) {
+				this.roomId = stored.roomId;
 				this.roomDirectory.setRoomId(stored.roomId);
 			}
 			if ((await this.storage.getAlarm()) === null) {
@@ -271,7 +281,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			photos: this.photos,
 			auth: Authentication.unauthenticated(),
 			robotEvents: this.robotEventsEnv(),
-			directory: this.roomDirectory
+			directory: this.roomDirectory,
+			roomId: this.roomId
 		};
 	}
 
@@ -282,6 +293,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		}
 		const attachment = parsed.data;
 		this.budget.setRoomId(attachment.roomId);
+		this.roomId = attachment.roomId;
 		this.roomDirectory.setRoomId(attachment.roomId);
 
 		return {
@@ -299,7 +311,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				}
 			}),
 			robotEvents: this.robotEventsEnv(),
-			directory: this.roomDirectory
+			directory: this.roomDirectory,
+			roomId: attachment.roomId
 		};
 	}
 

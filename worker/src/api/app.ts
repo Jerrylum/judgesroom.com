@@ -2,6 +2,8 @@ import { Scalar } from '@scalar/hono-api-reference';
 import { OpenAPIHono, createRoute, z } from '@hono/zod-openapi';
 import type { Context } from 'hono';
 import {
+	AccessApiErrorSchema,
+	AccessResponseSchema,
 	AddJudgeGroupRequestSchema,
 	ApiJudgeGroupSchema,
 	ApiJudgeSchema,
@@ -12,6 +14,7 @@ import {
 	EventApiErrorSchema,
 	ReplaceAwardsRequestSchema,
 	EventResponseSchema,
+	PatchAccessRequestSchema,
 	PatchEventRequestSchema,
 	JudgeApiErrorSchema,
 	JudgeGroupApiErrorSchema,
@@ -21,6 +24,7 @@ import {
 	ReassignJudgeGroupTeamsRequestSchema,
 	RemoveJudgeGroupRequestSchema,
 	RemoveJudgeRequestSchema,
+	RotateAccessRequestSchema,
 	IssueApiKeyErrorSchema,
 	IssueApiKeyRequestSchema,
 	IssuedApiKeySchema,
@@ -32,6 +36,8 @@ import {
 } from '@judgesroom.com/protocol/src/room-api';
 import {
 	handleRoomApiRequest,
+	ACCESS_CORS_METHODS,
+	ACCESS_ROTATE_CORS_METHODS,
 	AWARDS_CORS_METHODS,
 	EVENT_CORS_METHODS,
 	JUDGE_CORS_METHODS,
@@ -490,6 +496,144 @@ const awardWinnersRoute = createRoute({
 	}
 });
 
+const accessExample = {
+	roomId: 'Ab3-_xY9QRstuvW012',
+	accessControlEnabled: true,
+	judgeAdvisor: { authToken: 'JaTokenExmpl' },
+	judges: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Alex Chen', authToken: 'JudgeTokenEx' }]
+};
+
+const accessWriteError = {
+	description:
+		'The request body is invalid, access control is off, or the referenced judge does not exist.',
+	content: {
+		'application/json': {
+			schema: AccessApiErrorSchema,
+			example: { error: 'access_control_disabled' }
+		}
+	}
+};
+
+const accessRoute = createRoute({
+	method: 'get',
+	path: '/api/v1/access',
+	operationId: 'getAccess',
+	tags: ['Access'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Read room access',
+	description: [
+		'Returns the room id and, while access control is on, the join-link token for the Judge Advisor and each judge. When access control is off, every `authToken` is `null`. Clients build `/join?roomId=...` and add `&auth=...` only when a token is present. `GET /api/v1/judges` never returns these tokens.',
+		'**Scope:** `access:read`. Holding this scope is equivalent to holding every current join link.'
+	].join('\n\n'),
+	responses: {
+		200: {
+			description: 'Room id, access-control state, and join-link tokens.',
+			content: {
+				'application/json': {
+					schema: AccessResponseSchema,
+					example: accessExample
+				}
+			}
+		},
+		...readErrors
+	}
+});
+
+const patchAccessRoute = createRoute({
+	method: 'patch',
+	path: '/api/v1/access',
+	operationId: 'patchAccess',
+	tags: ['Access'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Turn access control on or off',
+	description: [
+		'Turns access control on or off.',
+		[
+			'- **Turning on:** issues a new Judge Advisor token, enables access control, and disconnects every connected client.',
+			'- **Turning off:** disables access control and disconnects every connected client. Stored tokens stay in the room and are hidden until access control is turned on again.',
+			'- **Unchanged setting:** tokens and sessions stay as they are.'
+		].join('\n'),
+		'Success returns the same body as `GET /api/v1/access`, so a write-only key can receive a newly issued Judge Advisor token.',
+		'**Scope:** `access:write`.'
+	].join('\n\n'),
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: PatchAccessRequestSchema,
+					example: { accessControlEnabled: true }
+				}
+			}
+		}
+	},
+	responses: {
+		200: {
+			description: 'Room access after the setting was applied.',
+			content: {
+				'application/json': {
+					schema: AccessResponseSchema,
+					example: accessExample
+				}
+			}
+		},
+		400: {
+			description: 'The request body is invalid.',
+			content: {
+				'application/json': {
+					schema: AccessApiErrorSchema,
+					example: { error: 'invalid_request' }
+				}
+			}
+		},
+		...errorResponses('PATCH', writeLimit)
+	}
+});
+
+const rotateAccessRoute = createRoute({
+	method: 'post',
+	path: '/api/v1/access/rotate',
+	operationId: 'rotateAccess',
+	tags: ['Access'],
+	security: [{ bearerAuth: [] }],
+	summary: 'Rotate a join-link token',
+	description: [
+		'Replaces one join-link token and disconnects devices that were using the previous token.',
+		[
+			'- `{ "target": "judge_advisor" }` rotates the Judge Advisor token and disconnects every Judge Advisor device.',
+			'- `{ "judgeId": "..." }` rotates that judge and disconnects that judge\'s devices.',
+			'- Rotation is rejected with `access_control_disabled` while access control is off.',
+			'- An unknown `judgeId` is rejected with `unknown_judge`.'
+		].join('\n'),
+		'Success returns the same body as `GET /api/v1/access`.',
+		'**Scope:** `access:write`.'
+	].join('\n\n'),
+	request: {
+		body: {
+			required: true,
+			content: {
+				'application/json': {
+					schema: RotateAccessRequestSchema,
+					example: { target: 'judge_advisor' }
+				}
+			}
+		}
+	},
+	responses: {
+		200: {
+			description: 'Room access after the token was rotated.',
+			content: {
+				'application/json': {
+					schema: AccessResponseSchema,
+					example: accessExample
+				}
+			}
+		},
+		400: accessWriteError,
+		...errorResponses('POST', writeLimit)
+	}
+});
+
 const judgeExample = {
 	id: '11111111-1111-4111-8111-111111111111',
 	name: 'Alex Chen',
@@ -868,6 +1012,20 @@ roomApi.all(awardsRoute.path, (c) => rejectRoomApiMethod(c.req.raw, AWARDS_CORS_
 mount(awardWinnersRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getAwardWinners', keyIdHex }));
 roomApi.all(awardWinnersRoute.path, (c) => rejectRoomApiMethod(c.req.raw, READ_CORS_METHODS));
 
+mount(accessRoute, (stub, keyIdHex) => stub.handleApiRequest({ operation: 'getAccess', keyIdHex }), ACCESS_CORS_METHODS);
+mountJson(
+	patchAccessRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'patchAccess', keyIdHex, body }),
+	ACCESS_CORS_METHODS
+);
+roomApi.all(accessRoute.path, (c) => rejectRoomApiMethod(c.req.raw, ACCESS_CORS_METHODS));
+mountJson(
+	rotateAccessRoute,
+	(stub, keyIdHex, body) => stub.handleApiRequest({ operation: 'rotateAccess', keyIdHex, body }),
+	ACCESS_ROTATE_CORS_METHODS
+);
+roomApi.all(rotateAccessRoute.path, (c) => rejectRoomApiMethod(c.req.raw, ACCESS_ROTATE_CORS_METHODS));
+
 const issueApiKeyRoute = createRoute({
 	method: 'post',
 	path: '/api/v1/rooms/{roomId}/api-keys',
@@ -1177,6 +1335,11 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 				'Award configuration for the room. Reading and writing require separate scopes. Published winners stay on the award-winners endpoint.'
 		},
 		{ name: 'Award winners', description: 'Published award winners, controlled by the Judge Advisor.' },
+		{
+			name: 'Access',
+			description:
+				'Room id and join-link tokens for the Judge Advisor and each judge. Reading and writing require separate scopes. Tokens are returned only while access control is on.'
+		},
 		{
 			name: 'VEX Events',
 			description: [

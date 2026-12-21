@@ -24,6 +24,8 @@ export interface ServerContext {
 	auth: Authentication;
 	robotEvents: RobotEventsRefetchEnv;
 	directory: Directory;
+	/** Public room id from join links. Null only when the Durable Object has not stored one. */
+	roomId: string | null;
 }
 
 export type Transaction = Parameters<Parameters<DrizzleSqliteDODatabase['transaction']>[0]>[0];

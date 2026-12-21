@@ -2,6 +2,7 @@ import { patchEventForApi, readEvent } from './event';
 import { assignTeamGroupsForApi, readTeams } from './teams';
 import { readAwards, replaceAwardsForApi } from './awards';
 import { readAwardWinners } from './award-winners';
+import { patchAccessForApi, readAccess, rotateAccessForApi } from './access';
 import { readJudges, removeJudgeForApi, replaceJudgesForApi, updateJudgeForApi } from './judges';
 import { readJudgeGroups, reassignJudgeGroupTeamsForApi, removeJudgeGroupForApi, updateJudgeGroupForApi } from './judge-groups';
 import { createApiKeyFromJoin } from './issue-api-key';
@@ -17,6 +18,9 @@ export type RoomApiCall =
 	| { operation: 'getAwards'; keyIdHex: string }
 	| { operation: 'replaceAwards'; keyIdHex: string; body: unknown }
 	| { operation: 'getAwardWinners'; keyIdHex: string }
+	| { operation: 'getAccess'; keyIdHex: string }
+	| { operation: 'patchAccess'; keyIdHex: string; body: unknown }
+	| { operation: 'rotateAccess'; keyIdHex: string; body: unknown }
 	| { operation: 'getJudges'; keyIdHex: string }
 	| { operation: 'updateJudge'; keyIdHex: string; body: unknown }
 	| { operation: 'removeJudge'; keyIdHex: string; body: unknown }
@@ -62,6 +66,12 @@ export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall): Pr
 			return replaceAwardsForApi(ctx, call.keyIdHex, call.body);
 		case 'getAwardWinners':
 			return jsonOrUnauthorized(() => readAwardWinners(ctx.db, call.keyIdHex));
+		case 'getAccess':
+			return jsonOrUnauthorized(() => readAccess(ctx, call.keyIdHex));
+		case 'patchAccess':
+			return patchAccessForApi(ctx, call.keyIdHex, call.body);
+		case 'rotateAccess':
+			return rotateAccessForApi(ctx, call.keyIdHex, call.body);
 		case 'getJudges':
 			return jsonOrUnauthorized(() => readJudges(ctx.db, call.keyIdHex));
 		case 'getJudgeGroups':

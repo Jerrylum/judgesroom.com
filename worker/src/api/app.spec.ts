@@ -74,6 +74,27 @@ function namespace(): RoomApiNamespace<RoomApiStub> & { calls: string[] } {
 							return new Response(null, { status: 204 });
 						case 'reassignJudgeGroupTeams':
 							return Response.json({ judgeGroups: [], unassignedTeams: [] });
+						case 'getAccess':
+							return Response.json({
+								roomId: 'Ab3-_xY9QRstuvW012',
+								accessControlEnabled: false,
+								judgeAdvisor: { authToken: null },
+								judges: []
+							});
+						case 'patchAccess':
+							return Response.json({
+								roomId: 'Ab3-_xY9QRstuvW012',
+								accessControlEnabled: true,
+								judgeAdvisor: { authToken: 'JaTokenExmpl' },
+								judges: []
+							});
+						case 'rotateAccess':
+							return Response.json({
+								roomId: 'Ab3-_xY9QRstuvW012',
+								accessControlEnabled: true,
+								judgeAdvisor: { authToken: 'JaTokenNew01' },
+								judges: []
+							});
 						case 'getRobotEventsApiTokenStatus':
 							return Response.json({ configured: false });
 						case 'setRobotEventsApiToken':
@@ -277,6 +298,51 @@ describe('room API app', () => {
 		expect(rooms.calls).toEqual([]);
 	});
 
+	it('routes access reads and writes and refuses a method the path does not use', async () => {
+		const rooms = namespace();
+		const token = encodeApiToken(new Uint8Array(16).fill(1), roomId);
+		const env = { WEBSOCKET_HIBERNATION_SERVER: rooms };
+
+		const access = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/access', { headers: { Authorization: `Bearer ${token}` } }),
+			undefined,
+			env
+		);
+		const patched = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/access', {
+				method: 'PATCH',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ accessControlEnabled: true })
+			}),
+			undefined,
+			env
+		);
+		const rotated = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/access/rotate', {
+				method: 'POST',
+				headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+				body: JSON.stringify({ target: 'judge_advisor' })
+			}),
+			undefined,
+			env
+		);
+		expect(access.status).toBe(200);
+		expect(patched.status).toBe(200);
+		expect(rotated.status).toBe(200);
+		expect(rooms.calls).toEqual(['getAccess', 'patchAccess', 'rotateAccess']);
+
+		rooms.calls.length = 0;
+		const rejected = await roomApi.request(new Request('https://judgesroom.com/api/v1/access', { method: 'PUT' }), undefined, env);
+		const rejectedRotate = await roomApi.request(
+			new Request('https://judgesroom.com/api/v1/access/rotate', { method: 'GET' }),
+			undefined,
+			env
+		);
+		expect(rejected.status).toBe(405);
+		expect(rejectedRotate.status).toBe(405);
+		expect(rooms.calls).toEqual([]);
+	});
+
 	it('publishes the OpenAPI document and the docs page without a key', async () => {
 		const specResponse = await roomApi.request('https://judgesroom.com/api/v1/openapi.json');
 		expect(specResponse.status).toBe(200);
@@ -298,6 +364,7 @@ describe('room API app', () => {
 			'Judge groups',
 			'Awards',
 			'Award winners',
+			'Access',
 			'VEX Events',
 			'API keys'
 		]);
@@ -310,6 +377,8 @@ describe('room API app', () => {
 			'/api/v1/judge-groups/assignments',
 			'/api/v1/awards',
 			'/api/v1/award-winners',
+			'/api/v1/access',
+			'/api/v1/access/rotate',
 			'/api/v1/rooms/{roomId}/api-keys',
 			'/api/v1/robotevents/fetch',
 			'/api/v1/robotevents/token'
@@ -337,6 +406,10 @@ describe('room API app', () => {
 		expect(spec.paths['/api/v1/awards']?.get?.security).toEqual([{ bearerAuth: [] }]);
 		expect(spec.paths['/api/v1/awards']).toHaveProperty('post');
 		expect(spec.paths['/api/v1/award-winners']?.get?.security).toEqual([{ bearerAuth: [] }]);
+		expect(spec.paths['/api/v1/access']?.get?.security).toEqual([{ bearerAuth: [] }]);
+		expect(spec.paths['/api/v1/access']).toHaveProperty('patch');
+		expect(spec.paths['/api/v1/access/rotate']).toHaveProperty('post');
+		expect(spec.components.schemas).toHaveProperty('Access');
 		const fetchPath = spec.paths['/api/v1/robotevents/fetch'] as { post?: { security?: unknown; description?: string } };
 		expect(fetchPath.post?.security).toBeUndefined();
 		expect(fetchPath.post?.description).toContain('does not use a room API key');

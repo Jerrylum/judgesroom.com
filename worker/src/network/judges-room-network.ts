@@ -156,6 +156,29 @@ export class JudgesRoomNetwork implements Network {
 		}
 	}
 
+	/** Disconnect every live client and drop every offline device row. Used when the room API has no current session to keep. */
+	async kickAllClients(): Promise<void> {
+		for (const client of this.getAllClientData()) {
+			await this.opts.inner.kickClient(client.clientId);
+		}
+		await this.opts.db.delete(offlineDevices);
+	}
+
+	/** Disconnect every Judge Advisor device. Matches rotateJudgeAdvisorAuth, without a current client to keep. */
+	async kickJudgeAdvisors(): Promise<void> {
+		const kickingDevices = new Set<string>();
+		for (const ca of this.getAllClientAuthentications()) {
+			if (ca.authentication.isAccessControlled && ca.authentication.role === 'judge_advisor') {
+				kickingDevices.add(ca.deviceId);
+				await this.opts.inner.kickClient(ca.clientId);
+			}
+		}
+		if (kickingDevices.size === 0) {
+			return;
+		}
+		await this.opts.db.delete(offlineDevices).where(inArray(offlineDevices.deviceId, Array.from(kickingDevices)));
+	}
+
 	async kickDevice(deviceId: string, leavingClient?: KickDeviceOptions): Promise<void> {
 		if (this.isDeviceConnected(deviceId)) {
 			for (const client of this.getAllClientData()) {
