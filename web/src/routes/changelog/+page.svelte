@@ -14,6 +14,86 @@
 					</div>
 
 					<div>
+						<h2 class="mb-1 text-2xl font-semibold">2.7.0</h2>
+						<p class="mb-4 text-sm text-gray-500">23 December 2026</p>
+						<p class="mb-4 leading-relaxed text-gray-700">
+							New rooms follow <strong>Competition Judge Guide 2026.12.16</strong>. Existing rooms are now edited from a dedicated
+							<strong>Event Settings</strong> view, and the room API covers full event setup, awards, access control, and VEX Events tokens.
+						</p>
+
+						<div class="mb-6">
+							<h3 class="mb-3 text-xl font-semibold">Added</h3>
+							<ul class="ml-4 list-inside list-disc space-y-2 text-gray-700">
+								<li>
+									<strong>Competition Judge Guide 2026.12.16</strong> for new rooms. Only the Excellence, Design, and Innovate Awards
+									require a Fully Developed Engineering Notebook; Think, Amaze, Build, Create, Judges, and Inspire no longer require a
+									notebook. Rooms created earlier keep their existing 1.0 or 2.0 rules. The room's guide version is shown in
+									<strong>Event Settings</strong> and <strong>Overview</strong>.
+								</li>
+								<li>
+									<strong>Simplified Chinese (简体中文)</strong> is now available in the language selector alongside English and Traditional
+									Chinese.
+								</li>
+								<li>
+									<strong>Room VEX Events API Token.</strong> Under <strong>VEX Events connection</strong> in Event Settings, a Judge Advisor
+									can save the room's own VEX Events API Token instead of using the shared token pool, or enter a token to retry an import after
+									a rate limit. Once saved, the token is never shown again.
+								</li>
+								<li>
+									<strong>Preparation checklist</strong> on <strong>Overview</strong> highlighting setup left before judging, including unassigned
+									teams, judge groups without judges, and missing notebook links.
+								</li>
+								<li>
+									<strong>Expanded Room API</strong> endpoints to update event settings, assign teams to event groups, read and replace the award
+									list, read personal join links, toggle access control, rotate Judge Advisor or judge tokens, and set or clear the room's private
+									VEX Events API Token. Join-link tokens are returned only while access control is on.
+								</li>
+								<li>
+									A public <strong>API Guide</strong> page with copy-ready workflows and AI agent skill documents for inviting judges, building
+									conflict-free judge groups, setting up a VEX Events token, and generating award ceremony scripts.
+								</li>
+							</ul>
+						</div>
+
+						<div class="mb-6">
+							<h3 class="mb-3 text-xl font-semibold">Changed</h3>
+							<ul class="ml-4 list-inside list-disc space-y-2 text-gray-700">
+								<li>
+									Creating a new room now walks through a shorter setup (Event, Judging, Awards, and Room access). Teams can stay unassigned
+									during setup and be placed on judge groups later from the <strong>Judges</strong> tab or Event Settings.
+								</li>
+								<li>
+									Editing an existing room opens <strong>Event Settings</strong> with separate pages for <strong>Event</strong>,
+									<strong>Judging</strong>, <strong>Teams</strong>, <strong>Judges</strong>, <strong>Awards</strong>,
+									<strong>Room access</strong>, <strong>VEX Events connection</strong>, and <strong>API Keys</strong>. Each page saves on
+									its own, prompts before leaving unsaved changes, and collapses into a menu drawer on phones.
+								</li>
+								<li>
+									<strong>API Keys</strong> moved from the workspace menu into <strong>Event Settings</strong>.
+								</li>
+								<li>
+									The <strong>Judges</strong> tab displays one judge group at a time instead of one long list. Search highlights matches in other
+									groups, new groups stay at the end of the list, and groups can be renamed directly from the tab.
+								</li>
+								<li>
+									Traditional Chinese notebook statuses now read <strong>待完善</strong> and <strong>完整</strong>.
+								</li>
+							</ul>
+						</div>
+
+						<div>
+							<h3 class="mb-3 text-xl font-semibold">Fixed</h3>
+							<ul class="ml-4 list-inside list-disc space-y-2 text-gray-700">
+								<li>Devices reconnecting after a room wakes from hibernation keep their real device ID instead of showing as unknown.</li>
+								<li>
+									Traditional Chinese save buttons and unsaved-change prompts now use <strong>保存</strong> instead of
+									<strong>成功</strong>, and rubric totals stay on one line in Chinese.
+								</li>
+							</ul>
+						</div>
+					</div>
+
+					<div>
 						<h2 class="mb-1 text-2xl font-semibold">2.6.0</h2>
 						<p class="mb-4 text-sm text-gray-500">30 November 2026</p>
 
@@ -41,22 +121,21 @@
 									import section.
 								</li>
 								<li>
-									<strong>Match Schedule</strong> lists the division's matches in time order. Judges see their assigned teams highlighted
-									and can open a notebook or interview rubric from the row. Judge advisors see every match. The tab is available when the
-									room is linked to a VEX Events division.
+									<strong>Match Schedule</strong> lists the division's matches in time order. Judges see their assigned teams highlighted and
+									can open a notebook or interview rubric from the row. Judge advisors see every match. The tab is available when the room is
+									linked to a VEX Events division.
 								</li>
 								<li>
-									On a notebook or interview rubric, each award is a row of five stars. Click the rightmost filled star again to clear
-									that ranking. The ranking table for the whole group is unchanged.
+									On a notebook or interview rubric, each award is a row of five stars. Click the rightmost filled star again to clear that
+									ranking. The ranking table for the whole group is unchanged.
 								</li>
 								<li>
 									On <strong>Award Winners</strong>, fill performance awards from VEX Events. IQ uses the finalist rankings. V5 uses the
-									elimination results, including a series played over more than one match. Filling stops when a result is missing, tied,
-									or does not match the award.
+									elimination results, including a series played over more than one match. Filling stops when a result is missing, tied, or
+									does not match the award.
 								</li>
 								<li>
-									<strong>Event Overview</strong> links to this event's page on VEX Events, and to the judge guide in the Global Robotics
-									Library.
+									<strong>Event Overview</strong> links to this event's page on VEX Events, and to the judge guide in the Global Robotics Library.
 								</li>
 							</ul>
 						</div>
@@ -74,8 +153,8 @@
 									rows need to be fixed.
 								</li>
 								<li>
-									An invite link for a room that was never created asks whether the link is correct. When the room refuses someone, the
-									page says why. The person who leaves does not see a message that they were removed.
+									An invite link for a room that was never created asks whether the link is correct. When the room refuses someone, the page
+									says why. The person who leaves does not see a message that they were removed.
 								</li>
 								<li>
 									Going back to a saved event no longer turns Excellence and Design back on when your award list does not follow the
@@ -462,7 +541,7 @@
 					</div>
 
 					<div class="border-t pt-4 text-center text-sm text-gray-500">
-						<p>Last updated: November 2026</p>
+						<p>Last updated: December 2026</p>
 					</div>
 				</div>
 			</div>
