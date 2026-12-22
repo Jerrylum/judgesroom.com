@@ -6,7 +6,7 @@ import {
 	type EngineeringNotebookRubric,
 	type NotebookRubricPayload
 } from '@judgesroom.com/protocol/src/rubric';
-import type { JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
+import { rubricLayoutVersionForJudgeGuide, type JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 
 export class NotebookRubricDocument {
 	readonly version: '1.0' | '2.0';
@@ -24,7 +24,7 @@ export class NotebookRubricDocument {
 	}
 
 	static createBlank(version: JudgeGuideVersion): NotebookRubricDocument {
-		const rubricVersion = version === '2.0' ? '2.0' : '1.0';
+		const rubricVersion = rubricLayoutVersionForJudgeGuide(version);
 		return new NotebookRubricDocument(rubricVersion, createEmptyNotebookScores(rubricVersion), '');
 	}
 

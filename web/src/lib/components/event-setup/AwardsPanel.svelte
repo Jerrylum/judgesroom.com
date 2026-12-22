@@ -4,16 +4,19 @@
 	import { type AwardOptions } from '#lib/award.svelte.ts';
 	import type { Program } from '@judgesroom.com/protocol/src/award';
 	import type { EventGradeLevel } from '@judgesroom.com/protocol/src/event';
+	import type { JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 
 	interface Props {
 		selectedProgram: Program;
 		selectedEventGradeLevel: EventGradeLevel;
+		judgeGuideVersion: JudgeGuideVersion;
 		allAwardOptions: AwardOptions[];
 		onSave: () => Promise<boolean>;
 		saveDisabled: boolean;
 	}
 
-	let { selectedProgram, selectedEventGradeLevel, allAwardOptions = $bindable(), onSave, saveDisabled }: Props = $props();
+	let { selectedProgram, selectedEventGradeLevel, judgeGuideVersion, allAwardOptions = $bindable(), onSave, saveDisabled }: Props =
+		$props();
 
 	let submit = () => {};
 	let saving = $state(false);
@@ -31,7 +34,7 @@
 </script>
 
 <div class="space-y-6">
-	<AwardSelection {selectedProgram} {selectedEventGradeLevel} bind:allAwardOptions registerSubmit={(fn) => (submit = fn)} />
+	<AwardSelection {selectedProgram} {selectedEventGradeLevel} {judgeGuideVersion} bind:allAwardOptions registerSubmit={(fn) => (submit = fn)} />
 	<div class="flex justify-end pt-4">
 		<button
 			type="button"

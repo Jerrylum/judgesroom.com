@@ -21,6 +21,7 @@
 		type RosterStatus
 	} from '#lib/event-setup.ts';
 	import { type NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
+	import type { JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 	import { untrack } from 'svelte';
 	import AdvancedImportDialog from './AdvancedImportDialog.svelte';
 	import RobotEventsImportDialog, { type ImportChoice } from './RobotEventsImportDialog.svelte';
@@ -38,6 +39,7 @@
 		teams: TeamInfoAndData[];
 		awardOptions: AwardOptions[];
 		notebookSubmissionMethod: NotebookSubmissionMethod;
+		judgeGuideVersion: JudgeGuideVersion;
 		robotEventsApiToken: string;
 		removeRobotEventsApiToken: boolean;
 		robotEventsApiTokenConfigured: boolean;
@@ -63,6 +65,7 @@
 		teams = $bindable(),
 		awardOptions = $bindable(),
 		notebookSubmissionMethod,
+		judgeGuideVersion,
 		robotEventsApiToken = $bindable(),
 		removeRobotEventsApiToken = $bindable(),
 		robotEventsApiTokenConfigured,
@@ -165,7 +168,7 @@
 
 		try {
 			const client = vexEventsClient();
-			const data = await importFromRobotEvents(client, searching.trim());
+			const data = await importFromRobotEvents(client, searching.trim(), judgeGuideVersion);
 			if (!rosterImportIsCurrent(request, rosterRequest)) return;
 
 			if (data.divisionInfos.length < 1) {

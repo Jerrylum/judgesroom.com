@@ -142,7 +142,7 @@ describe('room identity — handshake with only a roomId', () => {
 				judgingMethod: 'assigned' as const,
 				judgingStep: 'beginning' as const,
 				accessControlEnabled: false,
-				judgeGuideVersion: '2.0' as const,
+				judgeGuideVersion: '2026.12.16' as const,
 				notebookRubricScoreStep: 0.1,
 				interviewRubricScoreStep: 0.1,
 				notebookSubmissionMethod: 'digital' as const,
@@ -165,7 +165,7 @@ describe('room identity — handshake with only a roomId', () => {
 		const first = await createJudgesRoomRecord(context.db, input);
 		expect(first).toEqual({ isAccessControlled: false });
 		const created = await getEssentialData(context.db);
-		expect(created.judgeGuideVersion).toBe('2.0');
+		expect(created.judgeGuideVersion).toBe('2026.12.16');
 
 		await expect(createJudgesRoomRecord(context.db, input)).rejects.toThrow(/already exists/);
 	});

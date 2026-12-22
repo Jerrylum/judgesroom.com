@@ -3,6 +3,7 @@
 	import { dialogs } from '#lib/index.svelte.ts';
 	import { mergeImportedTeams, rosterFromTournamentManagerCsv, type TeamInfoAndData } from '#lib/team.svelte.ts';
 	import type { NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
+	import type { JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 	import { importedRosterOutcome, rosterImportIsCurrent, startRosterImport } from '#lib/event-setup.ts';
 	import TeamGroups from './TeamGroups.svelte';
 	import VexEventLinkDialog, { type VexEventLinkResult } from './VexEventLinkDialog.svelte';
@@ -10,6 +11,7 @@
 	interface Props {
 		teams: TeamInfoAndData[];
 		notebookSubmissionMethod: NotebookSubmissionMethod;
+		judgeGuideVersion: JudgeGuideVersion;
 		robotEventsSku: string | null;
 		robotEventsEventId: number | null;
 		divisionId: number | null;
@@ -22,6 +24,7 @@
 	let {
 		teams = $bindable(),
 		notebookSubmissionMethod,
+		judgeGuideVersion,
 		robotEventsSku,
 		robotEventsEventId,
 		divisionId,
@@ -68,7 +71,8 @@
 				mode: 'teams',
 				sku: robotEventsSku,
 				divisionId,
-				token: robotEventsApiToken
+				token: robotEventsApiToken,
+				judgeGuideVersion
 			},
 			maxWidth: 'max-w-xl'
 		})) as VexEventLinkResult | null;

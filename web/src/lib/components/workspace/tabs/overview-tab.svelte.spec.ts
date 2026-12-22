@@ -42,7 +42,7 @@ function room(): EssentialData {
 		judgingMethod: 'assigned',
 		judgingStep: 'beginning',
 		accessControlEnabled: false,
-		judgeGuideVersion: '2.0',
+		judgeGuideVersion: '2026.12.16',
 		notebookRubricScoreStep: 0.5,
 		interviewRubricScoreStep: 0.1,
 		notebookSubmissionMethod: 'digital',
@@ -113,5 +113,6 @@ describe('Overview preparation checklist', () => {
 		await screen.getByRole('button', { name: 'Teams added — 2 teams' }).click();
 		expect(AppUI.appPhase).toBe('event_settings');
 		expect(takeEventSettingsPage()).toBe('event');
+		await expect.element(screen.getByText('Competition Judge Guide: 2026.12.16')).toBeVisible();
 	});
 });

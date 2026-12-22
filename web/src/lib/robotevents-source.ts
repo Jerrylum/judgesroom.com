@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import type { EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 import { initialNotebookDevelopmentStatus, type TeamInfo } from '@judgesroom.com/protocol/src/team';
 import type { Award, Program } from '@judgesroom.com/protocol/src/award';
+import type { JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 import { Client, type Division, type Event, type Grade, type TeamData, type VexEventsClient } from 'events.vex';
 import {
 	getEventJoinedTeams,
@@ -356,7 +357,11 @@ export function getEventGradeLevel(teams: TeamData[]): EventGradeLevel {
 	return 'Blended';
 }
 
-export async function importFromRobotEvents(client: VexEventsClient, evtSku: string): Promise<RobotEventsImportedData> {
+export async function importFromRobotEvents(
+	client: VexEventsClient,
+	evtSku: string,
+	judgeGuideVersion: JudgeGuideVersion
+): Promise<RobotEventsImportedData> {
 	const resultEvt = await client.events.getBySKU(evtSku);
 	if (!resultEvt.data) throw robotEventsRequestError(resultEvt, 'Event not found');
 
@@ -409,7 +414,7 @@ export async function importFromRobotEvents(client: VexEventsClient, evtSku: str
 		.filter((t) => t !== undefined)
 		.map((t) => t.replace(/\s+/g, ' '));
 
-	const awardsOptions = getOfficialAwardOptionsList(program, possibleGrades).map((a) => {
+	const awardsOptions = getOfficialAwardOptionsList(program, possibleGrades, judgeGuideVersion).map((a) => {
 		if (a.name === 'Excellence Award') {
 			a.isSelected = eventGradeLevel !== 'Blended';
 		} else if (a.name.startsWith('Excellence Award')) {

@@ -8,6 +8,7 @@
 	import { getRobotEventsClient, importFromRobotEvents, type RobotEventsImportedData } from '#lib/robotevents-source.ts';
 	import type { TeamInfoAndData } from '#lib/team.svelte.ts';
 	import { RobotEventsSkuSchema } from '@judgesroom.com/protocol/src/event';
+	import type { JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 	import { isRobotEventsRateLimit, settingsImportToken } from '#lib/event-setup.ts';
 	import { untrack } from 'svelte';
 
@@ -20,9 +21,10 @@
 		sku: string | null;
 		divisionId: number | null;
 		token: string;
+		judgeGuideVersion: JudgeGuideVersion;
 	}
 
-	let { mode, sku, divisionId, token }: Props = $props();
+	let { mode, sku, divisionId, token, judgeGuideVersion }: Props = $props();
 
 	let view = $state<'choices' | 'form' | 'division'>(untrack(() => (mode === 'manage' ? 'choices' : 'form')));
 	let inputSku = $state(untrack(() => sku ?? ''));
@@ -63,7 +65,7 @@
 		errorMessage = '';
 		rateLimited = false;
 		try {
-			const data = await importFromRobotEvents(client(), importSku.trim());
+			const data = await importFromRobotEvents(client(), importSku.trim(), judgeGuideVersion);
 			imported = data;
 			if (data.divisionInfos.length === 1) {
 				finish(kind, data, data.divisionInfos[0].id, data.teamInfos);

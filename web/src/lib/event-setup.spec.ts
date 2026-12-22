@@ -73,7 +73,7 @@ function liveRoom(awards: Award[]): EssentialData {
 		judgingMethod: 'assigned',
 		judgingStep: 'beginning',
 		accessControlEnabled: false,
-		judgeGuideVersion: '2.0',
+		judgeGuideVersion: '2026.12.16',
 		notebookRubricScoreStep: 0.1,
 		interviewRubricScoreStep: 0.1,
 		notebookSubmissionMethod: 'digital',
@@ -516,6 +516,37 @@ describe('section saves', () => {
 		expect(next.teamInfos).toEqual(live.teamInfos);
 		expect(next.eventName).toBe(live.eventName);
 		expect(next.accessControlEnabled).toBe(false);
+		expect(next.judgeGuideVersion).toBe(live.judgeGuideVersion);
+	});
+
+	it('keeps a 2.0 judge guide pin when saving awards', () => {
+		const live = { ...liveRoom([award('Think Award')]), judgeGuideVersion: '2.0' as const };
+		const next = sectionEssentialData({
+			section: 'awards',
+			live,
+			event: {
+				robotEventsSku: live.robotEventsSku,
+				robotEventsEventId: live.robotEventsEventId,
+				divisionId: live.divisionId,
+				eventName: live.eventName,
+				program: live.program,
+				eventGradeLevel: live.eventGradeLevel
+			},
+			judging: {
+				judgingMethod: live.judgingMethod,
+				notebookSubmissionMethod: live.notebookSubmissionMethod,
+				notebookRubricScoreStep: live.notebookRubricScoreStep,
+				interviewRubricScoreStep: live.interviewRubricScoreStep
+			},
+			accessControlEnabled: live.accessControlEnabled,
+			eventTeamInfos: live.teamInfos,
+			groupTeamInfos: live.teamInfos,
+			awards: [{ ...award('Think Award'), requireNotebook: true }],
+			writeEventAwards: true,
+			judgeGroups: live.judgeGroups
+		});
+		expect(next.judgeGuideVersion).toBe('2.0');
+		expect(next.awards[0]?.requireNotebook).toBe(true);
 	});
 });
 

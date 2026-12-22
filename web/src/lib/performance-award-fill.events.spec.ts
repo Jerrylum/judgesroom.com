@@ -29,7 +29,7 @@ describe('performance award fill for finished events', () => {
 	it.each(FINISHED_EVENT_SKUS)(
 		'%s',
 		async (sku) => {
-			const imported = await importFromRobotEvents(client, sku);
+			const imported = await importFromRobotEvents(client, sku, '2026.12.16');
 			const awards = imported.awardOptions
 				.filter((award) => award.isSelected && award.selectedType === 'performance')
 				.map((award) => award.generateAward());

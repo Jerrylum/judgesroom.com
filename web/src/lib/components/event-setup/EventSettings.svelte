@@ -38,6 +38,7 @@
 	import { EditingJudgeGroup } from '#lib/judging.svelte.ts';
 	import type { Judge } from '@judgesroom.com/protocol/src/judging';
 	import { DEFAULT_RUBRIC_SCORE_STEP, type EssentialData, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
+	import { LATEST_JUDGE_GUIDE_VERSION, type JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 	import { translateConnectionCloseReason } from '#lib/app.svelte.ts';
 	import { errorToString } from '#lib/utils.svelte.ts';
 
@@ -87,6 +88,7 @@
 	let savedSetup = $state<EssentialData | null>(null);
 	let settingsRosterRevision = $state(0);
 	let awardOptions: AwardOptions[] = $state([]);
+	let judgeGuideVersion: JudgeGuideVersion = $state(LATEST_JUDGE_GUIDE_VERSION);
 
 	const eventStepReady = $derived(isEventStepReady({ importMethod, eventName, rosterStatus, teamCount: teams.length }));
 	const selectedAwards = $derived(awardOptions.filter((award) => award.isSelected).map((award) => award.generateAward()));
@@ -188,7 +190,12 @@
 		selectedEventGradeLevel = eventSetup.eventGradeLevel;
 		const gradeOptions = getEventGradeLevelOptions(selectedProgram);
 		const possibleGrades = gradeOptions.find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? [];
-		awardOptions = restoreAwardOptions(eventSetup.awards, getOfficialAwardOptionsList(selectedProgram, possibleGrades), selectedProgram);
+		judgeGuideVersion = eventSetup.judgeGuideVersion;
+		awardOptions = restoreAwardOptions(
+			eventSetup.awards,
+			getOfficialAwardOptionsList(selectedProgram, possibleGrades, eventSetup.judgeGuideVersion),
+			selectedProgram
+		);
 		teams = eventSetup.teamInfos.map((teamInfo) => {
 			const teamData = allTeamData[teamInfo.id] || {
 				id: teamInfo.id,
@@ -244,7 +251,11 @@
 	function restoreAwards(saved: EssentialData) {
 		const gradeOptions = getEventGradeLevelOptions(saved.program);
 		const possibleGrades = gradeOptions.find((grade) => grade.value === saved.eventGradeLevel)?.grades ?? [];
-		awardOptions = restoreAwardOptions(saved.awards, getOfficialAwardOptionsList(saved.program, possibleGrades), saved.program);
+		awardOptions = restoreAwardOptions(
+			saved.awards,
+			getOfficialAwardOptionsList(saved.program, possibleGrades, saved.judgeGuideVersion),
+			saved.program
+		);
 	}
 
 	function restorePage(page: SettingsPage) {
@@ -257,6 +268,7 @@
 			eventName = saved.eventName;
 			selectedProgram = saved.program;
 			selectedEventGradeLevel = saved.eventGradeLevel;
+			judgeGuideVersion = saved.judgeGuideVersion;
 			teams = teamsFromEssential(saved);
 			importMethod = saved.robotEventsSku && saved.robotEventsEventId && saved.divisionId ? 'robotevents' : 'manual';
 			rosterStatus = saved.teamInfos.length > 0 ? 'ready' : 'idle';
@@ -344,7 +356,7 @@
 	function replaceAwardsForCurrentProgram() {
 		const possibleGrades =
 			getEventGradeLevelOptions(selectedProgram).find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? [];
-		awardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+		awardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades, judgeGuideVersion);
 	}
 
 	async function saveConnection(): Promise<boolean> {
@@ -628,6 +640,7 @@
 						bind:teams
 						bind:awardOptions
 						{notebookSubmissionMethod}
+						{judgeGuideVersion}
 						{robotEventsApiToken}
 						bind:importMethod
 						bind:rosterStatus
@@ -648,6 +661,7 @@
 					<TeamsPanel
 						bind:teams
 						{notebookSubmissionMethod}
+						{judgeGuideVersion}
 						{robotEventsSku}
 						{robotEventsEventId}
 						{divisionId}
@@ -670,6 +684,7 @@
 					<AwardsPanel
 						{selectedProgram}
 						{selectedEventGradeLevel}
+						{judgeGuideVersion}
 						bind:allAwardOptions={awardOptions}
 						onSave={() => saveSection('awards')}
 						saveDisabled={!pageDirty}

@@ -9,7 +9,7 @@ import {
 	type InterviewRubricPayload,
 	type TeamInterviewRubric
 } from '@judgesroom.com/protocol/src/rubric';
-import type { JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
+import { rubricLayoutVersionForJudgeGuide, type JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 
 export class TeamInterviewRubricDocument {
 	readonly version: '1.0' | '2.0';
@@ -31,7 +31,7 @@ export class TeamInterviewRubricDocument {
 	}
 
 	static createBlank(version: JudgeGuideVersion): TeamInterviewRubricDocument {
-		if (version === '2.0') {
+		if (rubricLayoutVersionForJudgeGuide(version) === '2.0') {
 			return new TeamInterviewRubricDocument('2.0', [], '', createEmptyInterview2_0Payload());
 		}
 		return new TeamInterviewRubricDocument('1.0', createEmptyInterview1_0Scores(), '', null);

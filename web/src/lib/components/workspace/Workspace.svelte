@@ -198,18 +198,20 @@
 		const permit = app.getPermit();
 		const essential = app.getEssentialData();
 		if (!permit || !essential) return;
-		if (!isJudgeGuideVersionOlderThanLatest(essential.judgeGuideVersion)) return;
 		if (wasJudgeGuideNoticeDismissed()) return;
 
 		judgeGuideNoticeStarted = true;
 		const current = resolveJudgeGuideVersion(essential.judgeGuideVersion);
+		const older = isJudgeGuideVersionOlderThanLatest(current);
 		void dialogs
 			.showAlert({
-				title: m.older_competition_judge_guide_title(),
-				message: m.older_competition_judge_guide_message({
-					current,
-					latest: LATEST_JUDGE_GUIDE_VERSION
-				}),
+				title: older ? m.older_competition_judge_guide_title() : m.new_competition_judge_guide_title({ version: current }),
+				message: older
+					? m.older_competition_judge_guide_message({
+							current,
+							latest: LATEST_JUDGE_GUIDE_VERSION
+						})
+					: m.new_competition_judge_guide_message({ version: current }),
 				confirmText: 'OK',
 				confirmButtonClass: 'primary'
 			})

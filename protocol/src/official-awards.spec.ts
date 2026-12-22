@@ -20,7 +20,7 @@ describe('event grades', () => {
 
 describe('official award templates', () => {
 	it('hides grade-specific Excellence and Design on a single-grade event', () => {
-		const awards = getOfficialAwardTemplates('V5RC', ['High School']);
+		const awards = getOfficialAwardTemplates('V5RC', ['High School'], '2.0');
 		expect(awards.some((award) => award.name === 'Excellence Award')).toBe(true);
 		expect(awards.some((award) => award.name === 'Excellence Award - High School')).toBe(false);
 		expect(awards.some((award) => award.name === 'Create Award')).toBe(true);
@@ -32,7 +32,7 @@ describe('official award templates', () => {
 	});
 
 	it('includes grade-specific Excellence and Design on a blended event', () => {
-		const awards = getOfficialAwardTemplates('V5RC', ['Middle School', 'High School']);
+		const awards = getOfficialAwardTemplates('V5RC', ['Middle School', 'High School'], '2.0');
 		expect(awards.some((award) => award.name === 'Excellence Award - High School')).toBe(true);
 		expect(awards.some((award) => award.name === 'Excellence Award - Middle School')).toBe(true);
 		expect(isOfficialAwardName('V5RC', ['Middle School', 'High School'], 'Tournament Champions')).toBe(true);
@@ -42,11 +42,11 @@ describe('official award templates', () => {
 
 describe('Excellence and Design translation', () => {
 	it('expands blended winnersCount 2 into grade-specific rows', () => {
-		expect(expandExcellenceOrDesignAward('excellence', 2, 'V5RC', 'Blended').map((award) => award.name)).toEqual([
+		expect(expandExcellenceOrDesignAward('excellence', 2, 'V5RC', 'Blended', '2.0').map((award) => award.name)).toEqual([
 			'Excellence Award - High School',
 			'Excellence Award - Middle School'
 		]);
-		expect(expandExcellenceOrDesignAward('design', 1, 'V5RC', 'Blended').map((award) => award.name)).toEqual(['Design Award']);
+		expect(expandExcellenceOrDesignAward('design', 1, 'V5RC', 'Blended', '2.0').map((award) => award.name)).toEqual(['Design Award']);
 	});
 
 	it('collapses stored grade-specific rows into winnersCount 2', () => {
@@ -77,7 +77,7 @@ describe('Excellence and Design translation', () => {
 			}
 		];
 
-		expect(collapseAwardsForApi(stored, 'V5RC', 'Blended')).toEqual([
+		expect(collapseAwardsForApi(stored, 'V5RC', 'Blended', '2.0')).toEqual([
 			{
 				name: 'Excellence Award',
 				type: 'judged',
@@ -90,5 +90,30 @@ describe('Excellence and Design translation', () => {
 		]);
 		expect(isGradeSpecificExcellenceOrDesign('Excellence Award - Middle School')).toBe(true);
 		expect(isGradeSpecificExcellenceOrDesign('Excellence Award')).toBe(false);
+	});
+});
+
+describe('notebook requirements by judge guide version', () => {
+	it('keeps scored-notebook flags on 2.0 rooms', () => {
+		const awards = getOfficialAwardTemplates('V5RC', ['High School'], '2.0');
+		expect(awards.find((award) => award.name === 'Think Award')?.requireNotebook).toBe(true);
+		expect(awards.find((award) => award.name === 'Amaze Award')?.requireNotebook).toBe(true);
+		expect(awards.find((award) => award.name === 'Build Award')?.requireNotebook).toBe(true);
+		expect(awards.find((award) => award.name === 'Create Award')?.requireNotebook).toBe(true);
+		expect(awards.find((award) => award.name === 'Excellence Award')?.requireNotebook).toBe(true);
+		expect(awards.find((award) => award.name === 'Judges Award')?.requireNotebook).toBe(false);
+	});
+
+	it('requires notebooks only for Excellence, Design, and Innovate from 2026.12.16', () => {
+		const awards = getOfficialAwardTemplates('V5RC', ['High School'], '2026.12.16');
+		expect(awards.find((award) => award.name === 'Excellence Award')?.requireNotebook).toBe(true);
+		expect(awards.find((award) => award.name === 'Design Award')?.requireNotebook).toBe(true);
+		expect(awards.find((award) => award.name === 'Innovate Award')?.requireNotebook).toBe(true);
+		expect(awards.find((award) => award.name === 'Think Award')?.requireNotebook).toBe(false);
+		expect(awards.find((award) => award.name === 'Amaze Award')?.requireNotebook).toBe(false);
+		expect(awards.find((award) => award.name === 'Build Award')?.requireNotebook).toBe(false);
+		expect(awards.find((award) => award.name === 'Create Award')?.requireNotebook).toBe(false);
+		expect(awards.find((award) => award.name === 'Judges Award')?.requireNotebook).toBe(false);
+		expect(awards.find((award) => award.name === 'Inspire Award')?.requireNotebook).toBe(false);
 	});
 });

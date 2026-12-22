@@ -1,4 +1,6 @@
-const STORAGE_KEY = 'judgeGuideNoticeDismissed';
+import { LATEST_JUDGE_GUIDE_VERSION } from '@judgesroom.com/protocol/src/judge-guide';
+
+const STORAGE_KEY = `judgeGuideNoticeDismissed:${LATEST_JUDGE_GUIDE_VERSION}`;
 
 export function wasJudgeGuideNoticeDismissed(): boolean {
 	if (typeof localStorage === 'undefined') return false;

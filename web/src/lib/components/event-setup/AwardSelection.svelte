@@ -5,6 +5,7 @@
 	import { getOfficialAwardOptionsList, type AwardOptions } from '#lib/award.svelte.ts';
 	import { isExcellenceAward, isDesignAward, type AwardType, type Program } from '@judgesroom.com/protocol/src/award';
 	import type { EventGradeLevel } from '@judgesroom.com/protocol/src/event';
+	import type { JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
 	import ExcellenceAwardOptions from './ExcellenceAwardOptions.svelte';
 	import DesignAwardOptions from './DesignAwardOptions.svelte';
@@ -14,6 +15,7 @@
 	interface Props {
 		selectedProgram: Program;
 		selectedEventGradeLevel: EventGradeLevel;
+		judgeGuideVersion: JudgeGuideVersion;
 		allAwardOptions: AwardOptions[];
 		registerSubmit?: (submit: () => void) => void;
 		flushOnDestroy?: boolean;
@@ -21,14 +23,21 @@
 
 	type DropEvent = CustomEvent<{ items: AwardOptions[] }>;
 
-	let { selectedProgram, selectedEventGradeLevel, allAwardOptions = $bindable(), registerSubmit, flushOnDestroy = false }: Props = $props();
+	let {
+		selectedProgram,
+		selectedEventGradeLevel,
+		judgeGuideVersion,
+		allAwardOptions = $bindable(),
+		registerSubmit,
+		flushOnDestroy = false
+	}: Props = $props();
 
 	const gradeOptions = $derived(getEventGradeLevelOptions(selectedProgram));
 	const possibleGrades = $derived(gradeOptions.find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? []);
 
 	function currentAwardOptions(): AwardOptions[] {
 		if (allAwardOptions.length > 0) return allAwardOptions;
-		return getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+		return getOfficialAwardOptionsList(selectedProgram, possibleGrades, judgeGuideVersion);
 	}
 
 	function splitAwardOptions(using: AwardOptions[]) {

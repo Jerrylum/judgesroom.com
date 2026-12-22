@@ -120,7 +120,7 @@ describe('AwardOptions Class', () => {
 describe('getOfficialAwardOptionsList', () => {
 	describe('V5RC Competition', () => {
 		it('should return correct awards for V5RC High School', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			expect(awards.length).toBeGreaterThan(0);
 
@@ -141,7 +141,7 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should return correct awards for V5RC Middle School', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['Middle School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['Middle School'], '2.0');
 
 			expect(awards.length).toBeGreaterThan(0);
 
@@ -160,7 +160,7 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should return correct awards for V5RC College', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['College']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['College'], '2.0');
 
 			expect(awards.length).toBeGreaterThan(0);
 
@@ -179,7 +179,7 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should return awards for V5RC mixed grades', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School', 'Middle School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School', 'Middle School'], '2.0');
 
 			expect(awards.length).toBeGreaterThan(0);
 
@@ -192,7 +192,7 @@ describe('getOfficialAwardOptionsList', () => {
 
 	describe('VIQRC Competition', () => {
 		it('should return correct awards for VIQRC Elementary School', () => {
-			const awards = getOfficialAwardOptionsList('VIQRC', ['Elementary School']);
+			const awards = getOfficialAwardOptionsList('VIQRC', ['Elementary School'], '2.0');
 
 			expect(awards.length).toBeGreaterThan(0);
 
@@ -212,7 +212,7 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should return correct awards for VIQRC Middle School', () => {
-			const awards = getOfficialAwardOptionsList('VIQRC', ['Middle School']);
+			const awards = getOfficialAwardOptionsList('VIQRC', ['Middle School'], '2.0');
 
 			expect(awards.length).toBeGreaterThan(0);
 
@@ -231,7 +231,7 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should include VIQRC-specific Create Award', () => {
-			const awards = getOfficialAwardOptionsList('VIQRC', ['Elementary School']);
+			const awards = getOfficialAwardOptionsList('VIQRC', ['Elementary School'], '2.0');
 
 			const createAward = awards.find((a) => a.name === 'Create Award');
 			expect(createAward).toBeDefined();
@@ -239,7 +239,7 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should not include V5RC-specific awards', () => {
-			const awards = getOfficialAwardOptionsList('VIQRC', ['Elementary School']);
+			const awards = getOfficialAwardOptionsList('VIQRC', ['Elementary School'], '2.0');
 
 			const tournamentChampions = awards.find((a) => a.name === 'Tournament Champions');
 			expect(tournamentChampions).toBeUndefined();
@@ -248,7 +248,7 @@ describe('getOfficialAwardOptionsList', () => {
 
 	describe('VURC Competition', () => {
 		it('should return correct awards for VURC College', () => {
-			const awards = getOfficialAwardOptionsList('VURC', ['College']);
+			const awards = getOfficialAwardOptionsList('VURC', ['College'], '2.0');
 
 			expect(awards.length).toBeGreaterThan(0);
 
@@ -267,7 +267,7 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should not include VIQRC-specific awards', () => {
-			const awards = getOfficialAwardOptionsList('VURC', ['College']);
+			const awards = getOfficialAwardOptionsList('VURC', ['College'], '2.0');
 
 			const teamworkChampion = awards.find((a) => a.name === 'Teamwork Champion Award');
 			expect(teamworkChampion).toBeUndefined();
@@ -276,7 +276,7 @@ describe('getOfficialAwardOptionsList', () => {
 
 	describe('Award Precedence and Selection', () => {
 		it('should mark certain awards as selected by default', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			const selectedAwards = awards.filter((a) => a.isSelected);
 			expect(selectedAwards.length).toBeGreaterThan(0);
@@ -290,41 +290,41 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should mark robot skills champion as selected', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['Middle School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['Middle School'], '2.0');
 
 			const robotSkills = awards.find((a) => a.name === 'Robot Skills Champion');
 			expect(robotSkills?.isSelected).toBe(true);
 		});
 
 		it('should not mark optional awards as selected', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			const semifinalists = awards.find((a) => a.name === 'Tournament Semifinalists');
 			expect(semifinalists?.isSelected).toBe(false);
 		});
 
 		it('should not mark Innovate or Inspire as selected by default', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			expect(awards.find((a) => a.name === 'Innovate Award')?.isSelected).toBe(false);
 			expect(awards.find((a) => a.name === 'Inspire Award')?.isSelected).toBe(false);
 		});
 
 		it('should mark Judges Award as selected by default', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			const judgesAward = awards.find((a) => a.name === 'Judges Award');
 			expect(judgesAward?.isSelected).toBe(true);
 		});
 
 		it('should order Create Award after Think Award for VIQRC', () => {
-			const awards = getOfficialAwardOptionsList('VIQRC', ['Middle School']);
+			const awards = getOfficialAwardOptionsList('VIQRC', ['Middle School'], '2.0');
 			const names = awards.map((a) => a.name);
 			expect(names.indexOf('Think Award')).toBeLessThan(names.indexOf('Create Award'));
 		});
 
 		it('should type Sportsmanship and Energy as volunteer_nominated only', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			expect(awards.find((a) => a.name === 'Sportsmanship Award')?.possibleTypes).toEqual(['volunteer_nominated']);
 			expect(awards.find((a) => a.name === 'Energy Award')?.possibleTypes).toEqual(['volunteer_nominated']);
@@ -333,7 +333,7 @@ describe('getOfficialAwardOptionsList', () => {
 
 	describe('Award Properties', () => {
 		it('should set correct winner counts for performance awards', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			const tournamentChampions = awards.find((a) => a.name === 'Tournament Champions');
 			expect(tournamentChampions?.possibleWinners).toBe(2);
@@ -343,17 +343,32 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should set correct notebook requirements', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			const excellence = awards.find((a) => a.name === 'Excellence Award');
 			expect(excellence?.requireNotebook).toBe(true);
+
+			const thinkAward = awards.find((a) => a.name === 'Think Award');
+			expect(thinkAward?.requireNotebook).toBe(true);
 
 			const judgesAward = awards.find((a) => a.name === 'Judges Award');
 			expect(judgesAward?.requireNotebook).toBe(false);
 		});
 
+		it('drops notebook requirements for most judged awards on 2026.12.16', () => {
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2026.12.16');
+
+			expect(awards.find((a) => a.name === 'Excellence Award')?.requireNotebook).toBe(true);
+			expect(awards.find((a) => a.name === 'Design Award')?.requireNotebook).toBe(true);
+			expect(awards.find((a) => a.name === 'Innovate Award')?.requireNotebook).toBe(true);
+			expect(awards.find((a) => a.name === 'Think Award')?.requireNotebook).toBe(false);
+			expect(awards.find((a) => a.name === 'Amaze Award')?.requireNotebook).toBe(false);
+			expect(awards.find((a) => a.name === 'Build Award')?.requireNotebook).toBe(false);
+			expect(awards.find((a) => a.name === 'Create Award')?.requireNotebook).toBe(false);
+		});
+
 		it('should set correct official status', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			awards.forEach((award) => {
 				expect(award.isOfficial).toBe(true);
@@ -363,7 +378,7 @@ describe('getOfficialAwardOptionsList', () => {
 
 	describe('Grade Filtering', () => {
 		it('should filter out awards for non-matching grades', () => {
-			const awards = getOfficialAwardOptionsList('VIQRC', ['College']);
+			const awards = getOfficialAwardOptionsList('VIQRC', ['College'], '2.0');
 
 			// Should not include elementary/middle school specific awards
 			const teamworkChampion = awards.find((a) => a.name === 'Teamwork Champion Award');
@@ -371,13 +386,13 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should handle empty grades array', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', []);
+			const awards = getOfficialAwardOptionsList('V5RC', [], '2.0');
 
 			expect(awards).toHaveLength(0);
 		});
 
 		it('should include grade-specific awards when multiple grades provided', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School', 'Middle School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School', 'Middle School'], '2.0');
 
 			// Should include grade-specific awards when mixed grades (they match requirements)
 			const hsExcellence = awards.find((a) => a.name === 'Excellence Award - High School');
@@ -394,7 +409,7 @@ describe('getOfficialAwardOptionsList', () => {
 		});
 
 		it('should exclude grade-specific awards when only single grade provided', () => {
-			const awards = getOfficialAwardOptionsList('V5RC', ['High School']);
+			const awards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 
 			// Should exclude grade-specific awards when single grade (filter logic excludes single-grade awards for single grade)
 			const hsExcellence = awards.find((a) => a.name === 'Excellence Award - High School');
@@ -488,12 +503,12 @@ describe('restoreAwardOptions', () => {
 			'Create Award'
 		];
 		const saved = savedNames.map((name) => {
-			const option = getOfficialAwardOptionsList('VIQRC', grades).find((award) => award.name === name);
+			const option = getOfficialAwardOptionsList('VIQRC', grades, '2.0').find((award) => award.name === name);
 			if (!option) throw new Error(`Missing official award ${name}`);
 			return option.generateAward();
 		});
 
-		const restored = restoreAwardOptions(saved, getOfficialAwardOptionsList('VIQRC', grades), 'VIQRC');
+		const restored = restoreAwardOptions(saved, getOfficialAwardOptionsList('VIQRC', grades, '2.0'), 'VIQRC');
 		const selected = restored.filter((award) => award.isSelected).map((award) => award.name);
 
 		expect(selected).toEqual(savedNames);
@@ -503,12 +518,12 @@ describe('restoreAwardOptions', () => {
 		const grades: Grade[] = ['Elementary School', 'Middle School'];
 		const savedNames = ['Create Award', 'Think Award'];
 		const saved = savedNames.map((name) => {
-			const option = getOfficialAwardOptionsList('VIQRC', grades).find((award) => award.name === name);
+			const option = getOfficialAwardOptionsList('VIQRC', grades, '2.0').find((award) => award.name === name);
 			if (!option) throw new Error(`Missing official award ${name}`);
 			return option.generateAward();
 		});
 
-		const restored = restoreAwardOptions(saved, getOfficialAwardOptionsList('VIQRC', grades), 'VIQRC');
+		const restored = restoreAwardOptions(saved, getOfficialAwardOptionsList('VIQRC', grades, '2.0'), 'VIQRC');
 		const selected = restored.filter((award) => award.isSelected).map((award) => award.name);
 
 		expect(selected).toEqual(savedNames);
@@ -516,11 +531,11 @@ describe('restoreAwardOptions', () => {
 
 	it('keeps a saved generic Excellence award when no grade-specific Excellence award is saved', () => {
 		const grades: Grade[] = ['Middle School', 'High School'];
-		const saved = getOfficialAwardOptionsList('V5RC', grades)
+		const saved = getOfficialAwardOptionsList('V5RC', grades, '2.0')
 			.filter((award) => award.name === 'Excellence Award')
 			.map((award) => award.generateAward());
 
-		const restored = restoreAwardOptions(saved, getOfficialAwardOptionsList('V5RC', grades), 'V5RC');
+		const restored = restoreAwardOptions(saved, getOfficialAwardOptionsList('V5RC', grades, '2.0'), 'V5RC');
 
 		expect(restored.find((award) => award.name === 'Excellence Award')?.isSelected).toBe(true);
 		expect(restored.find((award) => award.name === 'Excellence Award - Middle School')?.isSelected).toBe(false);
@@ -531,7 +546,7 @@ describe('restoreAwardOptions', () => {
 describe('Integration Tests', () => {
 	it('should create awards that validate against AwardSchema', () => {
 		// Test official awards
-		const officialAwards = getOfficialAwardOptionsList('V5RC', ['High School']);
+		const officialAwards = getOfficialAwardOptionsList('V5RC', ['High School'], '2.0');
 		const excellence = officialAwards.find((a) => a.name === 'Excellence Award');
 
 		if (excellence) {
@@ -551,7 +566,7 @@ describe('Integration Tests', () => {
 
 		programs.forEach((compType) => {
 			grades.forEach((grade) => {
-				const awards = getOfficialAwardOptionsList(compType, [grade]);
+				const awards = getOfficialAwardOptionsList(compType, [grade], '2.0');
 
 				awards.forEach((award) => {
 					expect(award.possiblePrograms).toContain(compType);
@@ -566,7 +581,7 @@ describe('Integration Tests', () => {
 
 	it('should handle mixed grade scenarios correctly', () => {
 		const mixedGrades: Grade[] = ['Middle School', 'High School'];
-		const awards = getOfficialAwardOptionsList('V5RC', mixedGrades);
+		const awards = getOfficialAwardOptionsList('V5RC', mixedGrades, '2.0');
 
 		awards.forEach((award) => {
 			expect(award.acceptedGrades.some((grade) => mixedGrades.includes(grade))).toBe(true);

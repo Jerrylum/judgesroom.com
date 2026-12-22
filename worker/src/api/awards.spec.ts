@@ -418,4 +418,43 @@ describe('awards API', () => {
 		expect(await context.db.select().from(awardRankings)).toEqual([]);
 		expect(notifications.map((item) => item.path)).toEqual(['onEventSetupUpdate']);
 	});
+
+	it('fills official notebook flags from a 2.0 room pin', async () => {
+		await insertKey('ab'.repeat(16), ['awards:write']);
+		await context.db.update(metadata).set({ program: 'V5RC', eventGradeLevel: 'HS Only', judgeGuideVersion: '2.0' });
+		const replaced = await replaceAwardsForApi(
+			context,
+			'ab'.repeat(16),
+			writeBody({
+				performance: [],
+				judged: [
+					{ name: 'Excellence Award', winnersCount: 1 },
+					{ name: 'Design Award', winnersCount: 1 },
+					{ name: 'Think Award', winnersCount: 1 }
+				]
+			})
+		);
+		expect(replaced.status).toBe(200);
+		expect((await context.db.select().from(awards).where(eq(awards.name, 'Think Award')))[0]?.requireNotebook).toBe(true);
+	});
+
+	it('fills official notebook flags from a 2026.12.16 room pin', async () => {
+		await insertKey('ab'.repeat(16), ['awards:write']);
+		await context.db.update(metadata).set({ program: 'V5RC', eventGradeLevel: 'HS Only', judgeGuideVersion: '2026.12.16' });
+		const replaced = await replaceAwardsForApi(
+			context,
+			'ab'.repeat(16),
+			writeBody({
+				performance: [],
+				judged: [
+					{ name: 'Excellence Award', winnersCount: 1 },
+					{ name: 'Design Award', winnersCount: 1 },
+					{ name: 'Think Award', winnersCount: 1 }
+				]
+			})
+		);
+		expect(replaced.status).toBe(200);
+		expect((await context.db.select().from(awards).where(eq(awards.name, 'Think Award')))[0]?.requireNotebook).toBe(false);
+		expect((await context.db.select().from(awards).where(eq(awards.name, 'Excellence Award')))[0]?.requireNotebook).toBe(true);
+	});
 });

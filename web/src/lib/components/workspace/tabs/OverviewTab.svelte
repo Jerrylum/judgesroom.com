@@ -442,6 +442,7 @@
 						<p>{m.teams_number_of_colon({ count: essentialData.teamInfos.length })}</p>
 						<p>{m.judge_groups_number_of_colon({ count: essentialData.judgeGroups.length })}</p>
 						<p>{m.judges_number_of_colon({ count: app.getJudgeCount() })}</p>
+						<p>{m.competition_judge_guide_version_colon()}{essentialData.judgeGuideVersion}</p>
 					</div>
 				{/if}
 				<h3 class="mt-4 mb-1 text-sm font-medium text-gray-900">{m.links()}</h3>

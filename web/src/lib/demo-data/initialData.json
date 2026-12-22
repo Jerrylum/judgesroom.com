@@ -9,7 +9,7 @@
 		"judgingMethod": "assigned",
 		"judgingStep": "beginning",
 		"accessControlEnabled": false,
-		"judgeGuideVersion": "2.0",
+		"judgeGuideVersion": "2026.12.16",
 		"notebookRubricScoreStep": 0.1,
 		"interviewRubricScoreStep": 0.1,
 		"notebookSubmissionMethod": "digital",
@@ -604,7 +604,7 @@
 				"type": "judged",
 				"acceptedGrades": ["Elementary School", "Middle School", "High School", "College"],
 				"winnersCount": 1,
-				"requireNotebook": true,
+				"requireNotebook": false,
 				"requireTeamInterview": true
 			},
 			{
@@ -612,7 +612,7 @@
 				"type": "judged",
 				"acceptedGrades": ["Elementary School", "Middle School", "High School", "College"],
 				"winnersCount": 1,
-				"requireNotebook": true,
+				"requireNotebook": false,
 				"requireTeamInterview": true
 			},
 			{
@@ -620,7 +620,7 @@
 				"type": "judged",
 				"acceptedGrades": ["Elementary School", "Middle School", "High School", "College"],
 				"winnersCount": 1,
-				"requireNotebook": true,
+				"requireNotebook": false,
 				"requireTeamInterview": true
 			},
 			{
@@ -628,7 +628,7 @@
 				"type": "judged",
 				"acceptedGrades": ["Elementary School", "Middle School"],
 				"winnersCount": 1,
-				"requireNotebook": true,
+				"requireNotebook": false,
 				"requireTeamInterview": true
 			},
 			{

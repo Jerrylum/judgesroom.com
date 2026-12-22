@@ -1,5 +1,6 @@
 import { type Program, type AwardType, type Grade, type Award, isExcellenceAward, isDesignAward } from '@judgesroom.com/protocol/src/award';
 import { getOfficialAwardTemplates } from '@judgesroom.com/protocol/src/official-awards';
+import type { JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 import { generateUUID } from './utils.svelte';
 import type { AwardNomination } from '@judgesroom.com/protocol/src/rubric';
 import { type TeamInfo, type NotebookDevelopmentStatus, isScoredNotebook } from '@judgesroom.com/protocol/src/team';
@@ -82,8 +83,12 @@ export class AwardOptions {
  * Sportsmanship and Energy are volunteer-nominated awards, not part of judged precedence.
  * Minimum required judged awards when judging: Excellence, Design, Judges.
  */
-export function getOfficialAwardOptionsList(program: Program, possibleGrades: Grade[]): AwardOptions[] {
-	return getOfficialAwardTemplates(program, possibleGrades).map(
+export function getOfficialAwardOptionsList(
+	program: Program,
+	possibleGrades: Grade[],
+	judgeGuideVersion: JudgeGuideVersion
+): AwardOptions[] {
+	return getOfficialAwardTemplates(program, possibleGrades, judgeGuideVersion).map(
 		(template) =>
 			new AwardOptions(
 				template.name,

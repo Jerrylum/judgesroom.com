@@ -16,7 +16,7 @@ const starterKit = {
 		judgingMethod: 'assigned' as const,
 		judgingStep: 'beginning' as const,
 		accessControlEnabled: true,
-		judgeGuideVersion: '2.0' as const,
+		judgeGuideVersion: '2026.12.16' as const,
 		notebookRubricScoreStep: 0.1,
 		interviewRubricScoreStep: 0.1,
 		notebookSubmissionMethod: 'digital' as const,

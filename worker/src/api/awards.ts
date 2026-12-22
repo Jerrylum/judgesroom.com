@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { AWARDS_READ_SCOPE, AWARDS_WRITE_SCOPE } from '@judgesroom.com/protocol/src/api-scope';
 import type { Award, AwardType, Grade, Program } from '@judgesroom.com/protocol/src/award';
 import { getEventGrades, type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
+import { resolveJudgeGuideVersion, type JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 import {
 	categorizeAwards,
 	collapseAwardsForApi,
@@ -40,13 +41,15 @@ type RoomAwardContext = {
 	program: Program;
 	eventGradeLevel: EventGradeLevel;
 	grades: Grade[];
+	judgeGuideVersion: JudgeGuideVersion;
 };
 
 async function loadRoomAwardContext(db: DatabaseOrTransaction): Promise<RoomAwardContext | null> {
 	const [event] = await db
 		.select({
 			program: metadata.program,
-			eventGradeLevel: metadata.eventGradeLevel
+			eventGradeLevel: metadata.eventGradeLevel,
+			judgeGuideVersion: metadata.judgeGuideVersion
 		})
 		.from(metadata)
 		.limit(1);
@@ -56,7 +59,8 @@ async function loadRoomAwardContext(db: DatabaseOrTransaction): Promise<RoomAwar
 	return {
 		program: event.program,
 		eventGradeLevel: event.eventGradeLevel,
-		grades: getEventGrades(event.program, event.eventGradeLevel)
+		grades: getEventGrades(event.program, event.eventGradeLevel),
+		judgeGuideVersion: resolveJudgeGuideVersion(event.judgeGuideVersion)
 	};
 }
 
@@ -66,7 +70,9 @@ async function loadAwardsResponse(db: DatabaseOrTransaction): Promise<AwardsResp
 		return null;
 	}
 	const stored = await getAwards(db);
-	return AwardsResponseSchema.parse(categorizeAwards(collapseAwardsForApi(stored, room.program, room.eventGradeLevel)));
+	return AwardsResponseSchema.parse(
+		categorizeAwards(collapseAwardsForApi(stored, room.program, room.eventGradeLevel, room.judgeGuideVersion))
+	);
 }
 
 async function broadcastRoomState(ctx: ServerContext): Promise<void> {
@@ -159,7 +165,8 @@ function resolveCategory(
 					entry.name === 'Excellence Award' ? 'excellence' : 'design',
 					entry.winnersCount,
 					room.program,
-					room.eventGradeLevel
+					room.eventGradeLevel,
+					room.judgeGuideVersion
 				);
 				if (expanded.length === 0) {
 					return { ok: false, error: 'award_not_available' };
@@ -168,7 +175,7 @@ function resolveCategory(
 				continue;
 			}
 
-			const template = findOfficialAwardTemplate(room.program, room.grades, entry.name);
+			const template = findOfficialAwardTemplate(room.program, room.grades, entry.name, room.judgeGuideVersion);
 			if (!template) {
 				return { ok: false, error: 'award_not_available' };
 			}
@@ -223,7 +230,7 @@ function validateReplaceRequest(
 	}
 
 	const existingByName = new Map(existing.map((award) => [award.name, award]));
-	const collapsedExisting = collapseAwardsForApi(existing, room.program, room.eventGradeLevel);
+	const collapsedExisting = collapseAwardsForApi(existing, room.program, room.eventGradeLevel, room.judgeGuideVersion);
 	for (const award of collapsedExisting) {
 		existingByName.set(award.name, award);
 	}

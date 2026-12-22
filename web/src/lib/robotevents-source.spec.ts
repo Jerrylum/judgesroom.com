@@ -103,7 +103,7 @@ describe('RobotEventsSource', () => {
 	});
 
 	it('should get correct event data using importFromRobotEvents', async () => {
-		const result = await importFromRobotEvents(client, 'RE-VIQRC-24-8288');
+		const result = await importFromRobotEvents(client, 'RE-VIQRC-24-8288', '2026.12.16');
 
 		expect({
 			robotEventsSku: result.robotEventsSku,
@@ -118,7 +118,7 @@ describe('RobotEventsSource', () => {
 	});
 
 	it('should get the correct event data with 1 division using getEventDivisionExcellenceAwardTeamEligibility', async () => {
-		const imported = await importFromRobotEvents(client, 'RE-VIQRC-24-8288');
+		const imported = await importFromRobotEvents(client, 'RE-VIQRC-24-8288', '2026.12.16');
 
 		const middleSchoolAwards = imported.awardOptions.filter((award) => award.name === 'Excellence Award - Middle School');
 

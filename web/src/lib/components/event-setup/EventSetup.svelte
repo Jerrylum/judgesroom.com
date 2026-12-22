@@ -15,6 +15,7 @@
 		type NotebookSubmissionMethod
 	} from '@judgesroom.com/protocol/src/team';
 	import { LATEST_JUDGE_GUIDE_VERSION, type JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
+	import { dismissJudgeGuideNotice, wasJudgeGuideNoticeDismissed } from '#lib/judge-guide-notice.ts';
 	import {
 		MAX_JUDGE_GROUPS_PER_ROOM,
 		MAX_JUDGES_PER_ROOM,
@@ -94,7 +95,7 @@
 			// Load awards
 			const gradeOptions = getEventGradeLevelOptions(selectedProgram);
 			const possibleGrades = gradeOptions.find((g) => g.value === selectedEventGradeLevel)?.grades ?? [];
-			const officialAwardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+			const officialAwardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades, eventSetup.judgeGuideVersion);
 			awardOptions = restoreAwardOptions(eventSetup.awards, officialAwardOptions, selectedProgram);
 
 			// Load teams
@@ -227,7 +228,7 @@
 	function replaceAwardsForCurrentProgram() {
 		const possibleGrades =
 			getEventGradeLevelOptions(selectedProgram).find((grade) => grade.value === selectedEventGradeLevel)?.grades ?? [];
-		awardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades);
+		awardOptions = getOfficialAwardOptionsList(selectedProgram, possibleGrades, judgeGuideVersion);
 	}
 
 	async function completeSetup(turnstileToken?: string): Promise<boolean> {
@@ -363,6 +364,24 @@
 		}
 	});
 
+	let judgeGuideNoticeStarted = false;
+	$effect(() => {
+		if (!loaded || currentStep !== 3 || isEditingEventSetup || app.isJudgesRoomJoined()) return;
+		if (judgeGuideNoticeStarted || wasJudgeGuideNoticeDismissed()) return;
+
+		judgeGuideNoticeStarted = true;
+		void dialogs
+			.showAlert({
+				title: m.new_competition_judge_guide_title({ version: LATEST_JUDGE_GUIDE_VERSION }),
+				message: m.new_competition_judge_guide_message({ version: LATEST_JUDGE_GUIDE_VERSION }),
+				confirmText: 'OK',
+				confirmButtonClass: 'primary'
+			})
+			.then(() => {
+				dismissJudgeGuideNotice();
+			});
+	});
+
 	// Initialize component
 	onMount(async () => {
 		// Load current data from app
@@ -413,6 +432,7 @@
 					bind:teams
 					bind:awardOptions
 					{notebookSubmissionMethod}
+					{judgeGuideVersion}
 					bind:robotEventsApiToken
 					bind:removeRobotEventsApiToken
 					{robotEventsApiTokenConfigured}
@@ -436,6 +456,7 @@
 				<AwardSelectionStep
 					{selectedProgram}
 					{selectedEventGradeLevel}
+					{judgeGuideVersion}
 					bind:allAwardOptions={awardOptions}
 					onNext={nextStep}
 					onPrev={prevStep}

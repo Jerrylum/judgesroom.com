@@ -46,7 +46,7 @@ function makeTeamWithData(id: string, number: string, name: string, group: strin
 
 /** Matches the award Event Settings restores, so a freshly loaded room is not dirty. */
 function officialAward(name: string): Award {
-	const match = getOfficialAwardOptionsList('V5RC', ['Middle School', 'High School']).find((award) => award.name === name);
+	const match = getOfficialAwardOptionsList('V5RC', ['Middle School', 'High School'], '2026.12.16').find((award) => award.name === name);
 	if (!match) throw new Error(`Missing official award ${name}`);
 	return match.generateAward();
 }
@@ -68,7 +68,7 @@ function makeRoom(overrides: Partial<EssentialData> = {}): EssentialData {
 		judgingMethod: 'assigned',
 		judgingStep: 'beginning',
 		accessControlEnabled: false,
-		judgeGuideVersion: '2.0',
+		judgeGuideVersion: '2026.12.16',
 		notebookRubricScoreStep: 0.5,
 		interviewRubricScoreStep: 0.1,
 		notebookSubmissionMethod: 'digital',
@@ -568,9 +568,46 @@ describe('EventSettings component regressions', () => {
 		await expect.element(saveButton).toBeDisabled();
 
 		expect(updateEssentialData).toHaveBeenCalledTimes(1);
-		expect(updateEssentialData.mock.calls[0][0].judgeGroups[0].name).toBe('Design');
+		expect((updateEssentialData.mock.calls[0][0] as EssentialData).judgeGroups[0].name).toBe('Design');
 		expect(updateAllJudges).toHaveBeenCalledTimes(1);
-		expect(updateAllJudges.mock.calls[0][0].map((judge: { name: string }) => judge.name).sort()).toEqual(['Alex', 'Jordan']);
+		expect((updateAllJudges.mock.calls[0][0] as { name: string }[]).map((judge) => judge.name).sort()).toEqual(['Alex', 'Jordan']);
+	});
+
+	it('shows the room judge guide version on the Event page', async () => {
+		setupEventSettingsMocks();
+		const screen = await render(EventSettings);
+		await expect.element(screen.getByText('Competition Judge Guide')).toBeVisible();
+		await expect.element(screen.getByText('2026.12.16')).toBeVisible();
+	});
+
+	it('keeps Think, Amaze, Build, and Create notebook requirements when saving awards on a 2.0 room', async () => {
+		const notebookAwards = ['Think Award', 'Amaze Award', 'Build Award', 'Create Award'].map((name) => {
+			const option = getOfficialAwardOptionsList('V5RC', ['Middle School', 'High School'], '2.0').find((award) => award.name === name);
+			if (!option) throw new Error(`Missing ${name}`);
+			option.isSelected = true;
+			return option.generateAward();
+		});
+		const { updateEssentialData } = setupEventSettingsMocks({
+			room: makeRoom({
+				judgeGuideVersion: '2.0',
+				awards: [officialAward('Excellence Award'), officialAward('Design Award'), ...notebookAwards]
+			})
+		});
+		const screen = await render(EventSettings);
+		await openSettingsPage(screen, 'Awards', true);
+		const thinkCard = screen.getByRole('heading', { name: 'Think Award' }).element().closest('[role="listitem"]');
+		const winners = thinkCard?.querySelector('input[title="Number of winners"]');
+		if (!(winners instanceof HTMLInputElement)) throw new Error('Missing Think Award winner count');
+		winners.value = '2';
+		winners.dispatchEvent(new Event('input', { bubbles: true }));
+		await expect.element(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
+		await screen.getByRole('button', { name: 'Save' }).click();
+		await expect.element(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+		const savedPayload = updateEssentialData.mock.calls[0][0] as EssentialData;
+		for (const name of ['Think Award', 'Amaze Award', 'Build Award', 'Create Award']) {
+			expect(savedPayload.awards.find((award) => award.name === name)?.requireNotebook).toBe(true);
+		}
+		expect(savedPayload.judgeGuideVersion).toBe('2.0');
 	});
 
 	it('makes award cards draggable on the Awards page without clicking a checkbox first', async () => {
@@ -606,6 +643,7 @@ describe('TeamsPanel component regressions', () => {
 			props: {
 				teams: [makeTeamWithData(TEAM_1, '100A', 'Alpha', 'Group 1')],
 				notebookSubmissionMethod: 'digital',
+				judgeGuideVersion: '2.0',
 				robotEventsSku: null,
 				robotEventsEventId: null,
 				divisionId: null,
@@ -647,6 +685,7 @@ describe('TeamsPanel component regressions', () => {
 			props: {
 				teams: [makeTeamWithData(TEAM_1, '100A', 'Alpha', 'Group 1')],
 				notebookSubmissionMethod: 'digital',
+				judgeGuideVersion: '2.0',
 				robotEventsSku: 'VE-V5-26-11111',
 				robotEventsEventId: 11111,
 				divisionId: 1,
@@ -669,6 +708,7 @@ describe('TeamsPanel component regressions', () => {
 			props: {
 				teams: [makeTeamWithData(TEAM_1, '100A', 'Alpha', 'Group 1')],
 				notebookSubmissionMethod: 'digital',
+				judgeGuideVersion: '2.0',
 				robotEventsSku: null,
 				robotEventsEventId: null,
 				divisionId: null,
@@ -721,6 +761,7 @@ describe('EventCodeSetup component regressions', () => {
 				teams: [],
 				awardOptions: [],
 				notebookSubmissionMethod: 'digital',
+				judgeGuideVersion: '2026.12.16',
 				robotEventsApiToken: '',
 				removeRobotEventsApiToken: false,
 				robotEventsApiTokenConfigured: false,

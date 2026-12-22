@@ -7,6 +7,7 @@
 	import { type EventGradeLevel } from '@judgesroom.com/protocol/src/event';
 	import { getEventGradeLevelOptions } from '#lib/event.svelte.ts';
 	import type { NotebookSubmissionMethod } from '@judgesroom.com/protocol/src/team';
+	import { resolveJudgeGuideVersion, type JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
 	import type { RosterStatus } from '#lib/event-setup.ts';
 	import VexEventLinkDialog, { type VexEventLinkResult } from './VexEventLinkDialog.svelte';
 
@@ -21,6 +22,7 @@
 		teams: TeamInfoAndData[];
 		awardOptions: AwardOptions[];
 		notebookSubmissionMethod: NotebookSubmissionMethod;
+		judgeGuideVersion: JudgeGuideVersion;
 		robotEventsApiToken: string;
 		importMethod: 'robotevents' | 'manual';
 		rosterStatus: RosterStatus;
@@ -40,6 +42,7 @@
 		teams = $bindable(),
 		awardOptions = $bindable(),
 		notebookSubmissionMethod,
+		judgeGuideVersion,
 		robotEventsApiToken,
 		importMethod = $bindable(),
 		rosterStatus = $bindable(),
@@ -69,7 +72,8 @@
 				mode,
 				sku: robotEventsSku,
 				divisionId,
-				token: robotEventsApiToken
+				token: robotEventsApiToken,
+				judgeGuideVersion
 			},
 			maxWidth: 'max-w-xl'
 		})) as VexEventLinkResult | null;
@@ -147,6 +151,11 @@
 			</div>
 		</dl>
 	{/if}
+
+	<div>
+		<p class="text-sm font-medium text-gray-700">{m.competition_judge_guide_version()}</p>
+		<p class="mt-1 text-gray-900">{resolveJudgeGuideVersion(judgeGuideVersion)}</p>
+	</div>
 
 	<div>
 		<label for="settings-event-name" class="mb-2 block text-sm font-medium text-gray-700">{m.event_name()}</label>

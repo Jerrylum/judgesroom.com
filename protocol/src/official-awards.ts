@@ -7,6 +7,7 @@ import {
 	isExcellenceAward
 } from './award';
 import { getEventGrades, type EventGradeLevel } from './event';
+import { usesUpdatedJudgedAwardNotebookRules, type JudgeGuideVersion } from './judge-guide';
 
 /** Official award template used by Event Settings and the room awards API. */
 export type OfficialAwardTemplate = {
@@ -331,13 +332,29 @@ function isAvailableOfficialAward(template: OfficialAwardTemplate, program: Prog
 	);
 }
 
+function officialJudgedAwardRequiresFullyDevelopedNotebook(name: string): boolean {
+	return isExcellenceAward(name) || isDesignAward(name) || name === 'Innovate Award';
+}
+
+function requireNotebookForGuide(template: OfficialAwardTemplate, judgeGuideVersion: JudgeGuideVersion): boolean {
+	if (!usesUpdatedJudgedAwardNotebookRules(judgeGuideVersion) || template.type !== 'judged') {
+		return template.requireNotebook;
+	}
+	return officialJudgedAwardRequiresFullyDevelopedNotebook(template.name);
+}
+
 /** Official awards available for this program and grade list, in Event Settings order. */
-export function getOfficialAwardTemplates(program: Program, possibleGrades: Grade[]): OfficialAwardTemplate[] {
+export function getOfficialAwardTemplates(
+	program: Program,
+	possibleGrades: Grade[],
+	judgeGuideVersion: JudgeGuideVersion
+): OfficialAwardTemplate[] {
 	return OFFICIAL_AWARD_TEMPLATES.filter((template) => isAvailableOfficialAward(template, program, possibleGrades)).map(
 		(template) => ({
 			...template,
 			possiblePrograms: [...template.possiblePrograms],
-			acceptedGrades: [...template.acceptedGrades]
+			acceptedGrades: [...template.acceptedGrades],
+			requireNotebook: requireNotebookForGuide(template, judgeGuideVersion)
 		})
 	);
 }
@@ -345,13 +362,16 @@ export function getOfficialAwardTemplates(program: Program, possibleGrades: Grad
 export function findOfficialAwardTemplate(
 	program: Program,
 	possibleGrades: Grade[],
-	name: string
+	name: string,
+	judgeGuideVersion: JudgeGuideVersion
 ): OfficialAwardTemplate | undefined {
-	return getOfficialAwardTemplates(program, possibleGrades).find((template) => template.name === name);
+	return getOfficialAwardTemplates(program, possibleGrades, judgeGuideVersion).find((template) => template.name === name);
 }
 
 export function isOfficialAwardName(program: Program, possibleGrades: Grade[], name: string): boolean {
-	return findOfficialAwardTemplate(program, possibleGrades, name) !== undefined;
+	return OFFICIAL_AWARD_TEMPLATES.some(
+		(template) => template.name === name && isAvailableOfficialAward(template, program, possibleGrades)
+	);
 }
 
 export function isGradeSpecificExcellenceOrDesign(name: string): boolean {
@@ -372,9 +392,10 @@ export function officialAwardFromTemplate(template: OfficialAwardTemplate, winne
 function gradeSpecificAwards(
 	program: Program,
 	possibleGrades: Grade[],
-	kind: 'excellence' | 'design'
+	kind: 'excellence' | 'design',
+	judgeGuideVersion: JudgeGuideVersion
 ): OfficialAwardTemplate[] {
-	return getOfficialAwardTemplates(program, possibleGrades).filter((template) =>
+	return getOfficialAwardTemplates(program, possibleGrades, judgeGuideVersion).filter((template) =>
 		kind === 'excellence'
 			? isExcellenceAward(template.name) && template.name !== 'Excellence Award'
 			: isDesignAward(template.name) && template.name !== 'Design Award'
@@ -386,30 +407,34 @@ export function expandExcellenceOrDesignAward(
 	kind: 'excellence' | 'design',
 	winnersCount: number,
 	program: Program,
-	eventGradeLevel: EventGradeLevel
+	eventGradeLevel: EventGradeLevel,
+	judgeGuideVersion: JudgeGuideVersion
 ): Award[] {
 	const possibleGrades = getEventGrades(program, eventGradeLevel);
 	const genericName = kind === 'excellence' ? 'Excellence Award' : 'Design Award';
 	if (winnersCount === 1) {
-		const template = findOfficialAwardTemplate(program, possibleGrades, genericName);
+		const template = findOfficialAwardTemplate(program, possibleGrades, genericName, judgeGuideVersion);
 		if (!template) {
 			return [];
 		}
 		return [officialAwardFromTemplate(template, 1)];
 	}
 
-	return gradeSpecificAwards(program, possibleGrades, kind).map((template) => officialAwardFromTemplate(template, 1));
+	return gradeSpecificAwards(program, possibleGrades, kind, judgeGuideVersion).map((template) =>
+		officialAwardFromTemplate(template, 1)
+	);
 }
 
 function collapsedExcellenceOrDesign(
 	kind: 'excellence' | 'design',
 	winnersCount: 1 | 2,
 	program: Program,
-	eventGradeLevel: EventGradeLevel
+	eventGradeLevel: EventGradeLevel,
+	judgeGuideVersion: JudgeGuideVersion
 ): Award | null {
 	const possibleGrades = getEventGrades(program, eventGradeLevel);
 	const genericName = kind === 'excellence' ? 'Excellence Award' : 'Design Award';
-	const template = findOfficialAwardTemplate(program, possibleGrades, genericName);
+	const template = findOfficialAwardTemplate(program, possibleGrades, genericName, judgeGuideVersion);
 	if (!template) {
 		return null;
 	}
@@ -426,7 +451,12 @@ function collapsedExcellenceOrDesign(
  * Collapse stored grade-specific Excellence and Design rows into the API names.
  * A stored generic award wins when both generic and grade-specific rows exist.
  */
-export function collapseAwardsForApi(stored: readonly Award[], program: Program, eventGradeLevel: EventGradeLevel): Award[] {
+export function collapseAwardsForApi(
+	stored: readonly Award[],
+	program: Program,
+	eventGradeLevel: EventGradeLevel,
+	judgeGuideVersion: JudgeGuideVersion
+): Award[] {
 	const collapsed: Award[] = [];
 	let excellenceEmitted = false;
 	let designEmitted = false;
@@ -447,7 +477,7 @@ export function collapseAwardsForApi(stored: readonly Award[], program: Program,
 					collapsed.push(generic);
 				}
 			} else if (hasGradeExcellence) {
-				const apiAward = collapsedExcellenceOrDesign('excellence', 2, program, eventGradeLevel);
+				const apiAward = collapsedExcellenceOrDesign('excellence', 2, program, eventGradeLevel, judgeGuideVersion);
 				if (apiAward) {
 					collapsed.push(apiAward);
 				}
@@ -466,7 +496,7 @@ export function collapseAwardsForApi(stored: readonly Award[], program: Program,
 					collapsed.push(generic);
 				}
 			} else if (hasGradeDesign) {
-				const apiAward = collapsedExcellenceOrDesign('design', 2, program, eventGradeLevel);
+				const apiAward = collapsedExcellenceOrDesign('design', 2, program, eventGradeLevel, judgeGuideVersion);
 				if (apiAward) {
 					collapsed.push(apiAward);
 				}

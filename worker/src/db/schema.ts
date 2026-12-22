@@ -37,7 +37,7 @@ export const metadata = sqliteTable('Metadata', {
 	/** Slider increment for interview rubrics. Existing rooms stay on 0.1. */
 	interviewRubricScoreStep: real('interviewRubricScoreStep').notNull().default(0.1),
 	/** Null in SQLite = pre-pin rooms; getEssentialData resolves that to 1.0. */
-	judgeGuideVersion: text('judgeGuideVersion', { enum: ['1.0', '2.0'] }),
+	judgeGuideVersion: text('judgeGuideVersion'),
 	/** Last event-setup save. Null on v2.0.0 rooms until the first retention alarm adopts them. */
 	updatedAt: integer('updatedAt', { mode: 'timestamp' })
 });
