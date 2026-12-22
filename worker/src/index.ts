@@ -281,8 +281,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			photos: this.photos,
 			auth: Authentication.unauthenticated(),
 			robotEvents: this.robotEventsEnv(),
-			directory: this.roomDirectory,
-			roomId: this.roomId
+			directory: this.roomDirectory
 		};
 	}
 
@@ -311,8 +310,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				}
 			}),
 			robotEvents: this.robotEventsEnv(),
-			directory: this.roomDirectory,
-			roomId: attachment.roomId
+			directory: this.roomDirectory
 		};
 	}
 
@@ -398,7 +396,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				return roomBudgetExceededResponse();
 			}
 
-			return await dispatchRoomApi(this.httpServerContext(), call);
+			return await dispatchRoomApi(this.httpServerContext(), call, this.roomId);
 		} finally {
 			await this.persistCreditDebt();
 		}

@@ -49,8 +49,8 @@ async function jsonOrUnauthorized(read: () => Promise<unknown | null>): Promise<
 	return Response.json(body);
 }
 
-/** Run one room API call. The Durable Object supplies the same context a wrpc call receives. */
-export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall): Promise<Response> {
+/** Run one room API call. The Durable Object supplies wrpc context plus the public room id for access responses. */
+export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall, roomId: string | null): Promise<Response> {
 	switch (call.operation) {
 		case 'getEvent':
 			return jsonOrUnauthorized(() => readEvent(ctx.db, call.keyIdHex));
@@ -67,11 +67,11 @@ export async function dispatchRoomApi(ctx: ServerContext, call: RoomApiCall): Pr
 		case 'getAwardWinners':
 			return jsonOrUnauthorized(() => readAwardWinners(ctx.db, call.keyIdHex));
 		case 'getAccess':
-			return jsonOrUnauthorized(() => readAccess(ctx, call.keyIdHex));
+			return jsonOrUnauthorized(() => readAccess(ctx, call.keyIdHex, roomId));
 		case 'patchAccess':
-			return patchAccessForApi(ctx, call.keyIdHex, call.body);
+			return patchAccessForApi(ctx, call.keyIdHex, call.body, roomId);
 		case 'rotateAccess':
-			return rotateAccessForApi(ctx, call.keyIdHex, call.body);
+			return rotateAccessForApi(ctx, call.keyIdHex, call.body, roomId);
 		case 'getJudges':
 			return jsonOrUnauthorized(() => readJudges(ctx.db, call.keyIdHex));
 		case 'getJudgeGroups':

@@ -32,16 +32,13 @@ async function requireScope(db: DatabaseOrTransaction, keyIdHex: string, scope: 
 	return key;
 }
 
-async function loadAccessResponse(ctx: ServerContext): Promise<AccessResponse | null> {
-	const roomId = RoomIdSchema.safeParse(ctx.roomId);
+async function loadAccessResponse(ctx: ServerContext, publicRoomId: string | null): Promise<AccessResponse | null> {
+	const roomId = RoomIdSchema.safeParse(publicRoomId);
 	if (!roomId.success) {
 		return null;
 	}
 
-	const [room] = await ctx.db
-		.select({ accessControlEnabled: metadata.accessControlEnabled })
-		.from(metadata)
-		.limit(1);
+	const [room] = await ctx.db.select({ accessControlEnabled: metadata.accessControlEnabled }).from(metadata).limit(1);
 	if (!room) {
 		return null;
 	}
@@ -72,9 +69,9 @@ async function broadcastAccessChange(ctx: ServerContext): Promise<void> {
 	ctx.network.broadcastNotification({ kind: 'notification', path: 'onEventSetupUpdate', input: message });
 }
 
-async function accessResponseAfterWrite(ctx: ServerContext, keyId: string): Promise<Response> {
+async function accessResponseAfterWrite(ctx: ServerContext, keyId: string, roomId: string | null): Promise<Response> {
 	await markApiKeyUsed(ctx.db, keyId);
-	const body = await loadAccessResponse(ctx);
+	const body = await loadAccessResponse(ctx, roomId);
 	if (!body) {
 		return unauthorized();
 	}
@@ -82,13 +79,13 @@ async function accessResponseAfterWrite(ctx: ServerContext, keyId: string): Prom
 }
 
 /** Look up the key, require access:read, and return room id plus join-link tokens when access control is on. */
-export async function readAccess(ctx: ServerContext, keyIdHex: string): Promise<AccessResponse | null> {
+export async function readAccess(ctx: ServerContext, keyIdHex: string, roomId: string | null): Promise<AccessResponse | null> {
 	const key = await requireScope(ctx.db, keyIdHex, ACCESS_READ_SCOPE);
 	if (!key) {
 		return null;
 	}
 
-	const body = await loadAccessResponse(ctx);
+	const body = await loadAccessResponse(ctx, roomId);
 	if (!body) {
 		return null;
 	}
@@ -101,7 +98,7 @@ export async function readAccess(ctx: ServerContext, keyIdHex: string): Promise<
  * Turn access control on or off. Enabling matches Event Settings: mint a new Judge Advisor token,
  * then disconnect every client because the API has no current browser session to keep.
  */
-export async function patchAccessForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
+export async function patchAccessForApi(ctx: ServerContext, keyIdHex: string, body: unknown, roomId: string | null): Promise<Response> {
 	const key = await requireScope(ctx.db, keyIdHex, ACCESS_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -112,10 +109,7 @@ export async function patchAccessForApi(ctx: ServerContext, keyIdHex: string, bo
 		return invalid('invalid_request');
 	}
 
-	const [room] = await ctx.db
-		.select({ accessControlEnabled: metadata.accessControlEnabled })
-		.from(metadata)
-		.limit(1);
+	const [room] = await ctx.db.select({ accessControlEnabled: metadata.accessControlEnabled }).from(metadata).limit(1);
 	if (!room) {
 		return unauthorized();
 	}
@@ -131,18 +125,16 @@ export async function patchAccessForApi(ctx: ServerContext, keyIdHex: string, bo
 		// below. Mutations then trust that uncontrolled sockets cannot exist while AC
 		// is on (no per-mutation requireAuthenticated). Do not remove or narrow this kick.
 		await ctx.network.kickAllClients();
-		await ctx.db
-			.update(metadata)
-			.set({ accessControlEnabled: parsed.data.accessControlEnabled, updatedAt: new Date() });
+		await ctx.db.update(metadata).set({ accessControlEnabled: parsed.data.accessControlEnabled, updatedAt: new Date() });
 		await ctx.directory.sync();
 		await broadcastAccessChange(ctx);
 	}
 
-	return accessResponseAfterWrite(ctx, key.id);
+	return accessResponseAfterWrite(ctx, key.id, roomId);
 }
 
 /** Rotate the Judge Advisor token or one judge token, then disconnect devices that used the previous token. */
-export async function rotateAccessForApi(ctx: ServerContext, keyIdHex: string, body: unknown): Promise<Response> {
+export async function rotateAccessForApi(ctx: ServerContext, keyIdHex: string, body: unknown, roomId: string | null): Promise<Response> {
 	const key = await requireScope(ctx.db, keyIdHex, ACCESS_WRITE_SCOPE);
 	if (!key) {
 		return unauthorized();
@@ -170,5 +162,5 @@ export async function rotateAccessForApi(ctx: ServerContext, keyIdHex: string, b
 	}
 
 	await broadcastAccessChange(ctx);
-	return accessResponseAfterWrite(ctx, key.id);
+	return accessResponseAfterWrite(ctx, key.id, roomId);
 }

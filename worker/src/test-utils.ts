@@ -184,7 +184,6 @@ export function createTestServerContext(): ServerContext & { cleanup: () => void
 		auth: Authentication.unauthenticated(),
 		robotEvents: {},
 		directory: new InactiveDirectory(),
-		roomId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 		cleanup
 	};
 }

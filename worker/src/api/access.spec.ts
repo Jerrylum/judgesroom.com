@@ -69,7 +69,7 @@ describe('access API', () => {
 
 	it('returns the room id and null tokens while access control is off', async () => {
 		await insertKey('ab'.repeat(16), [ACCESS_READ_SCOPE]);
-		const listed = AccessResponseSchema.parse(await readAccess(context, 'ab'.repeat(16)));
+		const listed = AccessResponseSchema.parse(await readAccess(context, 'ab'.repeat(16), roomId));
 		expect(listed).toEqual({
 			roomId,
 			accessControlEnabled: false,
@@ -82,7 +82,7 @@ describe('access API', () => {
 	it('returns join-link tokens while access control is on', async () => {
 		await insertKey('ab'.repeat(16), [ACCESS_READ_SCOPE]);
 		await enableAccessControl();
-		const listed = AccessResponseSchema.parse(await readAccess(context, 'ab'.repeat(16)));
+		const listed = AccessResponseSchema.parse(await readAccess(context, 'ab'.repeat(16), roomId));
 		expect(listed.accessControlEnabled).toBe(true);
 		expect(listed.judgeAdvisor.authToken).toBe(await getJudgeAdvisorAuthToken(context.db));
 		expect(listed.judges).toEqual([{ id: judgeId, name: 'Alex Chen', authToken: 'secret-token' }]);
@@ -98,7 +98,7 @@ describe('access API', () => {
 	it('turns access control on, issues a new Judge Advisor token, and disconnects every client', async () => {
 		await insertKey('ab'.repeat(16), [ACCESS_WRITE_SCOPE]);
 		const previous = await getJudgeAdvisorAuthToken(context.db);
-		const response = await patchAccessForApi(context, 'ab'.repeat(16), { accessControlEnabled: true });
+		const response = await patchAccessForApi(context, 'ab'.repeat(16), { accessControlEnabled: true }, roomId);
 		expect(response.status).toBe(200);
 		const body = AccessResponseSchema.parse(await response.json());
 		expect(body.accessControlEnabled).toBe(true);
@@ -112,7 +112,7 @@ describe('access API', () => {
 	it('turns access control off and hides tokens', async () => {
 		await insertKey('ab'.repeat(16), [ACCESS_WRITE_SCOPE]);
 		await enableAccessControl();
-		const response = await patchAccessForApi(context, 'ab'.repeat(16), { accessControlEnabled: false });
+		const response = await patchAccessForApi(context, 'ab'.repeat(16), { accessControlEnabled: false }, roomId);
 		expect(response.status).toBe(200);
 		const body = AccessResponseSchema.parse(await response.json());
 		expect(body).toEqual({
@@ -128,7 +128,7 @@ describe('access API', () => {
 	it('leaves tokens and sessions unchanged when the access-control setting is already the requested value', async () => {
 		await insertKey('ab'.repeat(16), [ACCESS_WRITE_SCOPE]);
 		const previous = await getJudgeAdvisorAuthToken(context.db);
-		const response = await patchAccessForApi(context, 'ab'.repeat(16), { accessControlEnabled: false });
+		const response = await patchAccessForApi(context, 'ab'.repeat(16), { accessControlEnabled: false }, roomId);
 		expect(response.status).toBe(200);
 		expect(await getJudgeAdvisorAuthToken(context.db)).toBe(previous);
 		expect(kickedAll).toBe(0);
@@ -141,7 +141,7 @@ describe('access API', () => {
 		const previousJudge = 'secret-token';
 		const previousAdvisor = await getJudgeAdvisorAuthToken(context.db);
 
-		const judgeRotated = await rotateAccessForApi(context, 'ab'.repeat(16), { judgeId });
+		const judgeRotated = await rotateAccessForApi(context, 'ab'.repeat(16), { judgeId }, roomId);
 		expect(judgeRotated.status).toBe(200);
 		const afterJudge = AccessResponseSchema.parse(await judgeRotated.json());
 		expect(afterJudge.judges[0]?.authToken).toBeTruthy();
@@ -149,7 +149,7 @@ describe('access API', () => {
 		expect(afterJudge.judgeAdvisor.authToken).toBe(previousAdvisor);
 		expect(kickedJudges).toEqual([judgeId]);
 
-		const advisorRotated = await rotateAccessForApi(context, 'ab'.repeat(16), { target: 'judge_advisor' });
+		const advisorRotated = await rotateAccessForApi(context, 'ab'.repeat(16), { target: 'judge_advisor' }, roomId);
 		expect(advisorRotated.status).toBe(200);
 		const afterAdvisor = AccessResponseSchema.parse(await advisorRotated.json());
 		expect(afterAdvisor.judgeAdvisor.authToken).toBeTruthy();
@@ -159,25 +159,30 @@ describe('access API', () => {
 
 	it('rejects rotation while access control is off, an unknown judge, a bad body, and a missing scope', async () => {
 		await insertKey('ab'.repeat(16), [ACCESS_WRITE_SCOPE]);
-		const disabled = await rotateAccessForApi(context, 'ab'.repeat(16), { judgeId });
+		const disabled = await rotateAccessForApi(context, 'ab'.repeat(16), { judgeId }, roomId);
 		expect(disabled.status).toBe(400);
 		expect(await disabled.json()).toEqual({ error: 'access_control_disabled' });
 
 		await enableAccessControl();
-		const unknown = await rotateAccessForApi(context, 'ab'.repeat(16), {
-			judgeId: '22222222-2222-4222-8222-222222222222'
-		});
+		const unknown = await rotateAccessForApi(
+			context,
+			'ab'.repeat(16),
+			{
+				judgeId: '22222222-2222-4222-8222-222222222222'
+			},
+			roomId
+		);
 		expect(unknown.status).toBe(400);
 		expect(await unknown.json()).toEqual({ error: 'unknown_judge' });
 
-		const bad = await patchAccessForApi(context, 'ab'.repeat(16), { accessControlEnabled: true, extra: true });
+		const bad = await patchAccessForApi(context, 'ab'.repeat(16), { accessControlEnabled: true, extra: true }, roomId);
 		expect(bad.status).toBe(400);
 		expect(await bad.json()).toEqual({ error: 'invalid_request' });
 
 		await insertKey('cd'.repeat(16), [ACCESS_READ_SCOPE]);
-		expect(await readAccess(context, 'cd'.repeat(16))).not.toBeNull();
-		expect((await patchAccessForApi(context, 'cd'.repeat(16), { accessControlEnabled: false })).status).toBe(401);
-		expect(await readAccess(context, 'ab'.repeat(16))).toBeNull();
-		expect((await rotateAccessForApi(context, 'ee'.repeat(16), { target: 'judge_advisor' })).status).toBe(401);
+		expect(await readAccess(context, 'cd'.repeat(16), roomId)).not.toBeNull();
+		expect((await patchAccessForApi(context, 'cd'.repeat(16), { accessControlEnabled: false }, roomId)).status).toBe(401);
+		expect(await readAccess(context, 'ab'.repeat(16), roomId)).toBeNull();
+		expect((await rotateAccessForApi(context, 'ee'.repeat(16), { target: 'judge_advisor' }, roomId)).status).toBe(401);
 	});
 });
