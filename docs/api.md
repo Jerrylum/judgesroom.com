@@ -2,12 +2,18 @@
 
 Build displays, reports, and event tools using live data from one Judges' Room.
 
+- API overview & AI agent workflow showcase: `GET /api`
 - Human-readable interactive reference: `GET /api/docs`
 - OpenAPI document for code generators and AI agents: `GET /api/v1/openapi.json`
-- Agent instructions for setting up judges, groups, and team assignments from a roster: `GET /api/skills/initialize-judges-room.md` ([source](https://github.com/jerrylum/judgesroom.com/blob/main/docs/skills/initialize-judges-room.md))
+- AI agent skill guides:
+  - `GET /api/skills/initialize-judges-room.md` ([source](https://github.com/jerrylum/judgesroom.com/blob/main/docs/skills/initialize-judges-room.md)) — set up judge groups, judges, and conflict-free team assignments
+  - `GET /api/skills/invite-judges.md` ([source](https://github.com/jerrylum/judgesroom.com/blob/main/docs/skills/invite-judges.md)) — create judge accounts, fetch personal join links, and send invite emails
+  - `GET /api/skills/setup-vex-events-token.md` ([source](https://github.com/jerrylum/judgesroom.com/blob/main/docs/skills/setup-vex-events-token.md)) — apply for and save a private VEX Events API Token on the room
+  - `GET /api/skills/award-ceremony-script.md` ([source](https://github.com/jerrylum/judgesroom.com/blob/main/docs/skills/award-ceremony-script.md)) — fill an award ceremony script from published winners
+  - `GET /api/skills/manage-awards.md` ([source](https://github.com/jerrylum/judgesroom.com/blob/main/docs/skills/manage-awards.md)) — add, edit, reorder, or remove official and custom awards
 - Hosted base URL: `https://judgesroom.com`
 
-Both documentation endpoints are public. Room data requires a room API key.
+All documentation and skill endpoints are public. Room data requires a room API key.
 
 ## Get an API key
 

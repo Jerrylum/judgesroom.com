@@ -1,7 +1,16 @@
 /** Overview shown at the top of the generated API reference. `{base}` is filled with the request origin when the document is served. */
 export const ROOM_API_DESCRIPTION = [
-	"Build displays, reports, and event tools using live data from a Judges' Room.",
-	'Using an AI agent to set up judges, judge groups, and team assignments from a volunteer roster? Follow the setup guide at {base}/api/skills/initialize-judges-room.md.',
+	"Build displays, reports, and event tools using live data from a Judges' Room—or connect an AI assistant to help set up and run your event.",
+	'New to the API? Visit the **[API Guide & AI Agent Showcase]({base}/api)** for step-by-step workflows, copy-ready AI prompts, and real-world usage examples.',
+	'## AI agent skills',
+	'Give an AI assistant one of these ready-made skill guides along with your room API key or Judge Advisor join link:',
+	[
+		'- **Initialize judges, groups & conflict-free assignments:** `{base}/api/skills/initialize-judges-room.md`',
+		'- **Create judge accounts & send personal invite emails:** `{base}/api/skills/invite-judges.md`',
+		'- **Set up a room VEX Events API Token:** `{base}/api/skills/setup-vex-events-token.md`',
+		'- **Generate an Award Ceremony script from winners:** `{base}/api/skills/award-ceremony-script.md`',
+		'- **Add, edit, or reorder the award list:** `{base}/api/skills/manage-awards.md`'
+	].join('\n'),
 	'## Authentication',
 	'Most endpoints authenticate with a **room API key**. A Judge Advisor can create one inside the room, or you can generate one from a join link with `POST /api/v1/rooms/{roomId}/api-keys`. Send the key in the `Authorization` header:\n\n`Authorization: Bearer jr_...`',
 	[

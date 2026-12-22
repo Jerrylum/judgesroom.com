@@ -717,7 +717,21 @@ export default {
 			return handleCreateRoom(request, env.TURNSTILE_SECRET_KEY, env.WEBSOCKET_HIBERNATION_SERVER, { roomCreation });
 		}
 
-		if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+		if (url.pathname === '/api' || url.pathname === '/api/') {
+			if (env.ASSETS) {
+				const assetUrl = new URL(request.url);
+				assetUrl.pathname = '/api';
+				return env.ASSETS.fetch(new Request(assetUrl, request));
+			}
+			// wrangler --env development has no ASSETS binding. The SvelteKit
+			// guide page is served by Vite, which uses 5173 when that port is free.
+			const viteGuide = new URL(request.url);
+			viteGuide.port = '5173';
+			viteGuide.pathname = '/api';
+			return Response.redirect(viteGuide, 302);
+		}
+
+		if (url.pathname.startsWith('/api/')) {
 			return roomApi.fetch(request, env, ctx);
 		}
 

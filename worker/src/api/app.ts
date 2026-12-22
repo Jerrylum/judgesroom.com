@@ -54,6 +54,10 @@ import {
 } from './room-api';
 import type { RoomApiStub } from './dispatch';
 import initializeJudgesRoomSkill from '../../../docs/skills/initialize-judges-room.md';
+import inviteJudgesSkill from '../../../docs/skills/invite-judges.md';
+import setupVexEventsTokenSkill from '../../../docs/skills/setup-vex-events-token.md';
+import awardCeremonyScriptSkill from '../../../docs/skills/award-ceremony-script.md';
+import manageAwardsSkill from '../../../docs/skills/manage-awards.md';
 import { ROOM_API_DESCRIPTION, withRequestOrigin } from './description';
 import { handleRobotEventsFetch, ROBOT_EVENTS_FETCH_CORS_METHODS, type RobotEventsFetchStub } from './robotevents-fetch';
 import { RobotEventsFetchRequestSchema } from '@judgesroom.com/protocol/src/robotevents-fetch';
@@ -1369,9 +1373,19 @@ roomApi.get(
 	})
 );
 
-roomApi.get('/api/skills/initialize-judges-room.md', (c) => {
-	c.header('content-type', 'text/markdown; charset=utf-8');
-	c.header('cache-control', 'public, max-age=300');
-	c.header('access-control-allow-origin', '*');
-	return c.body(withRequestOrigin(initializeJudgesRoomSkill, c.req.url));
-});
+const API_SKILLS: readonly { path: string; content: string }[] = [
+	{ path: '/api/skills/initialize-judges-room.md', content: initializeJudgesRoomSkill },
+	{ path: '/api/skills/invite-judges.md', content: inviteJudgesSkill },
+	{ path: '/api/skills/setup-vex-events-token.md', content: setupVexEventsTokenSkill },
+	{ path: '/api/skills/award-ceremony-script.md', content: awardCeremonyScriptSkill },
+	{ path: '/api/skills/manage-awards.md', content: manageAwardsSkill }
+];
+
+for (const skill of API_SKILLS) {
+	roomApi.get(skill.path, (c) => {
+		c.header('content-type', 'text/markdown; charset=utf-8');
+		c.header('cache-control', 'public, max-age=300');
+		c.header('access-control-allow-origin', '*');
+		return c.body(withRequestOrigin(skill.content, c.req.url));
+	});
+}

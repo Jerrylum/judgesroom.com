@@ -6,7 +6,7 @@ This document is for an AI agent setting up one existing Judges' Room from a vol
 
 Source: https://github.com/jerrylum/judgesroom.com/blob/main/docs/skills/initialize-judges-room.md
 
-The OpenAPI document at `{base}/api/v1/openapi.json` is the source of truth for fields and error codes. Human reference: `{base}/api/docs`. On the copy served by the API, those links use that host. On the GitHub copy, the host is still a placeholder; ask the user which host the room is on.
+The OpenAPI document at `{base}/api/v1/openapi.json` is the source of truth for fields and error codes. Human reference: `{base}/api/docs`. Visual guide: `{base}/api`. On the copy served by the API, those links use that host. On the GitHub copy, the host is still a placeholder; ask the user which host the room is on.
 
 ## What you do
 
@@ -14,7 +14,7 @@ The OpenAPI document at `{base}/api/v1/openapi.json` is the source of truth for 
 - Create the judge groups the user asked for, then the judges, then assign teams.
 - Later, add a judge, add a group, or move teams when the user asks.
 
-The room and its teams already exist. This API does not create a room and does not import teams. Judge access tokens are never returned. After setup, the Judge Advisor shares each judge's sign-in link from the room.
+The room and its teams already exist. This API does not create a room and does not import teams. Judge endpoints (`/api/v1/judges` and `/api/v1/judge-groups`) never return judge access tokens. After setup, the Judge Advisor shares each judge's sign-in link from the room, or you can follow `{base}/api/skills/invite-judges.md` with an `access:read` key if the user asks you to read personal join links and send invites.
 
 ## Ask for what you need
 
@@ -185,6 +185,6 @@ Read `GET /api/v1/judge-groups` and `GET /api/v1/judges` again. Tell the user:
 - Each group, its judges, and its team numbers.
 - Teams left unassigned.
 - The conflicts you kept, including any person-to-school chain you used.
-- That judge sign-in links are shared from the room. The API does not return them.
+- That judge sign-in links can be shared from the room (or distributed using `{base}/api/skills/invite-judges.md` if they want personalized invite emails).
 
 Do not repeat the API key.

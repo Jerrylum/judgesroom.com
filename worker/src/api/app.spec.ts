@@ -356,7 +356,12 @@ describe('room API app', () => {
 			};
 		};
 		expect(spec.info.description).toBe(withRequestOrigin(ROOM_API_DESCRIPTION, 'https://judgesroom.com/api/v1/openapi.json'));
+		expect(spec.info.description).toContain('https://judgesroom.com/api)');
 		expect(spec.info.description).toContain('https://judgesroom.com/api/skills/initialize-judges-room.md');
+		expect(spec.info.description).toContain('https://judgesroom.com/api/skills/invite-judges.md');
+		expect(spec.info.description).toContain('https://judgesroom.com/api/skills/setup-vex-events-token.md');
+		expect(spec.info.description).toContain('https://judgesroom.com/api/skills/award-ceremony-script.md');
+		expect(spec.info.description).toContain('https://judgesroom.com/api/skills/manage-awards.md');
 		expect(spec.tags.map((tag) => tag.name)).toEqual([
 			'Event',
 			'Teams',
@@ -431,20 +436,37 @@ describe('room API app', () => {
 		expect(html).toContain('/api/v1/openapi.json');
 		expect(html).toContain('"darkMode": false');
 
-		const skill = await roomApi.request('https://judgesroom.com/api/skills/initialize-judges-room.md');
-		expect(skill.status).toBe(200);
-		expect(skill.headers.get('content-type')).toContain('text/markdown');
-		const instructions = await skill.text();
-		expect(instructions).toContain('judge_groups:write');
-		expect(instructions).toContain('API Keys');
-		expect(instructions).toContain('https://judgesroom.com/api/skills/initialize-judges-room.md');
-		expect(instructions).not.toContain('{base}');
+		const expectedSkills = [
+			{ path: '/api/skills/initialize-judges-room.md', contains: ['judge_groups:write', 'API Keys'] },
+			{ path: '/api/skills/invite-judges.md', contains: ['access:read', 'GET /api/v1/access', 'POST /api/v1/access/rotate'] },
+			{ path: '/api/skills/setup-vex-events-token.md', contains: ['robotevents:write', 'https://events.vex.com/api/v2/'] },
+			{ path: '/api/skills/award-ceremony-script.md', contains: ['award_winners:read', 'winners_released'] },
+			{ path: '/api/skills/manage-awards.md', contains: ['awards:write', 'Excellence Award', 'Design Award'] }
+		];
 
-		const betaSkill = await roomApi.request('https://beta.judgesroom.com/api/skills/initialize-judges-room.md');
-		expect(await betaSkill.text()).toContain('https://beta.judgesroom.com/api/v1/openapi.json');
+		for (const item of expectedSkills) {
+			const skill = await roomApi.request(`https://judgesroom.com${item.path}`);
+			expect(skill.status).toBe(200);
+			expect(skill.headers.get('content-type')).toContain('text/markdown');
+			const instructions = await skill.text();
+			for (const needle of item.contains) {
+				expect(instructions).toContain(needle);
+			}
+			expect(instructions).toContain(`https://judgesroom.com${item.path}`);
+			expect(instructions).not.toContain('{base}');
+
+			const betaSkill = await roomApi.request(`https://beta.judgesroom.com${item.path}`);
+			expect(betaSkill.status).toBe(200);
+			const betaInstructions = await betaSkill.text();
+			expect(betaInstructions).toContain('https://beta.judgesroom.com/api/v1/openapi.json');
+			expect(betaInstructions).not.toContain('{base}');
+		}
+
 		const betaSpecResponse = await roomApi.request('https://beta.judgesroom.com/api/v1/openapi.json');
 		const betaSpec = (await betaSpecResponse.json()) as { info: { description: string } };
+		expect(betaSpec.info.description).toContain('https://beta.judgesroom.com/api)');
 		expect(betaSpec.info.description).toContain('https://beta.judgesroom.com/api/skills/initialize-judges-room.md');
+		expect(betaSpec.info.description).toContain('https://beta.judgesroom.com/api/skills/invite-judges.md');
 	});
 
 	it('sets the room VEX Events API Token with a bearer key and refuses other methods', async () => {
