@@ -6,7 +6,11 @@
 		LATEST_JUDGE_GUIDE_VERSION,
 		resolveJudgeGuideVersion
 	} from '@judgesroom.com/protocol/src/judge-guide';
-	import { dismissJudgeGuideNotice, wasJudgeGuideNoticeDismissed } from '#lib/judge-guide-notice.ts';
+	import {
+		dismissJudgeGuideNotice,
+		judgeGuideNoticeEpoch,
+		wasJudgeGuideNoticeDismissed
+	} from '#lib/judge-guide-notice.ts';
 	import Header from './Header.svelte';
 	import TabBar from './TabBar.svelte';
 	import type { AwardRankingsFullUpdate, SubmissionCache } from '@judgesroom.com/protocol/src/rubric';
@@ -198,11 +202,14 @@
 		const permit = app.getPermit();
 		const essential = app.getEssentialData();
 		if (!permit || !essential) return;
-		if (wasJudgeGuideNoticeDismissed()) return;
 
-		judgeGuideNoticeStarted = true;
 		const current = resolveJudgeGuideVersion(essential.judgeGuideVersion);
 		const older = isJudgeGuideVersionOlderThanLatest(current);
+		const kind = older ? 'older' : 'new';
+		if (wasJudgeGuideNoticeDismissed(kind)) return;
+
+		judgeGuideNoticeStarted = true;
+		const epoch = judgeGuideNoticeEpoch();
 		void dialogs
 			.showAlert({
 				title: older ? m.older_competition_judge_guide_title() : m.new_competition_judge_guide_title({ version: current }),
@@ -216,7 +223,7 @@
 				confirmButtonClass: 'primary'
 			})
 			.then(() => {
-				dismissJudgeGuideNotice();
+				dismissJudgeGuideNotice(kind, epoch);
 			});
 	});
 

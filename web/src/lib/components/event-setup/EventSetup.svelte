@@ -15,7 +15,11 @@
 		type NotebookSubmissionMethod
 	} from '@judgesroom.com/protocol/src/team';
 	import { LATEST_JUDGE_GUIDE_VERSION, type JudgeGuideVersion } from '@judgesroom.com/protocol/src/judge-guide';
-	import { dismissJudgeGuideNotice, wasJudgeGuideNoticeDismissed } from '#lib/judge-guide-notice.ts';
+	import {
+		dismissJudgeGuideNotice,
+		judgeGuideNoticeEpoch,
+		wasJudgeGuideNoticeDismissed
+	} from '#lib/judge-guide-notice.ts';
 	import {
 		MAX_JUDGE_GROUPS_PER_ROOM,
 		MAX_JUDGES_PER_ROOM,
@@ -367,9 +371,10 @@
 	let judgeGuideNoticeStarted = false;
 	$effect(() => {
 		if (!loaded || currentStep !== 3 || isEditingEventSetup || app.isJudgesRoomJoined()) return;
-		if (judgeGuideNoticeStarted || wasJudgeGuideNoticeDismissed()) return;
+		if (judgeGuideNoticeStarted || wasJudgeGuideNoticeDismissed('new')) return;
 
 		judgeGuideNoticeStarted = true;
+		const epoch = judgeGuideNoticeEpoch();
 		void dialogs
 			.showAlert({
 				title: m.new_competition_judge_guide_title({ version: LATEST_JUDGE_GUIDE_VERSION }),
@@ -378,7 +383,7 @@
 				confirmButtonClass: 'primary'
 			})
 			.then(() => {
-				dismissJudgeGuideNotice();
+				dismissJudgeGuideNotice('new', epoch);
 			});
 	});
 

@@ -94,10 +94,12 @@ describe('Workspace judge guide reminder', () => {
 		await expect.poll(() => alert.mock.calls.length).toBe(1);
 		expect(alert.mock.calls[0][0].title).toBe('Older Competition Judge Guide');
 		expect(alert.mock.calls[0][0].message).toContain('2026.12.16');
-		expect(wasJudgeGuideNoticeDismissed()).toBe(false);
+		expect(wasJudgeGuideNoticeDismissed('older')).toBe(false);
+		expect(wasJudgeGuideNoticeDismissed('new')).toBe(false);
 
 		pending.resolve();
-		await expect.poll(() => wasJudgeGuideNoticeDismissed()).toBe(true);
+		await expect.poll(() => wasJudgeGuideNoticeDismissed('older')).toBe(true);
+		expect(wasJudgeGuideNoticeDismissed('new')).toBe(false);
 	});
 
 	it('shows the new notebook-rule notice on a 2026.12.16 room unless setup already dismissed it', async () => {
@@ -106,7 +108,8 @@ describe('Workspace judge guide reminder', () => {
 		await render(Workspace);
 		await expect.poll(() => alert.mock.calls.length).toBe(1);
 		expect(alert.mock.calls[0][0].title).toBe('Competition Judge Guide 2026.12.16');
-		await expect.poll(() => wasJudgeGuideNoticeDismissed()).toBe(true);
+		await expect.poll(() => wasJudgeGuideNoticeDismissed('new')).toBe(true);
+		expect(wasJudgeGuideNoticeDismissed('older')).toBe(false);
 
 		alert.mockClear();
 		await render(Workspace);
@@ -121,5 +124,33 @@ describe('Workspace judge guide reminder', () => {
 		await expect.poll(() => alert.mock.calls.length).toBe(1);
 		expect(alert.mock.calls[0][0].title).toBe('Older Competition Judge Guide');
 		expect(alert.mock.calls[0][0].message).not.toContain('Fully Developed Engineering Notebook');
+	});
+
+	it('still shows the new-rule notice after the older-guide notice was dismissed', async () => {
+		setupWorkspaceMocks('2.0');
+		const olderAlert = vi.spyOn(dialogs, 'showAlert').mockResolvedValue(undefined);
+		await render(Workspace);
+		await expect.poll(() => wasJudgeGuideNoticeDismissed('older')).toBe(true);
+		expect(wasJudgeGuideNoticeDismissed('new')).toBe(false);
+
+		olderAlert.mockClear();
+		setupWorkspaceMocks('2026.12.16');
+		await render(Workspace);
+		await expect.poll(() => olderAlert.mock.calls.length).toBe(1);
+		expect(olderAlert.mock.calls[0][0].title).toBe('Competition Judge Guide 2026.12.16');
+	});
+
+	it('does not rewrite the dismissal flag if leave clears it while the notice is still open', async () => {
+		setupWorkspaceMocks('2026.12.16');
+		const pending = createDeferred<void>();
+		const alert = vi.spyOn(dialogs, 'showAlert').mockReturnValue(pending.promise);
+		await render(Workspace);
+		await expect.poll(() => alert.mock.calls.length).toBe(1);
+
+		forgetJudgeGuideNoticeDismissals();
+		pending.resolve();
+		await tick();
+		expect(wasJudgeGuideNoticeDismissed('new')).toBe(false);
+		expect(wasJudgeGuideNoticeDismissed('older')).toBe(false);
 	});
 });
