@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/d1';
 import { directoryAudit, directoryBackfill, directoryPolicy, rooms } from '../../directory/schema';
 import type { DirectoryAuditRecord } from './audit-record';
 import type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './policy-types';
-import { applyBackfillPage, BACKFILL_PAGE_SIZE, type DurableObjectPage } from './backfill';
+import { applyBackfillPage, backfillCursorMatches, parseListedBackfillApply } from './backfill';
 import { LIVE_ROOM_NOT_SUSPENDED, refuseRoomPolicyChange, roomDestructionError } from './destroy';
 import {
 	destructionAuditPrevious,
@@ -21,6 +21,7 @@ import {
 	updateDirectoryAudit,
 	writeBackfillState,
 	writeGlobalPolicyWithAudit,
+	type BackfillState,
 	type DirectoryDatabase,
 	type GlobalPolicy,
 	type RoomDirectoryListItem
@@ -49,6 +50,10 @@ export type BackfillPageResult = {
 	skipped: number;
 	done: boolean;
 	error?: string;
+};
+
+export type BackfillStateResult = BackfillState & {
+	configured: boolean;
 };
 
 /** Private entrypoint for the control room. Not routed on judgesroom.com. */
@@ -262,35 +267,37 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 		return { room: await getDirectoryRoom(db, input.durableObjectId), roomPolicy: null, pendingDestruction: true };
 	}
 
-	/** Backfill one page of stored rooms. The API token stays on this Worker. */
-	async backfillPage(): Promise<BackfillPageResult> {
+	/** Read the stored backfill cursor. Listing Durable Objects is the Control Room's job. */
+	async getBackfillState(): Promise<BackfillStateResult> {
+		const db = this.directory();
+		if (!db) {
+			return { configured: false, cursor: null, done: false };
+		}
+		const state = await readBackfillState(db);
+		return { configured: true, cursor: state.cursor, done: state.done };
+	}
+
+	/** Wake the stored rooms on one listed page and advance the cursor. */
+	async applyListedBackfillPage(input: unknown): Promise<BackfillPageResult> {
 		const db = this.directory();
 		if (!db) {
 			return { configured: false, read: 0, skipped: 0, done: false };
+		}
+		const listed = parseListedBackfillApply(input);
+		if (!listed) {
+			return { configured: true, read: 0, skipped: 0, done: false, error: 'Backfill failed' };
 		}
 		const state = await readBackfillState(db);
 		if (state.done) {
 			return { configured: true, read: 0, skipped: 0, done: true };
 		}
-		let page: DurableObjectPage;
-		try {
-			page = await listDurableObjectPage(this.env, state.cursor);
-		} catch (error) {
-			if (error instanceof Error && error.message === 'not_configured') {
-				return { configured: false, read: 0, skipped: 0, done: false };
-			}
-			return {
-				configured: true,
-				read: 0,
-				skipped: 0,
-				done: false,
-				error: 'Backfill failed'
-			};
+		if (!backfillCursorMatches(state.cursor, listed.cursor)) {
+			return { configured: true, read: 0, skipped: 0, done: false, error: 'Backfill failed' };
 		}
 
 		const applied = await applyBackfillPage({
 			state,
-			page,
+			page: listed.page,
 			sync: (durableObjectId) => this.syncStoredRoom(durableObjectId)
 		});
 		if (applied.failed) {
@@ -308,8 +315,13 @@ export class RoomAdmin extends WorkerEntrypoint<Env> {
 	}
 
 	private async syncStoredRoom(durableObjectId: string): Promise<boolean> {
-		const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
-		return namespace.get(namespace.idFromString(durableObjectId)).syncDirectory();
+		try {
+			const namespace = this.env.WEBSOCKET_HIBERNATION_SERVER;
+			return await namespace.get(namespace.idFromString(durableObjectId)).syncDirectory();
+		} catch (error) {
+			logDirectoryReadFailure(error);
+			return false;
+		}
 	}
 }
 
@@ -324,37 +336,4 @@ function logDirectoryReadFailure(error: unknown): void {
 			message: error instanceof Error ? error.message : 'directory publish failed'
 		})
 	);
-}
-
-async function listDurableObjectPage(env: Env, cursor: string | null): Promise<DurableObjectPage> {
-	const token = env.CLOUDFLARE_API_TOKEN;
-	const accountId = env.CLOUDFLARE_ACCOUNT_ID;
-	const namespaceId = env.ROOM_NAMESPACE_ID;
-	if (!token || !accountId || !namespaceId) {
-		throw new Error('not_configured');
-	}
-
-	const url = new URL(
-		`https://api.cloudflare.com/client/v4/accounts/${accountId}/workers/durable_objects/namespaces/${namespaceId}/objects`
-	);
-	url.searchParams.set('limit', String(BACKFILL_PAGE_SIZE));
-	if (cursor) {
-		url.searchParams.set('cursor', cursor);
-	}
-	const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-	if (!response.ok) {
-		throw new Error('directory import failed');
-	}
-	const body = (await response.json()) as {
-		success?: boolean;
-		result?: Array<{ id?: string; hasStoredData?: boolean }>;
-		result_info?: { cursor?: string };
-	};
-	if (!body.success || !body.result) {
-		throw new Error('directory import failed');
-	}
-	return {
-		objects: body.result.flatMap((object) => (object.id ? [{ id: object.id, hasStoredData: object.hasStoredData === true }] : [])),
-		nextCursor: body.result_info?.cursor || null
-	};
 }

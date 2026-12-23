@@ -2,6 +2,7 @@ import type { GlobalPolicy, RoomPolicyCommand, RoomPolicyState } from '@judgesro
 import type { RoomDirectoryListItem } from '@judgesroom.com/worker/src/directory/list-item';
 import type { GlobalActivitySummary, RoomActivityHistory } from './lib/activity';
 import type { DirectoryAuditRecord } from '@judgesroom.com/worker/src/directory/audit-record';
+import type { ListedBackfillApply } from '@judgesroom.com/worker/src/directory/backfill';
 
 declare global {
 	namespace App {
@@ -63,7 +64,8 @@ declare global {
 			eventName: string;
 			syncedAt: number;
 		}): Promise<RoomInspection>;
-		backfillPage(): Promise<BackfillPageResult>;
+		getBackfillState(): Promise<{ configured: boolean; cursor: string | null; done: boolean }>;
+		applyListedBackfillPage(input: ListedBackfillApply): Promise<BackfillPageResult>;
 	}
 
 	interface Env {
@@ -74,6 +76,10 @@ declare global {
 		ANALYTICS_DATASET?: string;
 		ANALYTICS_READ_TOKEN?: string;
 		CLOUDFLARE_ACCOUNT_ID?: string;
+		/** API token that can list Durable Objects. The browser never receives it. */
+		CLOUDFLARE_API_TOKEN?: string;
+		/** Durable Object namespace id for WebSocketHibernationServer. */
+		ROOM_NAMESPACE_ID?: string;
 	}
 }
 

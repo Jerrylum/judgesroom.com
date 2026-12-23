@@ -6,7 +6,7 @@ import { drizzle } from 'drizzle-orm/better-sqlite3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { metadata } from '../db/schema';
 import { directoryAudit, directoryBackfill, rooms } from '../../directory/schema';
-import { applyBackfillPage } from './backfill';
+import { applyBackfillPage, backfillCursorMatches, parseDurableObjectPage, parseListedBackfillApply } from './backfill';
 import {
 	DIRECTORY_LIST_NOT_UPDATED,
 	destructionAuditPrevious,
@@ -467,5 +467,43 @@ describe('room directory', () => {
 		expect(retried).toMatchObject({ read: 1, failed: false, state: { cursor: null, done: true } });
 		expect(synced).toEqual(['stored', 'stored', 'missed']);
 		sqlite.close();
+	});
+
+	it('accepts a listed page larger than the requested limit and rejects a bad object id', () => {
+		const stored = 'a'.repeat(64);
+		expect(
+			parseDurableObjectPage({
+				objects: [{ id: stored, hasStoredData: true }],
+				nextCursor: 'page-2'
+			})
+		).toEqual({ objects: [{ id: stored, hasStoredData: true }], nextCursor: 'page-2' });
+		expect(parseDurableObjectPage({ objects: [{ id: '', hasStoredData: true }], nextCursor: null })).toBeNull();
+		expect(parseDurableObjectPage({ objects: [{ id: 'stored', hasStoredData: true }], nextCursor: null })).toBeNull();
+		expect(
+			parseDurableObjectPage({
+				objects: Array.from({ length: 6 }, (_, index) => ({ id: index.toString(16).padStart(64, '0'), hasStoredData: true })),
+				nextCursor: null
+			})
+		).toEqual({
+			objects: Array.from({ length: 6 }, (_, index) => ({ id: index.toString(16).padStart(64, '0'), hasStoredData: true })),
+			nextCursor: null
+		});
+	});
+
+	it('applies a listed page only for the cursor that listed it', () => {
+		const stored = 'b'.repeat(64);
+		expect(
+			parseListedBackfillApply({
+				cursor: 'page-2',
+				page: { objects: [{ id: stored, hasStoredData: true }], nextCursor: 'page-3' }
+			})
+		).toEqual({
+			cursor: 'page-2',
+			page: { objects: [{ id: stored, hasStoredData: true }], nextCursor: 'page-3' }
+		});
+		expect(parseListedBackfillApply({ page: { objects: [], nextCursor: null } })).toBeNull();
+		expect(backfillCursorMatches('page-2', 'page-2')).toBe(true);
+		expect(backfillCursorMatches('page-3', 'page-2')).toBe(false);
+		expect(backfillCursorMatches(null, null)).toBe(true);
 	});
 });

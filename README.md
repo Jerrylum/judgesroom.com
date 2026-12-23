@@ -204,7 +204,7 @@ How a room connects to VEX Events, including the token pools and the per-room ca
 - `robotevents`: Shared VEX Events download. The web app and the Worker both call it. Event 59999, the demo room, is bundled here and is returned without calling VEX Events
 - `web`: SvelteKit UI built to a static site. It talks to the Worker over HTTP and WebSocket. A room download uses the browser's public token pool when the room has no token of its own and the server has no private pool. Otherwise the browser asks the Worker to download
 - `worker`: Cloudflare Worker. One Durable Object per Judges' Room holds the room's SQLite database and its WebSocket connections. In production the Worker also serves the static site. Team photos are stored in R2. New hosted rooms also write a public directory row to D1
-- `control`: Access-protected Control Room. It lists that directory through a private `RoomAdmin` binding and reads the last 24 hours of usage from Workers Analytics Engine. Loading or reloading a page reads the directory and that usage query. The Refresh button wakes that one room, and Backfill wakes the stored rooms on that page
+- `control`: Access-protected Control Room. It lists that directory through a private `RoomAdmin` binding and reads the last 24 hours of usage from Workers Analytics Engine. Loading or reloading a page reads the directory and that usage query. The Refresh button wakes that one room. Backfill lists stored Durable Objects on this Worker, then wakes the stored rooms on that page
 - `@jerrylum/wrpc`: Bidirectional, type-safe WebSocket RPC (npm), used by `web` and `worker`
 
 Key configs: `worker/wrangler.jsonc`, `worker/drizzle.config.ts`

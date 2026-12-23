@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import type { GlobalPolicy } from '@judgesroom.com/worker/src/directory/policy-types';
 import type { RoomDirectoryListItem } from '@judgesroom.com/worker/src/directory/list-item';
 import { readGlobalActivity, type GlobalActivitySummary } from '#lib/activity.ts';
+import { runBackfillPage } from '#lib/backfill.ts';
 
 export async function load(): Promise<{
 	rooms: RoomDirectoryListItem[];
@@ -22,7 +23,7 @@ export async function load(): Promise<{
 
 export const actions = {
 	backfill: async () => {
-		return { backfill: await env.ROOM_ADMIN.backfillPage(), policy: undefined, policyError: undefined };
+		return { backfill: await runBackfillPage(env, env.ROOM_ADMIN), policy: undefined, policyError: undefined };
 	},
 	policy: async ({ locals, request }) => {
 		const form = await request.formData();

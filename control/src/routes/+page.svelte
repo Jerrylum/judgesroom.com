@@ -154,7 +154,7 @@
 		{#if backfill}
 			<p class="mt-3 text-sm text-slate-700">
 				{#if !backfill.configured}
-					Backfill is not configured on this Worker.
+					Backfill is not configured.
 				{:else if backfill.error}
 					{backfill.error}
 				{:else}

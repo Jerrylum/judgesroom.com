@@ -1,4 +1,4 @@
-# Optional. Copy to .dev.vars to show usage history in the local Control Room.
+# Optional. Copy to .dev.vars to show usage history or run Backfill in the local Control Room.
 # Restart `bun run dev` after changing this file. Do not commit .dev.vars.
 # Setup: DEVELOPMENT.md at the repository root.
 
@@ -7,3 +7,9 @@ CLOUDFLARE_ACCOUNT_ID=
 
 # API token with Account Analytics Read. The browser never receives it.
 ANALYTICS_READ_TOKEN=
+
+# API token that can list Durable Objects. The browser never receives it.
+CLOUDFLARE_API_TOKEN=
+
+# Durable Object namespace id for WebSocketHibernationServer.
+ROOM_NAMESPACE_ID=

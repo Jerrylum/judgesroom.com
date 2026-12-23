@@ -88,4 +88,19 @@ describe('room list', () => {
 		expect(body).toContain('Page 1 of 2');
 		expect(body).toContain('Next');
 	});
+
+	it('says backfill is not configured without naming a Worker', () => {
+		const { body } = render(Page, {
+			props: {
+				form: {
+					backfill: { configured: false, read: 0, skipped: 0, done: false },
+					policy: undefined,
+					policyError: undefined
+				},
+				data: { rooms: [], usage: null }
+			}
+		});
+		expect(body).toContain('Backfill is not configured.');
+		expect(body).not.toContain('on this Worker');
+	});
 });

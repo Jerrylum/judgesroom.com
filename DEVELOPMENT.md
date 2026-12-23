@@ -42,8 +42,6 @@ Each name can stay blank:
 - `TURNSTILE_SECRET_KEY` blank skips the Turnstile check on room creation.
 - `PRIVATE_ROBOTEVENTS_TOKENS` blank means the browser fetches VEX Events itself.
 
-`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `ROOM_NAMESPACE_ID` are also read from this file. Leave them unset. They list Durable Objects that already exist on a hosted Worker, which is the Backfill button. New local rooms appear in the Control Room without them. With them unset, Backfill says it is not configured.
-
 ## Optional Control Room
 
 Skip this when you are only working on a Judges' Room. To list local rooms, leave the room Worker running and start the Control Room from `control/`:
@@ -53,6 +51,8 @@ bun run dev
 ```
 
 Open the URL Vite prints. That port is the Control Room. The public site is the `web/` URL. Local development leaves `CONTROL_ACCESS` unset, so the page does not require Cloudflare Access. Hosted setup, Access, and beta backfill are in [control/README.md](control/README.md).
+
+The Backfill button lists Durable Objects from the Control Room. Leave `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `ROOM_NAMESPACE_ID` unset in `control/.dev.vars` and the button reports that backfill is not configured. Those three list rooms that already exist on a hosted Worker. New local rooms appear in the list without them.
 
 ## Optional usage history
 
