@@ -11,6 +11,9 @@ export type { GlobalPolicy } from './policy-types';
 export type { RoomDirectoryListItem } from './list-item';
 export type { DirectoryAuditRecord } from './audit-record';
 
+/** D1 binding accepted by drizzle, without naming the Worker global in files the web checker follows. */
+type DirectoryBinding = Parameters<typeof drizzle>[0];
+
 const directorySchema = { rooms, directoryBackfill, directoryPolicy, directoryAudit };
 const globalPolicyId = 'global';
 
@@ -218,7 +221,7 @@ export class RoomDirectory implements Directory {
 /** Build the collaborator for one Durable Object. A missing binding leaves every directory call idle. */
 export function createRoomDirectory(
 	room: DrizzleSqliteDODatabase,
-	directory: D1Database | undefined,
+	directory: DirectoryBinding | undefined,
 	durableObjectId: string
 ): RoomDirectory {
 	return new RoomDirectory(room, directory ? drizzle(directory, { schema: directorySchema }) : undefined, durableObjectId);
@@ -312,7 +315,7 @@ export async function writeGlobalPolicyWithAudit(db: DirectoryDatabase, policy: 
 	]);
 }
 
-export async function readGlobalPolicy(directory: D1Database | undefined): Promise<AdmissionPolicy> {
+export async function readGlobalPolicy(directory: DirectoryBinding | undefined): Promise<AdmissionPolicy> {
 	if (!directory) {
 		return 'open';
 	}

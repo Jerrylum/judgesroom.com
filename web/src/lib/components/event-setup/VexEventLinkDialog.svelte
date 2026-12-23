@@ -107,23 +107,24 @@
 	}
 </script>
 
+{#snippet rateLimitRecovery()}
+	{#if rateLimited}
+		<p class="mb-2 text-sm text-gray-600">{m.vex_events_rate_limit_enter_token()}</p>
+		<label for="import-api-token" class="mb-2 block text-sm font-medium text-gray-700">{m.vex_events_api_token()}</label>
+		<input
+			id="import-api-token"
+			type="text"
+			autocomplete="off"
+			spellcheck="false"
+			maxlength="2048"
+			class="classic mb-4 block w-full"
+			disabled={importing}
+			bind:value={importToken}
+		/>
+	{/if}
+{/snippet}
+
 <Dialog open={true} onClose={() => close(null)} innerContainerClass="max-w-xl">
-	{#snippet rateLimitRecovery()}
-		{#if rateLimited}
-			<p class="mb-2 text-sm text-gray-600">{m.vex_events_rate_limit_enter_token()}</p>
-			<label for="import-api-token" class="mb-2 block text-sm font-medium text-gray-700">{m.vex_events_api_token()}</label>
-			<input
-				id="import-api-token"
-				type="text"
-				autocomplete="off"
-				spellcheck="false"
-				maxlength="2048"
-				class="classic mb-4 block w-full"
-				disabled={importing}
-				bind:value={importToken}
-			/>
-		{/if}
-	{/snippet}
 	{#if view === 'choices'}
 		<h3 id="dialog-title" class="mb-2 text-lg font-semibold text-gray-900">{m.manage_vex_events()}</h3>
 		<p class="mb-6 text-sm text-gray-600">{m.import_event_choices_description()}</p>

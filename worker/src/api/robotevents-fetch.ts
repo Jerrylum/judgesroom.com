@@ -12,13 +12,18 @@ export class RobotEventsRateLimitError extends Error {
 	}
 }
 
+/** Matches the Cloudflare rate-limit binding without depending on Worker globals. */
+export type RobotEventsRateLimiter = {
+	limit(options: { key: string }): Promise<{ success: boolean }>;
+};
+
 export type RobotEventsFetchEnv = {
 	/** Comma-separated private VEX Events API Tokens. A room without BYOT uses one of them. Blank tells the client to fetch itself. */
 	PRIVATE_ROBOTEVENTS_TOKENS?: string;
 	/** 300 per minute for the whole pool, one count per upstream page. */
-	ROBOTEVENTS_LIMITER: RateLimit;
+	ROBOTEVENTS_LIMITER: RobotEventsRateLimiter;
 	/** 50 per minute for one room, one count per upstream page. Applies with BYOT and without it. */
-	ROBOTEVENTS_ROOM_LIMITER: RateLimit;
+	ROBOTEVENTS_ROOM_LIMITER: RobotEventsRateLimiter;
 };
 
 export type RobotEventsRefetchEnv = {
@@ -50,7 +55,11 @@ export type RobotEventsServerFetchResult =
  * Counts key usage for one upstream page, then performs the request.
  * A page counts against the room. A page that uses the pool counts again on one shared limit, 300 per minute.
  */
-export function serverTokenFetch(options: { roomId: string; roomLimiter: RateLimit; privateLimiter?: RateLimit }): typeof fetch {
+export function serverTokenFetch(options: {
+	roomId: string;
+	roomLimiter: RobotEventsRateLimiter;
+	privateLimiter?: RobotEventsRateLimiter;
+}): typeof fetch {
 	return async (input, init) => {
 		const room = await options.roomLimiter.limit({ key: options.roomId });
 		if (!room.success) throw new RobotEventsRateLimitError();
