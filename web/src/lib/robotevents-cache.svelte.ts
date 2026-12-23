@@ -53,10 +53,6 @@ function acceptResource(
 	}
 }
 
-function isUseClientPool(payload: unknown): boolean {
-	return Boolean(payload && typeof payload === 'object' && 'error' in payload && payload.error === 'use_client_pool');
-}
-
 class RobotEventsCacheStore {
 	teams = $state<Slot<RobotEventsCachePayload['teams']>>(blank());
 	rankings = $state<Slot<RobotEventsCachePayload['rankings']>>(blank());
@@ -71,6 +67,7 @@ class RobotEventsCacheStore {
 	private refetch: RobotEventsRefetchInstruction | null = null;
 	private fetchPromise: Promise<boolean> | null = null;
 	private expiryTimers: Partial<Record<RobotEventsResource, ReturnType<typeof setTimeout>>> = {};
+	private waiters: Array<() => void> = [];
 
 	get excellencePayload(): RobotEventsCachePayload | null {
 		if (!this.teams.payload || !this.rankings.payload || !this.skills.payload) return null;
@@ -110,11 +107,13 @@ class RobotEventsCacheStore {
 				phase: 'idle'
 			});
 			this.clearExpiry(update.resource);
+			this.notifyWaiters();
 			return;
 		}
 
 		this.write(update.resource, { ...current, fetchingStarted: 0, phase: 'failed' });
 		this.clearExpiry(update.resource);
+		this.notifyWaiters();
 	}
 
 	async retain(eventId: number, divisionId: number, resources: readonly RobotEventsResource[]): Promise<RobotEventsCacheSyncStatus> {
@@ -175,9 +174,23 @@ class RobotEventsCacheStore {
 			return 'fetched';
 		}
 
-		if (resources.some((resource) => this.read(resource).phase === 'fetching')) return 'waiting';
-		if (resources.some((resource) => this.read(resource).phase === 'failed')) return 'failed';
-		return 'cached';
+		if (result.resources.some((status) => status.fetchFailed)) {
+			this.lastError = this.lastError || 'VEX Events download failed';
+			return 'failed';
+		}
+
+		const roomFetch =
+			result.resources.some((status) => (status.fetchingStarted ?? 0) > 0) ||
+			resources.some((resource) => this.read(resource).phase === 'fetching');
+		if (resources.some((resource) => this.read(resource).phase === 'fetching')) {
+			await this.waitUntilIdle(resources);
+		}
+		if (resources.some((resource) => this.read(resource).phase === 'failed')) {
+			this.lastError = this.lastError || 'VEX Events download failed';
+			return 'failed';
+		}
+		if (resources.some((resource) => this.read(resource).payload == null)) return 'failed';
+		return roomFetch ? 'fetched' : 'cached';
 	}
 
 	private applyStatus(status: {
@@ -187,29 +200,70 @@ class RobotEventsCacheStore {
 		fetchedAt?: number;
 		fetchingStarted?: number;
 		requireRefetch: boolean;
+		fetchFailed?: boolean;
 	}): void {
 		const current = this.read(status.resource);
-		const fetching = status.requireRefetch || (status.fetchingStarted ?? 0) > 0;
+		if (status.fetchFailed) {
+			if (status.state === 'HIT' && status.payload !== undefined && status.fetchedAt !== undefined) {
+				const parsed = parseRobotEventsResourcePayload(status.resource, status.payload);
+				if (parsed.success) {
+					this.write(status.resource, {
+						payload: parsed.data,
+						fetchedAt: status.fetchedAt,
+						fetchingStarted: 0,
+						phase: 'failed'
+					});
+				} else {
+					this.write(status.resource, { ...current, fetchingStarted: 0, phase: 'failed' });
+				}
+			} else {
+				this.write(status.resource, { ...current, fetchingStarted: 0, phase: 'failed' });
+			}
+			this.clearExpiry(status.resource);
+			this.notifyWaiters();
+			return;
+		}
+
+		const started = status.fetchingStarted ?? 0;
+		const fetching = status.requireRefetch || started > 0;
 		if (status.state === 'HIT' && status.payload !== undefined && status.fetchedAt !== undefined) {
 			const parsed = parseRobotEventsResourcePayload(status.resource, status.payload);
 			if (parsed.success) {
-				this.write(status.resource, {
-					payload: parsed.data,
-					fetchedAt: status.fetchedAt,
-					fetchingStarted: status.fetchingStarted ?? 0,
-					phase: fetching ? 'fetching' : 'idle'
-				});
+				const alreadyHaveResult = current.phase === 'idle' && current.payload != null && started > 0 && current.fetchedAt >= started;
+				const staleFailureSnapshot = !fetching && current.phase === 'fetching' && status.fetchedAt <= current.fetchedAt;
+				if (alreadyHaveResult) {
+					this.write(status.resource, {
+						payload: parsed.data,
+						fetchedAt: Math.max(current.fetchedAt, status.fetchedAt),
+						fetchingStarted: 0,
+						phase: 'idle'
+					});
+				} else if (staleFailureSnapshot) {
+					this.write(status.resource, {
+						payload: parsed.data,
+						fetchedAt: current.fetchedAt,
+						fetchingStarted: current.fetchingStarted,
+						phase: current.phase
+					});
+				} else {
+					this.write(status.resource, {
+						payload: parsed.data,
+						fetchedAt: status.fetchedAt,
+						fetchingStarted: started,
+						phase: fetching ? 'fetching' : 'idle'
+					});
+				}
 			}
 		} else if (fetching) {
 			this.write(status.resource, {
 				...current,
-				fetchingStarted: status.fetchingStarted ?? Date.now(),
+				fetchingStarted: started || Date.now(),
 				phase: 'fetching'
 			});
 		}
 
-		const started = this.read(status.resource).fetchingStarted;
-		if (started > 0) this.armExpiry(status.resource, started);
+		const lease = this.read(status.resource).fetchingStarted;
+		if (lease > 0) this.armExpiry(status.resource, lease);
 		else this.clearExpiry(status.resource);
 	}
 
@@ -232,8 +286,7 @@ class RobotEventsCacheStore {
 
 	private async download(resources: RobotEventsResource[]): Promise<boolean> {
 		if (this.eventId == null || this.divisionId == null || !this.refetch) return false;
-		if (this.refetch.method === 'client') return this.downloadFromClient(resources);
-		return this.downloadFromServer(this.refetch, resources);
+		return this.downloadFromClient(resources);
 	}
 
 	private async downloadFromClient(resources: RobotEventsResource[]): Promise<boolean> {
@@ -259,80 +312,12 @@ class RobotEventsCacheStore {
 		return this.report(fetched, failed);
 	}
 
-	private async downloadFromServer(
-		instruction: Extract<RobotEventsRefetchInstruction, { method: 'server' }>,
-		resources: RobotEventsResource[]
-	): Promise<boolean> {
-		if (this.eventId == null || this.divisionId == null) return false;
-		const permit = app.getPermit();
-		if (instruction.authMethod === 'room' && !permit?.roomId) {
-			this.lastError = 'Missing room id';
-			return this.report({}, resources);
-		}
-		const body =
-			instruction.authMethod === 'seal'
-				? {
-						authMethod: 'seal' as const,
-						sealToken: instruction.sealToken,
-						eventId: this.eventId,
-						divisionId: this.divisionId,
-						resources
-					}
-				: {
-						authMethod: 'room' as const,
-						roomId: permit!.roomId,
-						...(permit?.authToken ? { authToken: permit.authToken } : {}),
-						eventId: this.eventId,
-						divisionId: this.divisionId,
-						resources
-					};
-
-		let response: Response;
-		try {
-			response = await fetch(`${app.getWorkerOrigin()}/api/v1/robotevents/fetch`, {
-				method: 'POST',
-				headers: { 'content-type': 'application/json' },
-				body: JSON.stringify(body)
-			});
-		} catch (error) {
-			this.lastError = errorToString(error);
-			console.error('Failed to fetch VEX Events from the server', error);
-			return this.report({}, resources);
-		}
-
-		const payload = await response.json().catch(() => null);
-		if (response.status === 409 && isUseClientPool(payload)) {
-			return this.downloadFromClient(resources);
-		}
-		if (!response.ok || !payload || typeof payload !== 'object') {
-			const error = payload && typeof payload === 'object' && 'error' in payload ? String(payload.error) : `HTTP ${response.status}`;
-			this.lastError = error;
-			console.error('Failed to fetch VEX Events from the server', error);
-			return this.report({}, resources);
-		}
-
-		const order = resourceOrder(resources);
-		const fetched: Partial<RobotEventsCachePayload> = {};
-		const failed: RobotEventsResource[] = [];
-		for (let index = 0; index < order.length; index += 1) {
-			const resource = order[index];
-			try {
-				acceptResource(fetched, resource, payload as Partial<RobotEventsCachePayload>);
-			} catch (error) {
-				this.lastError = error instanceof Error ? error.message : 'Unknown error';
-				failed.push(...order.slice(index));
-				break;
-			}
-		}
-		return this.report(fetched, failed);
-	}
-
 	private async report(fetched: Partial<RobotEventsCachePayload>, failed: RobotEventsResource[]): Promise<boolean> {
 		try {
 			const robotevents = app.wrpcClient.robotevents;
 			if (fetched.teams || fetched.rankings || fetched.skills || fetched.matches) {
 				const fetchedAt = Date.now();
-				await robotevents.provideRobotEventsCache.mutation({ state: 'RESULT', fetchedAt, ...fetched });
+				await robotevents.provideRobotEventsCache.mutation({ state: 'RESULT', ...fetched });
 				if (fetched.teams) {
 					this.write('teams', { payload: fetched.teams, fetchedAt, fetchingStarted: 0, phase: 'idle' });
 					this.clearExpiry('teams');
@@ -349,6 +334,7 @@ class RobotEventsCacheStore {
 					this.write('matches', { payload: fetched.matches, fetchedAt, fetchingStarted: 0, phase: 'idle' });
 					this.clearExpiry('matches');
 				}
+				this.notifyWaiters();
 			}
 			if (failed.length > 0) {
 				await robotevents.provideRobotEventsCache.mutation({ state: 'FETCH_FAILED', resources: failed });
@@ -357,6 +343,7 @@ class RobotEventsCacheStore {
 					this.write(resource, { ...current, fetchingStarted: 0, phase: 'failed' });
 					this.clearExpiry(resource);
 				}
+				this.notifyWaiters();
 			}
 		} catch (error) {
 			this.lastError = errorToString(error);
@@ -384,8 +371,24 @@ class RobotEventsCacheStore {
 		this.expiryTimers[resource] = setTimeout(() => {
 			if (this.read(resource).fetchingStarted !== started) return;
 			const current = this.read(resource);
-			this.write(resource, { ...current, fetchingStarted: 0, phase: current.phase === 'fetching' ? 'idle' : current.phase });
+			this.write(resource, { ...current, fetchingStarted: 0, phase: current.phase === 'fetching' ? 'failed' : current.phase });
+			this.notifyWaiters();
 		}, remaining);
+	}
+
+	private async waitUntilIdle(resources: readonly RobotEventsResource[]): Promise<void> {
+		while (resources.some((resource) => this.read(resource).phase === 'fetching')) {
+			await new Promise<void>((resolve) => {
+				this.waiters.push(resolve);
+				if (!resources.some((resource) => this.read(resource).phase === 'fetching')) this.notifyWaiters();
+			});
+		}
+	}
+
+	private notifyWaiters(): void {
+		const waiters = this.waiters;
+		this.waiters = [];
+		for (const waiter of waiters) waiter();
 	}
 
 	private clearExpiry(resource: RobotEventsResource): void {

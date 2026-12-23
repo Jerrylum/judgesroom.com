@@ -1,18 +1,16 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { eq } from 'drizzle-orm';
 import type { AnyRouter, Session } from '@jerrylum/wrpc/server';
-import { generateRoomId } from '@judgesroom.com/protocol/src/room-id';
 import type { RobotEventsCachePayload, RobotEventsCacheUpdate, RobotEventsResource } from '@judgesroom.com/protocol/src/robotevents-cache';
 import { ROBOT_EVENTS_CACHE_FETCH_MS } from '@judgesroom.com/protocol/src/robotevents-cache';
-import { openRoomApiTokenSealFromEnv } from '../room-api-token-seal';
 import { readRobotEventsApiToken, writeRobotEventsApiToken } from '../secret-vault';
 import { serverRouter, type ServerContext } from '../server-router';
 import { createTestServerContext, seedTestDatabase } from '../test-utils';
 import { robotEventsCache, metadata, subscriptions } from '../db/schema';
 import { Authentication } from '../access/authentication';
 import { getJudgeAdvisorAuthToken, resolveClientAuthentication } from '../access/tokens';
-
-const SEAL_KEY = Buffer.from(new Uint8Array(32).fill(7)).toString('base64');
+import { acceptRobotEventsServerFetch } from './robotevents';
+import type { RobotEventsDownloadJob } from '../api/robotevents-fetch';
 
 const payload: RobotEventsCachePayload = {
 	teams: [{ number: '123A', grade: 'Middle School' }],
@@ -61,7 +59,6 @@ describe('VEX Events cache', () => {
 		input:
 			| {
 					state: 'RESULT';
-					fetchedAt: number;
 					teams?: RobotEventsCachePayload['teams'];
 					rankings?: RobotEventsCachePayload['rankings'];
 					skills?: RobotEventsCachePayload['skills'];
@@ -83,6 +80,14 @@ describe('VEX Events cache', () => {
 		});
 	}
 
+	async function enableServerDownload(startDownload?: (job: RobotEventsDownloadJob) => Promise<void>) {
+		await context.db.update(metadata).set({ robotEventsEventId: 58288, divisionId: 1 });
+		context.robotEvents = {
+			PRIVATE_ROBOTEVENTS_TOKENS: 'private-token',
+			startDownload: startDownload ?? (async () => {})
+		};
+	}
+
 	beforeEach(async () => {
 		context = createTestServerContext();
 		await seedTestDatabase(context);
@@ -95,12 +100,11 @@ describe('VEX Events cache', () => {
 
 	it('lets attendance fetch rankings, then shares that resource with excellence', async () => {
 		const missed = await subscribe('judge-a', ['rankings'], false);
-		expect(missed).toEqual({
-			resources: [{ resource: 'rankings', state: 'MISSED', requireRefetch: true }],
-			refetch: { method: 'client' }
-		});
+		expect(missed.resources[0]).toMatchObject({ resource: 'rankings', state: 'MISSED', requireRefetch: true });
+		expect(missed.resources[0].fetchingStarted).toBeGreaterThan(0);
+		expect(missed.refetch).toEqual({ method: 'client' });
 
-		await provide('judge-a', { state: 'RESULT', fetchedAt: Date.now(), rankings: payload.rankings });
+		await provide('judge-a', { state: 'RESULT', rankings: payload.rankings });
 
 		updates = [];
 		const shared = await subscribe('judge-b', ['teams', 'rankings', 'skills'], false);
@@ -119,7 +123,9 @@ describe('VEX Events cache', () => {
 		updates = [];
 
 		const waiting = await subscribe('judge-b', ['rankings'], false);
-		expect(waiting).toEqual({ resources: [{ resource: 'rankings', state: 'MISSED', requireRefetch: false }] });
+		expect(waiting.resources[0]).toMatchObject({ resource: 'rankings', state: 'MISSED', requireRefetch: false });
+		expect(waiting.resources[0].fetchingStarted).toBeGreaterThan(0);
+		expect(waiting.refetch).toBeUndefined();
 		expect(updates).toEqual([]);
 	});
 
@@ -186,27 +192,33 @@ describe('VEX Events cache', () => {
 		expect(again.refetch).toEqual({ method: 'client' });
 	});
 
-	it('broadcasts a rankings result and ignores an older copy', async () => {
+	it('broadcasts a rankings result stamped with the server clock', async () => {
 		await subscribe('judge-a', ['rankings'], false);
 		await subscribe('judge-b', ['rankings'], false);
 		updates = [];
 
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: payload.rankings });
+		const before = Date.now();
+		await provide('judge-a', { state: 'RESULT', rankings: payload.rankings });
+		const after = Date.now();
 		expect(updates.map((entry) => entry.clientId).sort()).toEqual(['judge-a', 'judge-b']);
-
-		updates = [];
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 1_000, rankings: payload.rankings });
-		expect(updates).toEqual([]);
+		expect(updates[0].update).toMatchObject({ state: 'RESULT', resource: 'rankings' });
+		if (updates[0].update.state !== 'RESULT') throw new Error('expected a result');
+		expect(updates[0].update.fetchedAt).toBeGreaterThanOrEqual(before);
+		expect(updates[0].update.fetchedAt).toBeLessThanOrEqual(after);
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
-		expect(row[0].fetchedAt).toBe(5_000);
+		expect(row[0].fetchedAt).toBe(updates[0].update.fetchedAt);
 	});
 
 	it('stores a rankings result when no row exists yet', async () => {
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: payload.rankings });
+		const before = Date.now();
+		await provide('judge-a', { state: 'RESULT', rankings: payload.rankings });
+		const after = Date.now();
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
-		expect(row[0]).toMatchObject({ fetchedAt: 5_000, fetchingStarted: 0, payload: payload.rankings });
+		expect(row[0]).toMatchObject({ fetchingStarted: 0, payload: payload.rankings });
+		expect(row[0].fetchedAt).toBeGreaterThanOrEqual(before);
+		expect(row[0].fetchedAt).toBeLessThanOrEqual(after);
 	});
 
 	it('fills a rankings lease that has no resource yet', async () => {
@@ -217,16 +229,17 @@ describe('VEX Events cache', () => {
 			fetchingStarted: 1_000
 		});
 
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 2_000, rankings: payload.rankings });
+		await provide('judge-a', { state: 'RESULT', rankings: payload.rankings });
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
-		expect(row[0]).toMatchObject({ fetchedAt: 2_000, fetchingStarted: 0, payload: payload.rankings });
+		expect(row[0]).toMatchObject({ fetchingStarted: 0, payload: payload.rankings });
+		expect(row[0].fetchedAt).toBeGreaterThan(0);
 	});
 
-	it('replaces a rankings resource fetched at the same time', async () => {
+	it('replaces a rankings resource with a later result', async () => {
 		const replacement = [{ teamNumber: '999A', divisionId: 1, rank: 1 }];
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: payload.rankings });
-		await provide('judge-a', { state: 'RESULT', fetchedAt: 5_000, rankings: replacement });
+		await provide('judge-a', { state: 'RESULT', rankings: payload.rankings });
+		await provide('judge-a', { state: 'RESULT', rankings: replacement });
 
 		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
 		expect(row[0].payload).toEqual(replacement);
@@ -245,25 +258,104 @@ describe('VEX Events cache', () => {
 		expect(skills[0].fetchingStarted).not.toBe(0);
 	});
 
-	it('tells the browser to call the server with room auth when a private pool is set', async () => {
-		context.robotEvents = { PRIVATE_ROBOTEVENTS_TOKENS: 'private-token' };
+	it('starts a server download and hides the client refetch when a private pool is set', async () => {
+		const jobs: RobotEventsDownloadJob[] = [];
+		await enableServerDownload(async (job) => {
+			jobs.push(job);
+		});
+
 		const result = await subscribe('judge-a', ['rankings'], false);
-		expect(result.refetch).toEqual({ method: 'server', authMethod: 'room' });
+		expect(result.refetch).toBeUndefined();
+		expect(result.resources[0]).toMatchObject({ resource: 'rankings', state: 'MISSED', requireRefetch: false });
+		expect(result.resources[0].fetchingStarted).toBeGreaterThan(0);
+		expect(jobs).toEqual([
+			{
+				roomId: 'test-room',
+				fetchingStarted: result.resources[0].fetchingStarted,
+				resources: ['rankings'],
+				eventId: 58288,
+				divisionId: 1
+			}
+		]);
 	});
 
-	it('includes a seal for the room token when a seal key is set', async () => {
-		const roomId = generateRoomId();
+	it('starts a server download when the room has its own token', async () => {
+		const jobs: RobotEventsDownloadJob[] = [];
 		await writeRobotEventsApiToken(context.db, 'room-token');
-		context.robotEvents = { ROOM_API_TOKEN_SEAL_KEY: SEAL_KEY, PRIVATE_ROBOTEVENTS_TOKENS: 'private-token' };
-		const result = await subscribe('judge-a', ['rankings'], false, roomId);
-		expect(result.refetch?.method).toBe('server');
-		if (result.refetch?.method !== 'server' || result.refetch.authMethod !== 'seal') {
-			throw new Error('expected a seal');
-		}
-		await expect(openRoomApiTokenSealFromEnv(context.robotEvents, result.refetch.sealToken, Date.now())).resolves.toMatchObject({
-			roomId,
-			roomApiToken: 'room-token'
+		await context.db.update(metadata).set({ robotEventsEventId: 58288, divisionId: 1 });
+		context.robotEvents = {
+			startDownload: async (job) => {
+				jobs.push(job);
+			}
+		};
+
+		const result = await subscribe('judge-a', ['rankings'], false);
+		expect(result.refetch).toBeUndefined();
+		expect(jobs).toHaveLength(1);
+		expect(jobs[0].resources).toEqual(['rankings']);
+	});
+
+	it('rejects a client-provided cache when the room downloads on the server', async () => {
+		await enableServerDownload();
+		await expect(provide('judge-a', { state: 'RESULT', rankings: payload.rankings })).rejects.toThrow(/downloads VEX Events on the server/);
+	});
+
+	it('clears the lease when the server download cannot start', async () => {
+		await enableServerDownload(async () => {
+			throw new Error('download unavailable');
 		});
+
+		const result = await subscribe('judge-a', ['rankings'], false);
+		expect(result.resources[0]).toMatchObject({ requireRefetch: false, fetchingStarted: 0, fetchFailed: true });
+		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
+		expect(row[0].fetchingStarted).toBe(0);
+	});
+
+	it('rejects a server result that fails the cache payload schema', async () => {
+		await enableServerDownload();
+		const claimed = await subscribe('judge-a', ['rankings'], false);
+		const fetchingStarted = claimed.resources[0].fetchingStarted!;
+
+		const written = await acceptRobotEventsServerFetch(context.db, {
+			state: 'RESULT',
+			fetchingStarted,
+			payload: { rankings: [{ teamNumber: '12345678901', divisionId: 1, rank: 1 }] }
+		});
+		expect(written).toEqual([{ state: 'FETCH_FAILED', resource: 'rankings' }]);
+
+		const row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
+		expect(row[0].payload).toBeNull();
+		expect(row[0].fetchingStarted).toBe(0);
+	});
+
+	it('writes a server result only for the active lease', async () => {
+		await enableServerDownload();
+		const claimed = await subscribe('judge-a', ['rankings'], false);
+		const fetchingStarted = claimed.resources[0].fetchingStarted!;
+		updates = [];
+
+		await acceptRobotEventsServerFetch(context.db, {
+			state: 'RESULT',
+			fetchingStarted: fetchingStarted - 1,
+			payload: { rankings: payload.rankings }
+		});
+		let row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
+		expect(row[0].payload).toBeNull();
+		expect(row[0].fetchingStarted).toBe(fetchingStarted);
+
+		const before = Date.now();
+		const written = await acceptRobotEventsServerFetch(context.db, {
+			state: 'RESULT',
+			fetchingStarted,
+			payload: { rankings: payload.rankings }
+		});
+		const after = Date.now();
+		expect(written).toEqual([expect.objectContaining({ state: 'RESULT', resource: 'rankings', payload: payload.rankings })]);
+		row = await context.db.select().from(robotEventsCache).where(eq(robotEventsCache.resource, 'rankings'));
+		expect(row[0].payload).toEqual(payload.rankings);
+		expect(row[0].fetchingStarted).toBe(0);
+		expect(row[0].fetchedAt).toBeGreaterThanOrEqual(before);
+		expect(row[0].fetchedAt).toBeLessThanOrEqual(after);
 	});
 
 	it('saves a room VEX Events API Token and reports that one is configured', async () => {

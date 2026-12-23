@@ -1,4 +1,5 @@
 import type { WRPCRootObject } from '@jerrylum/wrpc/server';
+import { WRPCError } from '@jerrylum/wrpc/server';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import {
@@ -10,8 +11,8 @@ import {
 	SubscribeRobotEventsCacheInputSchema,
 	SubscribeRobotEventsCacheResultSchema,
 	UnsubscribeRobotEventsCacheInputSchema,
-	type RobotEventsRefetchInstruction,
 	type ProvideRobotEventsCacheInput,
+	type RobotEventsCachePayload,
 	type RobotEventsCacheUpdate,
 	type RobotEventsMatch,
 	type RobotEventsRanking,
@@ -22,8 +23,8 @@ import {
 } from '@judgesroom.com/protocol/src/robotevents-cache';
 import { RobotEventsApiTokenSchema } from '@judgesroom.com/protocol/src/room-api';
 import { assertAuthenticatedJudgeAdvisor } from '../access/tokens';
-import { decideRobotEventsRefetch } from '../api/robotevents-fetch';
-import { robotEventsCache, subscriptions as subscriptionRows } from '../db/schema';
+import { usesServerRobotEventsDownload, type RobotEventsDownloadJob, type RobotEventsServerFetchResult } from '../api/robotevents-fetch';
+import { metadata, robotEventsCache, subscriptions as subscriptionRows } from '../db/schema';
 import { readRobotEventsApiToken, writeRobotEventsApiToken } from '../secret-vault';
 import type { ServerContext, DatabaseOrTransaction } from '../server-router';
 import { transaction } from '../utils';
@@ -54,10 +55,11 @@ export async function subscribeRobotEventsCache(
 	resources: RobotEventsResource[],
 	refresh: boolean,
 	now = Date.now()
-): Promise<{ result: RobotEventsResourceStatus[]; updates: RobotEventsCacheUpdate[] }> {
+): Promise<{ result: RobotEventsResourceStatus[]; updates: RobotEventsCacheUpdate[]; claimed: RobotEventsResource[] }> {
 	return transaction(db, async (tx) => {
 		const result: RobotEventsResourceStatus[] = [];
 		const updates: RobotEventsCacheUpdate[] = [];
+		const claimed: RobotEventsResource[] = [];
 
 		for (const resource of resources) {
 			const topic = robotEventsCacheTopic(resource);
@@ -72,6 +74,7 @@ export async function subscribeRobotEventsCache(
 
 			if (requireRefetch) {
 				fetchingStarted = now;
+				claimed.push(resource);
 				await tx
 					.insert(robotEventsCache)
 					.values({ resource, payload: null, fetchedAt: null, fetchingStarted: now })
@@ -89,17 +92,33 @@ export async function subscribeRobotEventsCache(
 			result.push(
 				stored
 					? { resource, state: 'HIT', payload: stored.payload, fetchedAt: stored.fetchedAt, fetchingStarted, requireRefetch }
-					: { resource, state: 'MISSED', requireRefetch }
+					: { resource, state: 'MISSED', fetchingStarted, requireRefetch }
 			);
 		}
 
-		return { result, updates };
+		return { result, updates, claimed };
 	});
+}
+
+function payloadEntries(
+	payload: Partial<RobotEventsCachePayload>
+): Array<
+	['teams', RobotEventsTeam[]] | ['rankings', RobotEventsRanking[]] | ['skills', RobotEventsSkills[]] | ['matches', RobotEventsMatch[]]
+> {
+	const entries: Array<
+		['teams', RobotEventsTeam[]] | ['rankings', RobotEventsRanking[]] | ['skills', RobotEventsSkills[]] | ['matches', RobotEventsMatch[]]
+	> = [];
+	if (payload.teams) entries.push(['teams', payload.teams]);
+	if (payload.rankings) entries.push(['rankings', payload.rankings]);
+	if (payload.skills) entries.push(['skills', payload.skills]);
+	if (payload.matches) entries.push(['matches', payload.matches]);
+	return entries;
 }
 
 export async function provideRobotEventsCache(
 	db: DatabaseOrTransaction,
-	input: ProvideRobotEventsCacheInput
+	input: ProvideRobotEventsCacheInput,
+	now = Date.now()
 ): Promise<RobotEventsCacheUpdate[]> {
 	return transaction(db, async (tx) => {
 		if (input.state === 'FETCH_FAILED') {
@@ -109,38 +128,92 @@ export async function provideRobotEventsCache(
 			return input.resources.map((resource) => ({ state: 'FETCH_FAILED' as const, resource }));
 		}
 
-		const updates: RobotEventsCacheUpdate[] = [];
-		const entries: Array<
-			['teams', RobotEventsTeam[]] | ['rankings', RobotEventsRanking[]] | ['skills', RobotEventsSkills[]] | ['matches', RobotEventsMatch[]]
-		> = [];
-		if (input.teams) entries.push(['teams', input.teams]);
-		if (input.rankings) entries.push(['rankings', input.rankings]);
-		if (input.skills) entries.push(['skills', input.skills]);
-		if (input.matches) entries.push(['matches', input.matches]);
-
-		for (const [resource, payload] of entries) {
-			const values = { payload, fetchedAt: input.fetchedAt, fetchingStarted: 0 };
-			const written = await tx
-				.insert(robotEventsCache)
-				.values({ resource, ...values })
-				.onConflictDoUpdate({
-					target: [robotEventsCache.resource],
-					set: values,
-					setWhere: sql`${robotEventsCache.fetchedAt} is null or ${input.fetchedAt} >= ${robotEventsCache.fetchedAt}`
-				})
-				.returning({ resource: robotEventsCache.resource });
-
-			if (written.length === 0) continue;
-
-			updates.push({ state: 'RESULT', resource, payload, fetchedAt: input.fetchedAt });
-		}
-
-		return updates;
+		return writeRobotEventsCacheResult(tx, payloadEntries(input), now);
 	});
 }
 
-async function refetchInstruction(ctx: ServerContext, roomId: string): Promise<RobotEventsRefetchInstruction> {
-	return decideRobotEventsRefetch(ctx.robotEvents, roomId, await readRobotEventsApiToken(ctx.db));
+async function writeRobotEventsCacheResult(
+	tx: DatabaseOrTransaction,
+	entries: Array<
+		['teams', RobotEventsTeam[]] | ['rankings', RobotEventsRanking[]] | ['skills', RobotEventsSkills[]] | ['matches', RobotEventsMatch[]]
+	>,
+	now: number,
+	leaseStarted?: number
+): Promise<RobotEventsCacheUpdate[]> {
+	const updates: RobotEventsCacheUpdate[] = [];
+
+	for (const [resource, payload] of entries) {
+		if (leaseStarted != null) {
+			const row = await readResource(tx, resource);
+			if (!row || row.fetchingStarted !== leaseStarted) continue;
+		}
+
+		const values = { payload, fetchedAt: now, fetchingStarted: 0 };
+		const written = await tx
+			.insert(robotEventsCache)
+			.values({ resource, ...values })
+			.onConflictDoUpdate({
+				target: [robotEventsCache.resource],
+				set: values,
+				setWhere:
+					leaseStarted == null
+						? sql`${robotEventsCache.fetchedAt} is null or ${now} >= ${robotEventsCache.fetchedAt}`
+						: sql`${robotEventsCache.fetchingStarted} = ${leaseStarted}`
+			})
+			.returning({ resource: robotEventsCache.resource });
+
+		if (written.length === 0) continue;
+
+		updates.push({ state: 'RESULT', resource, payload, fetchedAt: now });
+	}
+
+	return updates;
+}
+
+export async function acceptRobotEventsServerFetch(
+	db: DatabaseOrTransaction,
+	result: RobotEventsServerFetchResult,
+	now = Date.now()
+): Promise<RobotEventsCacheUpdate[]> {
+	return transaction(db, async (tx) => {
+		if (result.state === 'FETCH_FAILED') {
+			const updates: RobotEventsCacheUpdate[] = [];
+			for (const resource of result.resources) {
+				const row = await readResource(tx, resource);
+				if (!row || row.fetchingStarted !== result.fetchingStarted) continue;
+				await tx.update(robotEventsCache).set({ fetchingStarted: 0 }).where(eq(robotEventsCache.resource, resource));
+				updates.push({ state: 'FETCH_FAILED', resource });
+			}
+			return updates;
+		}
+
+		const parsed = ProvideRobotEventsCacheInputSchema.safeParse({ state: 'RESULT', ...result.payload });
+		const entries = parsed.success && parsed.data.state === 'RESULT' ? payloadEntries(parsed.data) : [];
+		if (entries.length === 0) {
+			const updates: RobotEventsCacheUpdate[] = [];
+			const rows = await tx.select().from(robotEventsCache);
+			for (const row of rows) {
+				if (row.fetchingStarted !== result.fetchingStarted) continue;
+				await tx.update(robotEventsCache).set({ fetchingStarted: 0 }).where(eq(robotEventsCache.resource, row.resource));
+				updates.push({ state: 'FETCH_FAILED', resource: row.resource });
+			}
+			return updates;
+		}
+
+		return writeRobotEventsCacheResult(tx, entries, now, result.fetchingStarted);
+	});
+}
+
+async function roomUsesServerDownload(ctx: ServerContext): Promise<boolean> {
+	return usesServerRobotEventsDownload(ctx.robotEvents, await readRobotEventsApiToken(ctx.db));
+}
+
+async function readRoomEventTarget(db: DatabaseOrTransaction): Promise<{ eventId: number; divisionId: number } | null> {
+	const rows = await db.select({ eventId: metadata.robotEventsEventId, divisionId: metadata.divisionId }).from(metadata).limit(1);
+	const eventId = rows[0]?.eventId;
+	const divisionId = rows[0]?.divisionId;
+	if (eventId == null || divisionId == null) return null;
+	return { eventId, divisionId };
 }
 
 /** A room with access control accepts this only from the Judge Advisor. */
@@ -154,10 +227,14 @@ const RobotEventsApiTokenInputSchema = z.object({
 	token: RobotEventsApiTokenSchema
 });
 
-function broadcastUpdate(db: DatabaseOrTransaction, source: ClientSource, update: RobotEventsCacheUpdate) {
+export function broadcastRobotEventsCacheUpdate(db: DatabaseOrTransaction, source: ClientSource, update: RobotEventsCacheUpdate) {
 	return broadcastTopic(db, robotEventsCacheTopic(update.resource), source, (client) => {
 		client.onRobotEventsCache.notify(update);
 	});
+}
+
+function broadcastUpdate(db: DatabaseOrTransaction, source: ClientSource, update: RobotEventsCacheUpdate) {
+	return broadcastRobotEventsCacheUpdate(db, source, update);
 }
 
 export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, Record<string, never>>) {
@@ -166,9 +243,54 @@ export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, R
 			.input(SubscribeRobotEventsCacheInputSchema)
 			.output(SubscribeRobotEventsCacheResultSchema)
 			.mutation(async ({ ctx, input, session }) => {
-				const { result, updates } = await subscribeRobotEventsCache(ctx.db, session.currentClient.clientId, input.resources, input.refresh);
+				const serverDownload = await roomUsesServerDownload(ctx);
+				const { result, updates, claimed } = await subscribeRobotEventsCache(
+					ctx.db,
+					session.currentClient.clientId,
+					input.resources,
+					input.refresh
+				);
 				for (const update of updates) await broadcastUpdate(ctx.db, session, update);
-				const refetch = result.some((status) => status.requireRefetch) ? await refetchInstruction(ctx, session.roomId) : undefined;
+
+				if (serverDownload && claimed.length > 0) {
+					const fetchingStarted = result.find((status) => claimed.includes(status.resource))?.fetchingStarted;
+					const target = await readRoomEventTarget(ctx.db);
+					let started = false;
+					if (fetchingStarted != null && target && ctx.robotEvents.startDownload && session.roomId) {
+						const job: RobotEventsDownloadJob = {
+							roomId: session.roomId,
+							fetchingStarted,
+							resources: claimed,
+							eventId: target.eventId,
+							divisionId: target.divisionId
+						};
+						try {
+							await ctx.robotEvents.startDownload(job);
+							started = true;
+						} catch (error) {
+							console.error('Failed to start a VEX Events download', error);
+						}
+					}
+					if (!started) {
+						const failed = await provideRobotEventsCache(ctx.db, { state: 'FETCH_FAILED', resources: claimed });
+						for (const update of failed) await broadcastUpdate(ctx.db, session, update);
+					}
+
+					return {
+						resources: result.map((status) =>
+							claimed.includes(status.resource)
+								? {
+										...status,
+										requireRefetch: false,
+										fetchingStarted: started ? status.fetchingStarted : 0,
+										...(started ? {} : { fetchFailed: true })
+									}
+								: status
+						)
+					};
+				}
+
+				const refetch = result.some((status) => status.requireRefetch) ? ({ method: 'client' } as const) : undefined;
 				return { resources: result, ...(refetch ? { refetch } : {}) };
 			}),
 
@@ -180,10 +302,9 @@ export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, R
 		}),
 
 		provideRobotEventsCache: w.procedure.input(ProvideRobotEventsCacheInputSchema).mutation(async ({ ctx, input, session }) => {
-			const weight =
-				input.state === 'FETCH_FAILED'
-					? input.resources.length
-					: Number(input.teams != null) + Number(input.rankings != null) + Number(input.skills != null) + Number(input.matches != null);
+			if (await roomUsesServerDownload(ctx)) {
+				throw new WRPCError('This room downloads VEX Events on the server');
+			}
 			const updates = await provideRobotEventsCache(ctx.db, input);
 			for (const update of updates) await broadcastUpdate(ctx.db, session, update);
 		}),

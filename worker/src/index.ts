@@ -52,10 +52,13 @@ import {
 import { roomApi } from './api/app';
 import { dispatchRoomApi, type RoomApiCall } from './api/dispatch';
 import { readRobotEventsApiToken } from './secret-vault';
-import { resolveClientAuthentication } from './access/tokens';
+import { acceptRobotEventsServerFetch, broadcastRobotEventsCacheUpdate } from './routes/robotevents';
+import { notificationClientSource } from './routes/subscriptions';
+import type { RobotEventsDownloadJob, RobotEventsServerFetchResult } from './api/robotevents-fetch';
 
 export { CachedMedia } from './media/cached-media';
 export { RoomAdmin } from './directory/admin';
+export { RobotEventsFetch } from './api/robotevents-fetch-entrypoint';
 
 function parseIntention(request: Request): ConnectIntention | null {
 	const url = new URL(request.url);
@@ -230,8 +233,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 
 	private robotEventsEnv() {
 		return {
-			ROOM_API_TOKEN_SEAL_KEY: this.env.ROOM_API_TOKEN_SEAL_KEY,
-			PRIVATE_ROBOTEVENTS_TOKENS: this.env.PRIVATE_ROBOTEVENTS_TOKENS
+			PRIVATE_ROBOTEVENTS_TOKENS: this.env.PRIVATE_ROBOTEVENTS_TOKENS,
+			startDownload: (job: RobotEventsDownloadJob) => this.ctx.exports.RobotEventsFetch.startDownload(job)
 		};
 	}
 
@@ -369,19 +372,22 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		}
 	}
 
-	async isAuthenticated(auth: string): Promise<boolean> {
-		const meta = await this.getMetadata();
-		if (!meta) {
-			return false;
-		}
-		if (!meta.accessControlEnabled) {
-			return true;
-		}
-		return (await resolveClientAuthentication(this.db, auth)) !== null;
-	}
-
 	async getRoomRobotEventsApiToken(): Promise<string> {
 		return readRobotEventsApiToken(this.db);
+	}
+
+	/** Worker download finished. Ignore a result whose lease is no longer the active one. */
+	async acceptRobotEventsServerFetch(result: RobotEventsServerFetchResult): Promise<void> {
+		try {
+			if (!this.network.isRunning() || this.budget.isSuspended()) {
+				return;
+			}
+			const updates = await acceptRobotEventsServerFetch(this.db, result);
+			const source = notificationClientSource(this.network);
+			for (const update of updates) await broadcastRobotEventsCacheUpdate(this.db, source, update);
+		} finally {
+			await this.persistCreditDebt();
+		}
 	}
 
 	async getMetadata(): Promise<typeof metadata.$inferSelect | null> {

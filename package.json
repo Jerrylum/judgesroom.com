@@ -11,8 +11,7 @@
     "pack:standalone": "bun run scripts/pack-standalone.ts",
     "check": "bun run --cwd protocol check && bun run --cwd robotevents check && bun run --cwd worker check && bun run --cwd web check && bun run --cwd control check",
     "test": "bun run --cwd protocol test && bun run --cwd robotevents test && bun run --cwd worker test && bun run --cwd web test && bun run --cwd control test",
-    "tag-release": "bun run scripts/tag-release.ts",
-    "room-api-token-seal-key": "bun run scripts/create-room-api-token-seal-key.ts"
+    "tag-release": "bun run scripts/tag-release.ts"
   },
   "devDependencies": {
     "@types/node": "^24.2.1",

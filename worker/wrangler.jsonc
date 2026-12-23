@@ -28,6 +28,12 @@
 			"cache": {
 				"enabled": true
 			}
+		},
+		"RobotEventsFetch": {
+			"type": "worker",
+			"cache": {
+				"enabled": false
+			}
 		}
 	},
 	"env": {

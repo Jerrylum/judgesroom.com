@@ -17,7 +17,7 @@ export const ROOM_API_DESCRIPTION = [
 		'- **Least privilege:** select only the scopes your tool needs (`event:read`, `event:write`, `teams:read`, `teams:write`, `awards:read`, `awards:write`, `award_winners:read`, `access:read`, `access:write`, `judges:read`, `judges:write`, `judge_groups:read`, `judge_groups:write`, `robotevents:read`, `robotevents:write`). Write scopes do not imply read scopes.',
 		'- **Shown once:** each key is displayed only when created and is bound to one room. It is not a join link and does not expose the room ID.',
 		'- **Key management:** treat keys like passwords and revoke them in the room when no longer needed. A room can hold up to **10 API keys**.',
-		'- **Endpoints without a room API key:** `POST /api/v1/rooms/{roomId}/api-keys` (uses a join link) and `POST /api/v1/robotevents/fetch` (uses a server-issued seal or room credentials).'
+		'- **Endpoints without a room API key:** `POST /api/v1/rooms/{roomId}/api-keys` (uses a join link).'
 	].join('\n'),
 	'## Event & teams',
 	[
@@ -41,7 +41,7 @@ export const ROOM_API_DESCRIPTION = [
 		"- **Server private token pool:** tokens configured on the Judges' Room server. A room without its own token uses one token from this pool. The same room always receives the same pool token.",
 		"- **Client public token pool:** tokens built into the Judges' Room client. When neither the room nor the server has a token, the browser fetches VEX Events itself with this pool."
 	].join('\n'),
-	"Use `POST /api/v1/robotevents/fetch` to fetch those resources on behalf of a room without a room API key. When a room asks a browser to refetch, it tells the browser how to proceed: call this endpoint when the room has its own VEX Events API Token or the server has a private token pool, or fetch directly with the browser's public token pool when neither is available. See the **VEX Events** section below for full details.",
+	'When a room has its own VEX Events API Token or the server has a private token pool, the room downloads those resources itself. When neither is available, the browser fetches with its public token pool. See the **VEX Events** section below for full details.',
 	'## Rate limits & errors',
 	"Each room holds **1,800,000 credits**, refilled by **300,000** every 10 seconds, shared by the room API, the open Judges' Room, and photo uploads. **1 row read = 1 credit. 1 row written = 1,000 credits. 1 room API request = 200 credits.** Indexes count as extra rows written, so replacing a roster costs about 1,000 credits per billed write row, plus the request charge. A small GET starts at 200 credits, then adds the rows it reads. `429 Too Many Requests` means the balance was already empty when the request started. The request that spends the last of the balance still succeeds. A large create leaves whatever balance remains, so later small requests still run. Credits return at 300,000 every 10 seconds.",
 	[

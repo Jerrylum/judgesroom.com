@@ -23,7 +23,7 @@ A VEX Events API Token authenticates downloads of `teams`, `rankings`, `skills`,
 2. **Server private token pool:** Shared across rooms without their own token (300 upstream pages/min across the whole pool, plus 50 pages/min per room).
 3. **Client public token pool:** Browser fallback when neither a room token nor a server private pool is configured.
 
-Configuring a private room token avoids shared-pool throttling during busy event days and lets self-hosted or standalone rooms download directly through the server.
+Configuring a private room token avoids shared-pool throttling during busy event days. The room then downloads VEX Events itself.
 
 ## Ask for what you need
 

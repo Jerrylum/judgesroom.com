@@ -152,22 +152,9 @@ bunx wrangler d1 migrations apply judgesroom-directory-production --env producti
 
 Skip the directory, and remove the production `d1_databases` block instead. Do not create the database in that case. Room creation still succeeds without it. The Control Room is a separate Worker and is not part of `bun run deploy`.
 
-Set two Worker secrets for that deployment. For a beta deployment, use `--env beta` on both commands. For local `wrangler dev`, add the same names to `worker/.dev.vars`. What a blank value does is in [DEVELOPMENT.md](DEVELOPMENT.md).
+Set the Worker secret for that deployment. For a beta deployment, use `--env beta`. For local `wrangler dev`, add the same name to `worker/.dev.vars`. What a blank value does is in [DEVELOPMENT.md](DEVELOPMENT.md).
 
-`ROOM_API_TOKEN_SEAL_KEY` seals a room's VEX Events API Token. The script prints a new 32-byte key and does not save it.
-
-```bash
-# From repo root
-bun run room-api-token-seal-key
-```
-
-Copy the printed value into `VALUE`, then store it. Run this from `worker/`:
-
-```bash
-printf %s "$VALUE" | bunx wrangler secret put ROOM_API_TOKEN_SEAL_KEY --env production
-```
-
-`PRIVATE_ROBOTEVENTS_TOKENS` is the private VEX Events API Token pool. Separate tokens with commas. A room may bring its own token (BYOT). A room without BYOT uses one token from this pool, and the same room keeps the same token. Each upstream page counts against that room, 50 per minute, with BYOT or without it. A page that uses the pool also counts against a shared limit of 300 per minute. Leave the secret unset and a room without BYOT is told to fetch from the browser. Copy the tokens into `VALUE`, then store them from `worker/`:
+`PRIVATE_ROBOTEVENTS_TOKENS` is the private VEX Events API Token pool. Separate tokens with commas. A room may bring its own token (BYOT). A room without BYOT uses one token from this pool, and the same room keeps the same token. Each upstream page counts against that room, 50 per minute, with BYOT or without it. A page that uses the pool also counts against a shared limit of 300 per minute. Leave the secret unset and a room without BYOT fetches VEX Events in the browser. Copy the tokens into `VALUE`, then store them from `worker/`:
 
 ```bash
 printf %s "$VALUE" | bunx wrangler secret put PRIVATE_ROBOTEVENTS_TOKENS --env production
@@ -210,6 +197,8 @@ Changing the app uses the development environment in [DEVELOPMENT.md](DEVELOPMEN
 Running a room at an event stays under [Self-Hosting](#self-hosting).
 
 ## Architecture
+
+How a room connects to VEX Events, including the token pools and the per-room cache, is in [VEX-EVENTS.md](VEX-EVENTS.md).
 
 - `protocol`: Zod schemas and shared types for the room, awards, and VEX Events cache
 - `robotevents`: Shared VEX Events download. The web app and the Worker both call it. Event 59999, the demo room, is bundled here and is returned without calling VEX Events

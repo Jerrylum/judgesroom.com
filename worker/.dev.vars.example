@@ -4,9 +4,5 @@
 # Usage history does not go in this file. It uses control/.dev.vars.
 TURNSTILE_SECRET_KEY=
 
-# 32-byte AES key, base64 (`openssl rand -base64 32`).
-# Set this to mint room API token seals in local dev. Leave empty to skip sealing.
-ROOM_API_TOKEN_SEAL_KEY=
-
-# Comma-separated private VEX Events API Tokens. A room without BYOT (bring your own token) uses one, chosen from the room id. Leave empty and the fetch tells the client to fetch itself.
+# Comma-separated private VEX Events API Tokens. A room without BYOT (bring your own token) uses one, chosen from the room id. Leave empty and the browser fetches VEX Events itself.
 PRIVATE_ROBOTEVENTS_TOKENS=

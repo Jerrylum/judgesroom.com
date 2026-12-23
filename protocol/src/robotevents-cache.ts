@@ -4,7 +4,7 @@ import { GradeSchema } from './award';
 /** Opening a tab reuses a copy younger than this. Refresh ignores it. */
 export const ROBOT_EVENTS_CACHE_FRESH_MS = 60_000;
 /** A download that never reports back is idle again after this. */
-export const ROBOT_EVENTS_CACHE_FETCH_MS = 20_000;
+export const ROBOT_EVENTS_CACHE_FETCH_MS = 30_000;
 
 export const RobotEventsResourceSchema = z.enum(['teams', 'rankings', 'skills', 'matches']);
 export type RobotEventsResource = z.infer<typeof RobotEventsResourceSchema>;
@@ -86,26 +86,17 @@ export const RobotEventsResourceStatusSchema = z.object({
 	payload: z.unknown().optional(),
 	fetchedAt: z.number().optional(),
 	fetchingStarted: z.number().optional(),
-	requireRefetch: z.boolean()
+	requireRefetch: z.boolean(),
+	/** Present when the room claimed a lease and then could not start the server download. */
+	fetchFailed: z.boolean().optional()
 });
 
 export type RobotEventsResourceStatus = z.infer<typeof RobotEventsResourceStatusSchema>;
 
-/** How the browser that owns a refetch should download. A seal is included when the server has a seal key. */
-export const RobotEventsRefetchInstructionSchema = z.union([
-	z.object({
-		method: z.literal('server'),
-		authMethod: z.literal('seal'),
-		sealToken: z.string().min(1)
-	}),
-	z.object({
-		method: z.literal('server'),
-		authMethod: z.literal('room')
-	}),
-	z.object({
-		method: z.literal('client')
-	})
-]);
+/** Present when the browser that owns a refetch should download with its public token pool. */
+export const RobotEventsRefetchInstructionSchema = z.object({
+	method: z.literal('client')
+});
 
 export type RobotEventsRefetchInstruction = z.infer<typeof RobotEventsRefetchInstructionSchema>;
 
@@ -120,7 +111,6 @@ export type SubscribeRobotEventsCacheResult = z.infer<typeof SubscribeRobotEvent
 export const ProvideRobotEventsCacheInputSchema = z.discriminatedUnion('state', [
 	z.object({
 		state: z.literal('RESULT'),
-		fetchedAt: z.number(),
 		teams: z.array(RobotEventsTeamSchema).optional(),
 		rankings: z.array(RobotEventsRankingSchema).optional(),
 		skills: z.array(RobotEventsSkillsSchema).optional(),

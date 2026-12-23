@@ -101,7 +101,7 @@ The room uses tokens in this order:
 2. **Server private token pool.** Tokens configured on the Judges' Room server. A room without its own token uses one token from this pool. The same room always receives the same pool token. Those pages count toward both the room limit (50 per minute) and a shared pool limit (300 per minute).
 3. **Client public token pool.** Tokens built into the Judges' Room client. When neither the room nor the server has a token, the browser fetches VEX Events itself with this pool.
 
-`POST /api/v1/robotevents/fetch` performs the download on the server when the room private token or the server private token pool is available. That endpoint does not use a room API key.
+When a room private token or the server private token pool is available, the room downloads those resources itself.
 
 ## Award publication
 

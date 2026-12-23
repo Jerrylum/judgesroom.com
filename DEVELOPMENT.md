@@ -40,7 +40,6 @@ Copy `worker/.dev.vars.example` to `worker/.dev.vars` when you want the local Wo
 Each name can stay blank:
 
 - `TURNSTILE_SECRET_KEY` blank skips the Turnstile check on room creation.
-- `ROOM_API_TOKEN_SEAL_KEY` blank means this process does not mint room API token seals. Generate one with `bun run room-api-token-seal-key` from the repository root, then put the printed value in `.dev.vars`.
 - `PRIVATE_ROBOTEVENTS_TOKENS` blank means the browser fetches VEX Events itself.
 
 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, and `ROOM_NAMESPACE_ID` are also read from this file. Leave them unset. They list Durable Objects that already exist on a hosted Worker, which is the Backfill button. New local rooms appear in the Control Room without them. With them unset, Backfill says it is not configured.
