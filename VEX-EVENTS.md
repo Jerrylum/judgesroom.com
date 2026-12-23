@@ -110,7 +110,7 @@ flowchart TD
 
 ### Protocol
 
-`subscribeRobotEventsCache` subscribes the browser and may claim leases. The input is the resource list and `refresh`. Each status is `HIT` or `MISSED`, with `payload` and `fetchedAt` when a valid copy exists, `fetchingStarted` while a lease is active, and `requireRefetch` when this browser must download. `fetchFailed` is set when the room claimed a lease and then could not start the Worker download.
+`subscribeRobotEventsCache` subscribes the browser and may claim leases. The input is the resource list and `refresh`. Each status is `HIT` or `MISSED`, with `payload` and `fetchedAt` when a valid copy exists, `fetchingStarted` while a lease is active, `fetchingRemainingMs` for how much of that lease is left on the room clock, and `requireRefetch` when this browser must download. `fetchFailed` is set when the room claimed a lease and then could not start the Worker download. A waiting browser uses `fetchingRemainingMs` as a local duration, so a wrong browser clock does not end the wait early or keep it open too long.
 
 `provideRobotEventsCache` accepts `RESULT` or `FETCH_FAILED`. The room stamps `fetchedAt` on a result. A later write replaces an earlier one by arrival at the room. The room rejects this call when it downloads on the server.
 

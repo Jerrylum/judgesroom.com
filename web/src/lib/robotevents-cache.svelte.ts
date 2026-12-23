@@ -53,7 +53,7 @@ function acceptResource(
 	}
 }
 
-class RobotEventsCacheStore {
+export class RobotEventsCacheStore {
 	teams = $state<Slot<RobotEventsCachePayload['teams']>>(blank());
 	rankings = $state<Slot<RobotEventsCachePayload['rankings']>>(blank());
 	skills = $state<Slot<RobotEventsCachePayload['skills']>>(blank());
@@ -93,7 +93,7 @@ class RobotEventsCacheStore {
 				fetchingStarted: update.fetchingStarted,
 				phase: 'fetching'
 			});
-			this.armExpiry(update.resource, update.fetchingStarted);
+			this.armExpiry(update.resource, update.fetchingStarted, update.fetchingRemainingMs);
 			return;
 		}
 
@@ -199,6 +199,7 @@ class RobotEventsCacheStore {
 		payload?: unknown;
 		fetchedAt?: number;
 		fetchingStarted?: number;
+		fetchingRemainingMs?: number;
 		requireRefetch: boolean;
 		fetchFailed?: boolean;
 	}): void {
@@ -263,7 +264,7 @@ class RobotEventsCacheStore {
 		}
 
 		const lease = this.read(status.resource).fetchingStarted;
-		if (lease > 0) this.armExpiry(status.resource, lease);
+		if (lease > 0) this.armExpiry(status.resource, lease, status.fetchingRemainingMs);
 		else this.clearExpiry(status.resource);
 	}
 
@@ -365,9 +366,9 @@ class RobotEventsCacheStore {
 		else this.matches = slot as Slot<RobotEventsCachePayload['matches']>;
 	}
 
-	private armExpiry(resource: RobotEventsResource, started: number): void {
+	private armExpiry(resource: RobotEventsResource, started: number, remainingMs?: number): void {
 		this.clearExpiry(resource);
-		const remaining = Math.max(0, ROBOT_EVENTS_CACHE_FETCH_MS - (Date.now() - started));
+		const remaining = Math.max(0, remainingMs ?? ROBOT_EVENTS_CACHE_FETCH_MS);
 		this.expiryTimers[resource] = setTimeout(() => {
 			if (this.read(resource).fetchingStarted !== started) return;
 			const current = this.read(resource);

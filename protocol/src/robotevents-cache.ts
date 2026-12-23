@@ -6,6 +6,12 @@ export const ROBOT_EVENTS_CACHE_FRESH_MS = 60_000;
 /** A download that never reports back is idle again after this. */
 export const ROBOT_EVENTS_CACHE_FETCH_MS = 30_000;
 
+/** Remaining lease time from the room clock. Browsers wait this duration locally. */
+export function robotEventsFetchRemainingMs(fetchingStarted: number, now: number): number {
+	if (fetchingStarted <= 0) return 0;
+	return Math.max(0, ROBOT_EVENTS_CACHE_FETCH_MS - (now - fetchingStarted));
+}
+
 export const RobotEventsResourceSchema = z.enum(['teams', 'rankings', 'skills', 'matches']);
 export type RobotEventsResource = z.infer<typeof RobotEventsResourceSchema>;
 
@@ -86,6 +92,8 @@ export const RobotEventsResourceStatusSchema = z.object({
 	payload: z.unknown().optional(),
 	fetchedAt: z.number().optional(),
 	fetchingStarted: z.number().optional(),
+	/** Remaining lease time in milliseconds, measured on the room clock. */
+	fetchingRemainingMs: z.number().optional(),
 	requireRefetch: z.boolean(),
 	/** Present when the room claimed a lease and then could not start the server download. */
 	fetchFailed: z.boolean().optional()
@@ -129,6 +137,7 @@ export const RobotEventsCacheUpdateSchema = z.discriminatedUnion('state', [
 		state: z.literal('FETCHING'),
 		resource: RobotEventsResourceSchema,
 		fetchingStarted: z.number(),
+		fetchingRemainingMs: z.number().optional(),
 		payload: z.unknown().optional(),
 		fetchedAt: z.number().optional()
 	}),

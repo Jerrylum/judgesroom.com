@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
 	ROBOT_EVENTS_CACHE_FETCH_MS,
 	ROBOT_EVENTS_CACHE_FRESH_MS,
+	robotEventsFetchRemainingMs,
 	parseRobotEventsResourcePayload,
 	ProvideRobotEventsCacheInputSchema,
 	robotEventsCacheTopic,
@@ -84,15 +85,37 @@ export async function subscribeRobotEventsCache(
 					});
 				updates.push(
 					stored
-						? { state: 'FETCHING', resource, fetchingStarted: now, payload: stored.payload, fetchedAt: stored.fetchedAt }
-						: { state: 'FETCHING', resource, fetchingStarted: now }
+						? {
+								state: 'FETCHING',
+								resource,
+								fetchingStarted: now,
+								fetchingRemainingMs: ROBOT_EVENTS_CACHE_FETCH_MS,
+								payload: stored.payload,
+								fetchedAt: stored.fetchedAt
+							}
+						: { state: 'FETCHING', resource, fetchingStarted: now, fetchingRemainingMs: ROBOT_EVENTS_CACHE_FETCH_MS }
 				);
 			}
 
+			const fetchingRemainingMs = robotEventsFetchRemainingMs(fetchingStarted, now);
 			result.push(
 				stored
-					? { resource, state: 'HIT', payload: stored.payload, fetchedAt: stored.fetchedAt, fetchingStarted, requireRefetch }
-					: { resource, state: 'MISSED', fetchingStarted, requireRefetch }
+					? {
+							resource,
+							state: 'HIT',
+							payload: stored.payload,
+							fetchedAt: stored.fetchedAt,
+							fetchingStarted,
+							...(fetchingStarted > 0 ? { fetchingRemainingMs } : {}),
+							requireRefetch
+						}
+					: {
+							resource,
+							state: 'MISSED',
+							fetchingStarted,
+							...(fetchingStarted > 0 ? { fetchingRemainingMs } : {}),
+							requireRefetch
+						}
 			);
 		}
 
@@ -277,16 +300,12 @@ export function buildRobotEventsRoute(w: WRPCRootObject<object, ServerContext, R
 					}
 
 					return {
-						resources: result.map((status) =>
-							claimed.includes(status.resource)
-								? {
-										...status,
-										requireRefetch: false,
-										fetchingStarted: started ? status.fetchingStarted : 0,
-										...(started ? {} : { fetchFailed: true })
-									}
-								: status
-						)
+						resources: result.map((status) => {
+							if (!claimed.includes(status.resource)) return status;
+							if (started) return { ...status, requireRefetch: false };
+							const { fetchingRemainingMs: _remaining, ...rest } = status;
+							return { ...rest, requireRefetch: false, fetchingStarted: 0, fetchFailed: true };
+						})
 					};
 				}
 
