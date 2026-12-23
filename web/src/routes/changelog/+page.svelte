@@ -78,6 +78,10 @@
 								<li>
 									Traditional Chinese notebook statuses now read <strong>待完善</strong> and <strong>完整</strong>.
 								</li>
+								<li>
+									When a room has its own VEX Events API Token, or the server has a private token pool, the room downloads rankings, teams,
+									skills, and matches itself. Browsers no longer send those results back to the room.
+								</li>
 							</ul>
 						</div>
 
@@ -88,6 +92,13 @@
 								<li>
 									Traditional Chinese save buttons and unsaved-change prompts now use <strong>保存</strong> instead of
 									<strong>成功</strong>, and rubric totals stay on one line in Chinese.
+								</li>
+								<li>
+									Refreshing VEX Events data no longer reports success from the previous copy after a failed or expired download.
+								</li>
+								<li>
+									A browser with a wrong clock no longer ends a VEX Events wait early or keeps waiting after the room has released the
+									download.
 								</li>
 							</ul>
 						</div>
