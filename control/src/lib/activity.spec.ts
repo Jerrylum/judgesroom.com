@@ -19,6 +19,8 @@ function sample(overrides: Partial<ActivitySampleRow> = {}): ActivitySampleRow {
 		credits: 10,
 		rowsRead: 2,
 		rowsWritten: 1,
+		requests: 0,
+		websocketMessages: 0,
 		lowBalance: 40,
 		lastBalance: 30,
 		cap: 100,
@@ -41,8 +43,10 @@ describe('activity history', () => {
 	});
 
 	it('multiplies sampled sums by the sample interval', () => {
-		const [minute] = binActivityMinutes([sample({ sampleInterval: 2, credits: 4, rowsRead: 3, rowsWritten: 1, refusals: 5 })]);
-		expect(minute).toMatchObject({ credits: 8, rowsRead: 6, rowsWritten: 2, refusals: 10 });
+		const [minute] = binActivityMinutes([
+			sample({ sampleInterval: 2, credits: 4, rowsRead: 3, rowsWritten: 1, requests: 2, websocketMessages: 3, refusals: 5 })
+		]);
+		expect(minute).toMatchObject({ credits: 8, rowsRead: 6, rowsWritten: 2, requests: 4, websocketMessages: 6, refusals: 10 });
 	});
 
 	it('breaks a chart line across a missing minute', () => {
@@ -56,7 +60,9 @@ describe('activity history', () => {
 					credits: 1,
 					refusals: 0,
 					rowsRead: 1,
-					rowsWritten: 0
+					rowsWritten: 0,
+					requests: 0,
+					websocketMessages: 0
 				},
 				{
 					minute: 120_000,
@@ -66,7 +72,9 @@ describe('activity history', () => {
 					credits: 1,
 					refusals: 0,
 					rowsRead: 1,
-					rowsWritten: 0
+					rowsWritten: 0,
+					requests: 0,
+					websocketMessages: 0
 				}
 			],
 			24 * 60 * 60 * 1000
@@ -82,6 +90,8 @@ describe('activity history', () => {
 		expect(query).toContain(`"${dataset}"`);
 		expect(query).toContain(roomKey);
 		expect(query).toContain('LIMIT 10000');
+		expect(query).toContain('double10 AS requests');
+		expect(query).toContain('double11 AS websocket_messages');
 		expect(query).not.toContain('eventName');
 		expect(globalActivityQuery(dataset)).toContain(`"${dataset}"`);
 

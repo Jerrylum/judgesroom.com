@@ -101,7 +101,7 @@ function errorResponses(method: string, limit: string) {
 }
 
 const creditLimit =
-	'Rate limit exceeded: this room has no credits left. One row read costs 1 credit and one row written costs 1,000 credits. The room holds 1,800,000 credits and refills 300,000 every 10 seconds. This request was refused because the balance was already empty. Retry after credits return.';
+	'Rate limit exceeded: this room has no credits left. One row read costs 1 credit, one row written costs 1,000 credits, and one room API request costs 200 credits. The room holds 1,800,000 credits and refills 300,000 every 10 seconds. This request was refused because the balance was already empty. Retry after credits return.';
 const readLimit = creditLimit;
 const writeLimit = creditLimit;
 const readErrors = errorResponses('GET', readLimit);
@@ -508,8 +508,7 @@ const accessExample = {
 };
 
 const accessWriteError = {
-	description:
-		'The request body is invalid, access control is off, or the referenced judge does not exist.',
+	description: 'The request body is invalid, access control is off, or the referenced judge does not exist.',
 	content: {
 		'application/json': {
 			schema: AccessApiErrorSchema,
@@ -651,10 +650,7 @@ const judgesRoute = createRoute({
 	tags: ['Judges'],
 	security: [{ bearerAuth: [] }],
 	summary: 'List judges',
-	description: [
-		'Returns every judge in the room. Judge access tokens are never included.',
-		'**Scope:** `judges:read`.'
-	].join('\n\n'),
+	description: ['Returns every judge in the room. Judge access tokens are never included.', '**Scope:** `judges:read`.'].join('\n\n'),
 	responses: {
 		200: {
 			description: 'Judge roster.',
@@ -1142,7 +1138,7 @@ const robotEventsFetchRoute = createRoute({
 		[
 			"- **Room private token:** if the room has its own VEX Events API Token, the server uses it directly. Requests still count toward the room's limit of 50 upstream pages per minute.",
 			'- **Server private token pool:** if the room has no token of its own, the server picks one token from its private pool consistently based on the room ID. Each upstream page counts toward both the room limit (50 pages/min) and the shared pool limit (300 pages/min across the pool).',
-			"- **Client public token pool (`409 use_client_pool`):** if this endpoint is called when neither the room nor the server has a token, it returns `409` with `useClientPool: true` so the client can fall back to its public token pool."
+			'- **Client public token pool (`409 use_client_pool`):** if this endpoint is called when neither the room nor the server has a token, it returns `409` with `useClientPool: true` so the client can fall back to its public token pool.'
 		].join('\n'),
 		'The requested `eventId` and `divisionId` do not need to match what is currently saved in the room.'
 	].join('\n\n'),
@@ -1227,7 +1223,7 @@ const getRobotEventsApiTokenStatusRoute = createRoute({
 	security: [{ bearerAuth: [] }],
 	summary: 'Get whether the room VEX Events API Token is set',
 	description: [
-		"Reports whether this room has its own private VEX Events API Token. The token itself is never returned.",
+		'Reports whether this room has its own private VEX Events API Token. The token itself is never returned.',
 		'`configured` is `true` when a room token is saved, and `false` when the room uses the server private token pool or the client public token pool.',
 		'**Scope:** `robotevents:read`.'
 	].join('\n\n'),
@@ -1322,11 +1318,13 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 	tags: [
 		{
 			name: 'Event',
-			description: 'Public event metadata, judging progress, notebook submission mode, and rubric score steps. Reading and writing require separate scopes.'
+			description:
+				'Public event metadata, judging progress, notebook submission mode, and rubric score steps. Reading and writing require separate scopes.'
 		},
 		{
 			name: 'Teams',
-			description: 'Public directory of teams competing in the room, and the event-defined team groups those teams belong to. Reading and writing require separate scopes.'
+			description:
+				'Public directory of teams competing in the room, and the event-defined team groups those teams belong to. Reading and writing require separate scopes.'
 		},
 		{ name: 'Judges', description: 'View or manage the judge roster. Reading and writing require separate scopes.' },
 		{
@@ -1350,8 +1348,8 @@ roomApi.doc('/api/v1/openapi.json', (c) => ({
 				"Fetch public VEX Events resources (`teams`, `rankings`, `skills`, `matches`) on behalf of a Judges' Room, read whether the room has a private VEX Events API Token, and set that token.",
 				'**What is an API token pool?** A VEX Events API Token authenticates those downloads. A pool is a set of tokens that many clients or rooms share, so one token is not used by every request.',
 				[
-					"- **Room private token:** a token saved on this room with `PUT /api/v1/robotevents/token`. `GET /api/v1/robotevents/token` reports whether one is saved. Downloads use this token when it is set. Those pages count toward the room limit of 50 per minute.",
-					'- **Server private token pool:** tokens configured on the Judges\' Room server. A room without its own token uses one token from this pool. The same room always receives the same pool token. Those pages count toward both the room limit (50 per minute) and a shared pool limit (300 per minute).',
+					'- **Room private token:** a token saved on this room with `PUT /api/v1/robotevents/token`. `GET /api/v1/robotevents/token` reports whether one is saved. Downloads use this token when it is set. Those pages count toward the room limit of 50 per minute.',
+					"- **Server private token pool:** tokens configured on the Judges' Room server. A room without its own token uses one token from this pool. The same room always receives the same pool token. Those pages count toward both the room limit (50 per minute) and a shared pool limit (300 per minute).",
 					"- **Client public token pool:** tokens built into the Judges' Room client. When neither the room nor the server has a token, the browser fetches VEX Events itself with this pool."
 				].join('\n'),
 				"**What is a seal?** A seal is a short-lived, encrypted token (valid for 5 minutes) issued by a room when it instructs a browser to refetch on a deployment with a seal key. It carries the room ID and, if configured, the room's own VEX Events API Token. Passing the seal to this endpoint lets the server authenticate the request and use the room's token directly without contacting the room or exposing the API token to browsers. The `eventId`, `divisionId`, and `resources` stay outside the seal in the request body."

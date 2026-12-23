@@ -7,6 +7,8 @@ function charge(overrides: Partial<CreditCharge> = {}): CreditCharge {
 		credits: 10,
 		rowsRead: 1,
 		rowsWritten: 0,
+		requests: 0,
+		websocketMessages: 0,
 		balance: 100,
 		cap: CREDIT_CAP,
 		refill: CREDIT_REFILL,
@@ -29,8 +31,8 @@ describe('ActivityWindow', () => {
 			}
 		);
 
-		window.noteCharge(charge({ credits: 100, balance: 80, rowsRead: 4, rowsWritten: 1 }));
-		window.noteCharge(charge({ credits: 50, balance: 40, rowsRead: 2, rowsWritten: 0 }));
+		window.noteCharge(charge({ credits: 100, balance: 80, rowsRead: 4, rowsWritten: 1, requests: 1 }));
+		window.noteCharge(charge({ credits: 50, balance: 40, rowsRead: 2, rowsWritten: 0, websocketMessages: 1 }));
 		expect(points).toHaveLength(0);
 		expect(flushes).toHaveLength(1);
 
@@ -44,6 +46,8 @@ describe('ActivityWindow', () => {
 					credits: 150,
 					rowsRead: 6,
 					rowsWritten: 1,
+					requests: 1,
+					websocketMessages: 1,
 					lowBalance: 40,
 					lastBalance: 40,
 					cap: CREDIT_CAP,

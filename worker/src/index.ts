@@ -17,7 +17,7 @@ import type { ClientRouter } from './client-router';
 import { MAX_PHOTO_BYTES } from '@judgesroom.com/protocol/src/media';
 import type { ClientAuthentication } from '@judgesroom.com/protocol/src/access';
 import type { StarterKit } from '@judgesroom.com/protocol/src/room';
-import { RoomNotFoundCloseReason } from '@judgesroom.com/protocol/src/room-id';
+import { RoomBudgetExceededCloseReason, RoomNotFoundCloseReason } from '@judgesroom.com/protocol/src/room-id';
 import { Authentication } from './access/authentication';
 import {
 	ConnectIntentionSchema,
@@ -44,6 +44,7 @@ import {
 	ROOM_SUSPENDED_REASON,
 	saveCreditDebt,
 	RoomCreditBudget,
+	type CreditCharge,
 	type RoomPolicyCommand,
 	type RoomPolicyResult,
 	type RoomPolicyState
@@ -245,6 +246,20 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		this.activity.noteRefusal(balance);
 	}
 
+	private noteCharge(charge: CreditCharge): void {
+		this.activity.noteCharge(charge);
+	}
+
+	/** Charge one room API call, media request, or WebSocket upgrade. */
+	private chargeRequest(): void {
+		this.noteCharge(this.budget.chargeRequest());
+	}
+
+	/** Charge one incoming WebSocket message. */
+	private chargeWebSocketMessage(): void {
+		this.noteCharge(this.budget.chargeWebSocketMessage());
+	}
+
 	/**
 	 * Control Room entry. A stored room uses the same destroy callback as Judge Advisor and retention.
 	 * An empty object has no storage to wipe, so only the directory row is removed.
@@ -396,6 +411,7 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 				return roomBudgetExceededResponse();
 			}
 
+			this.chargeRequest();
 			return await dispatchRoomApi(this.httpServerContext(), call, this.roomId);
 		} finally {
 			await this.persistCreditDebt();
@@ -411,6 +427,12 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 	}
 
 	private async handleMediaRequestBody(request: Request): Promise<Response> {
+		if (this.budget.isExhausted()) {
+			this.noteCreditRefusal();
+			return roomBudgetExceededResponse();
+		}
+
+		this.chargeRequest();
 		if (!this.network.isRunning()) {
 			return new Response('Not found', { status: 404 });
 		}
@@ -418,10 +440,6 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		if (this.budget.isSuspended()) {
 			// A cached photo GET never reaches this room. Suspension leaves that response available until its 24-hour lifetime ends.
 			return roomSuspendedResponse();
-		}
-		if (this.budget.isExhausted()) {
-			this.noteCreditRefusal();
-			return roomBudgetExceededResponse();
 		}
 
 		const url = new URL(request.url);
@@ -509,6 +527,23 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 		}
 
 		const intention = parseIntention(request);
+		if (this.budget.isExhausted()) {
+			this.noteCreditRefusal();
+			if (!intention) {
+				return new Response('Invalid request', { status: 400 });
+			}
+			const refusedPair = new WebSocketPair();
+			const [refusedClient, refusedServer] = Object.values(refusedPair);
+			if (!refusedClient || !refusedServer) {
+				return new Response('Failed to create WebSocket pair', { status: 500 });
+			}
+			this.ctx.acceptWebSocket(refusedServer);
+			refusedServer.close(ConnectionCloseCode.KICKED, RoomBudgetExceededCloseReason);
+			return new Response(null, { status: 101, webSocket: refusedClient });
+		}
+
+		this.chargeRequest();
+
 		if (!intention) {
 			return new Response('Invalid request', { status: 400 });
 		}
@@ -578,15 +613,18 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 			return;
 		}
 
-		if (isIncomingWebSocketMessageTooLarge(rawMessage)) {
-			if (ws.readyState === WebSocket.OPEN) {
-				ws.send(incomingMessageTooLargeResponse);
-			}
-			return;
-		}
-
-		const messageStr = typeof rawMessage === 'string' ? rawMessage : new TextDecoder().decode(rawMessage);
 		try {
+			if (isIncomingWebSocketMessageTooLarge(rawMessage)) {
+				if (!this.budget.isExhausted()) {
+					this.chargeWebSocketMessage();
+				}
+				if (ws.readyState === WebSocket.OPEN) {
+					ws.send(incomingMessageTooLargeResponse);
+				}
+				return;
+			}
+
+			const messageStr = typeof rawMessage === 'string' ? rawMessage : new TextDecoder().decode(rawMessage);
 			if (this.budget.isSuspended()) {
 				if (ws.readyState === WebSocket.OPEN) {
 					ws.close(ConnectionCloseCode.KICKED, ROOM_SUSPENDED_REASON);
@@ -602,6 +640,8 @@ export class WebSocketHibernationServer extends DurableObject<Env> {
 					this.noteCreditRefusal();
 					return;
 				}
+			} else {
+				this.chargeWebSocketMessage();
 			}
 			const messageCtx = await this.serverContextForWebSocket(ws);
 			await this.wsHandler.handleMessage(ws, messageStr, messageCtx);

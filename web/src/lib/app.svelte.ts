@@ -36,6 +36,7 @@ import {
 } from '@judgesroom.com/protocol/src/access';
 import {
 	LeftJudgesRoomCloseReason,
+	RoomBudgetExceededCloseReason,
 	RoomDestroyedCloseReason,
 	RoomIdSchema,
 	RoomNotFoundCloseReason,
@@ -967,6 +968,9 @@ export class App {
 					} else if (reason === RoomNotFoundCloseReason) {
 						this.connectionCloseReason = reason;
 						return;
+					} else if (reason === RoomBudgetExceededCloseReason) {
+						this.connectionCloseReason = reason;
+						return;
 					} else {
 						// Unintentional connection close by the server.
 						// This could be, for example, the Judge Advisor kicking us out.
@@ -1008,7 +1012,7 @@ export class App {
 						this.addErrorNotice(m.failed_to_reconnect_to_judges_room({ error: message }));
 					}
 					// Auth denial and a missing room will not succeed on another retry.
-					if (isConnectAuthCloseReason(reason) || reason === RoomNotFoundCloseReason) {
+					if (isConnectAuthCloseReason(reason) || reason === RoomNotFoundCloseReason || reason === RoomBudgetExceededCloseReason) {
 						AppUI.appPhase = 'leaving';
 					}
 				});
@@ -1093,6 +1097,7 @@ export function translateConnectionCloseReason(reason: string | null): string | 
 	if (reason === ConnectAuthCloseReason.DEVICE_AUTH_CONFLICT) return m.device_already_authenticated_with_different_credentials();
 	if (reason === ConnectAuthCloseReason.TOO_MANY_CONNECTIONS) return m.too_many_connections_for_this_access_link();
 	if (reason === RoomNotFoundCloseReason) return m.judges_room_not_found();
+	if (reason === RoomBudgetExceededCloseReason) return m.too_many_requests();
 
 	if (reason === WebSocketConnectionFailedCloseReason) return m.websocket_connection_failed();
 

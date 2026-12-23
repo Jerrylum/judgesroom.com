@@ -12,6 +12,8 @@ export type ActivitySample = {
 	credits: number;
 	rowsRead: number;
 	rowsWritten: number;
+	requests: number;
+	websocketMessages: number;
 	lowBalance: number;
 	lastBalance: number;
 	cap: number;
@@ -36,6 +38,8 @@ type OpenWindow = {
 	credits: number;
 	rowsRead: number;
 	rowsWritten: number;
+	requests: number;
+	websocketMessages: number;
 	lowBalance: number | null;
 	lastBalance: number | null;
 	cap: number;
@@ -77,6 +81,8 @@ export class ActivityWindow {
 			window.credits += charge.credits;
 			window.rowsRead += charge.rowsRead;
 			window.rowsWritten += charge.rowsWritten;
+			window.requests += charge.requests;
+			window.websocketMessages += charge.websocketMessages;
 			this.observeBalance(window, charge.balance, charge.cap, charge.refill);
 			if (charge.exhausted) {
 				window.crossedEmpty = true;
@@ -110,6 +116,8 @@ export class ActivityWindow {
 			credits: 0,
 			rowsRead: 0,
 			rowsWritten: 0,
+			requests: 0,
+			websocketMessages: 0,
 			lowBalance: null,
 			lastBalance: null,
 			cap: 0,
@@ -158,6 +166,8 @@ export class ActivityWindow {
 					credits: window.credits,
 					rowsRead: window.rowsRead,
 					rowsWritten: window.rowsWritten,
+					requests: window.requests,
+					websocketMessages: window.websocketMessages,
 					lowBalance: window.lowBalance,
 					lastBalance: window.lastBalance,
 					cap: window.cap,
@@ -194,7 +204,10 @@ export function writeActivityPoint(dataset: AnalyticsEngineDataset | undefined, 
 let pausedCreation: ActivityWindow | null = null;
 
 /** Count a paused POST /rooms on this isolate. The request never reaches a room. */
-export function notePausedRoomCreation(ctx: { waitUntil(promise: Promise<unknown>): void }, dataset: AnalyticsEngineDataset | undefined): void {
+export function notePausedRoomCreation(
+	ctx: { waitUntil(promise: Promise<unknown>): void },
+	dataset: AnalyticsEngineDataset | undefined
+): void {
 	const hold: ActivityHold = (delay, flush) => {
 		ctx.waitUntil(
 			scheduler.wait(delay).then(() => {
@@ -203,7 +216,13 @@ export function notePausedRoomCreation(ctx: { waitUntil(promise: Promise<unknown
 		);
 	};
 	if (!pausedCreation) {
-		pausedCreation = new ActivityWindow(GLOBAL_INDEX, () => Date.now(), (point) => writeActivityPoint(dataset, point), hold, 'rejection');
+		pausedCreation = new ActivityWindow(
+			GLOBAL_INDEX,
+			() => Date.now(),
+			(point) => writeActivityPoint(dataset, point),
+			hold,
+			'rejection'
+		);
 	} else {
 		pausedCreation.setWrite((point) => writeActivityPoint(dataset, point));
 		pausedCreation.setHold(hold);
@@ -226,7 +245,9 @@ function toDataPoint(point: ActivityPoint): AnalyticsEngineDataPoint {
 					point.sample.cap,
 					point.sample.refill,
 					point.sample.refusals,
-					point.sample.crossedEmpty ? 1 : 0
+					point.sample.crossedEmpty ? 1 : 0,
+					point.sample.requests,
+					point.sample.websocketMessages
 				]
 			};
 		case 'photo':

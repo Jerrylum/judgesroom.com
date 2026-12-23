@@ -8,6 +8,8 @@ export type ActivityMinute = {
 	refusals: number;
 	rowsRead: number;
 	rowsWritten: number;
+	requests: number;
+	websocketMessages: number;
 };
 
 export type RoomActivityHistory = {
@@ -16,6 +18,8 @@ export type RoomActivityHistory = {
 	refusals: number;
 	rowsRead: number;
 	rowsWritten: number;
+	requests: number;
+	websocketMessages: number;
 };
 
 export type GlobalActivitySummary = {
@@ -32,6 +36,8 @@ export type ActivitySampleRow = {
 	credits: number;
 	rowsRead: number;
 	rowsWritten: number;
+	requests: number;
+	websocketMessages: number;
 	lowBalance: number;
 	lastBalance: number;
 	cap: number;
@@ -72,7 +78,7 @@ export function roomActivityQuery(dataset: string, durableObjectId: string): str
 	if (!table || !ROOM_KEY.test(durableObjectId)) {
 		return null;
 	}
-	return `SELECT timestamp, double1 AS credits, double2 AS rows_read, double3 AS rows_written, double4 AS low_balance, double5 AS last_balance, double6 AS cap, double8 AS refusals, _sample_interval AS sample_interval FROM ${table} WHERE index1 = '${durableObjectId}' AND blob1 = 'activity' AND timestamp > NOW() - INTERVAL '1' DAY ORDER BY timestamp ASC LIMIT 10000`;
+	return `SELECT timestamp, double1 AS credits, double2 AS rows_read, double3 AS rows_written, double4 AS low_balance, double5 AS last_balance, double6 AS cap, double8 AS refusals, double10 AS requests, double11 AS websocket_messages, _sample_interval AS sample_interval FROM ${table} WHERE index1 = '${durableObjectId}' AND blob1 = 'activity' AND timestamp > NOW() - INTERVAL '1' DAY ORDER BY timestamp ASC LIMIT 10000`;
 }
 
 /** Fixed global query. Only the dataset name is inserted, and only when it is a safe identifier. */
@@ -100,6 +106,8 @@ export function binActivityMinutes(rows: ActivitySampleRow[]): ActivityMinute[] 
 				refusals: row.refusals * interval,
 				rowsRead: row.rowsRead * interval,
 				rowsWritten: row.rowsWritten * interval,
+				requests: row.requests * interval,
+				websocketMessages: row.websocketMessages * interval,
 				lastAt: row.timestamp
 			});
 			continue;
@@ -109,15 +117,15 @@ export function binActivityMinutes(rows: ActivitySampleRow[]): ActivityMinute[] 
 		existing.refusals += row.refusals * interval;
 		existing.rowsRead += row.rowsRead * interval;
 		existing.rowsWritten += row.rowsWritten * interval;
+		existing.requests += row.requests * interval;
+		existing.websocketMessages += row.websocketMessages * interval;
 		if (row.timestamp >= existing.lastAt) {
 			existing.lastAt = row.timestamp;
 			existing.lastBalance = row.lastBalance;
 			existing.cap = row.cap;
 		}
 	}
-	return [...byMinute.values()]
-		.sort((left, right) => left.minute - right.minute)
-		.map(({ lastAt: _lastAt, ...minute }) => minute);
+	return [...byMinute.values()].sort((left, right) => left.minute - right.minute).map(({ lastAt: _lastAt, ...minute }) => minute);
 }
 
 export function summarizeActivityGroups(rows: ActivityGroupRow[]): GlobalActivitySummary {
@@ -173,7 +181,9 @@ export async function readRoomActivity(
 		credits: sum(minutes, (minute) => minute.credits),
 		refusals: sum(minutes, (minute) => minute.refusals),
 		rowsRead: sum(minutes, (minute) => minute.rowsRead),
-		rowsWritten: sum(minutes, (minute) => minute.rowsWritten)
+		rowsWritten: sum(minutes, (minute) => minute.rowsWritten),
+		requests: sum(minutes, (minute) => minute.requests),
+		websocketMessages: sum(minutes, (minute) => minute.websocketMessages)
 	};
 }
 
@@ -218,7 +228,11 @@ function sum(minutes: ActivityMinute[], value: (minute: ActivityMinute) => numbe
 	return minutes.reduce((total, minute) => total + value(minute), 0);
 }
 
-async function queryAnalytics(env: AnalyticsReadEnv, query: string | null, fetchImpl: typeof fetch): Promise<Record<string, unknown>[] | null> {
+async function queryAnalytics(
+	env: AnalyticsReadEnv,
+	query: string | null,
+	fetchImpl: typeof fetch
+): Promise<Record<string, unknown>[] | null> {
 	const token = env.ANALYTICS_READ_TOKEN ?? '';
 	const accountId = env.CLOUDFLARE_ACCOUNT_ID ?? '';
 	if (!query || !token || !ACCOUNT_ID.test(accountId)) {
@@ -263,6 +277,8 @@ function sampleRow(row: Record<string, unknown>): ActivitySampleRow | null {
 		credits: num(row.credits),
 		rowsRead: num(row.rows_read),
 		rowsWritten: num(row.rows_written),
+		requests: num(row.requests),
+		websocketMessages: num(row.websocket_messages),
 		lowBalance: num(row.low_balance),
 		lastBalance: num(row.last_balance),
 		cap: num(row.cap),

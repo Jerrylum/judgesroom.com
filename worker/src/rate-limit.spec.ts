@@ -8,7 +8,9 @@ import {
 	CREDIT_CAP,
 	CREDIT_REFILL,
 	CREDIT_WARN,
+	REQUEST_CREDITS,
 	ROW_WRITE_CREDITS,
+	WEBSOCKET_MESSAGE_CREDITS,
 	ROOM_SUSPENDED_REASON,
 	RoomCreditBudget,
 	TOO_MANY_REQUESTS,
@@ -38,6 +40,8 @@ describe('RoomCreditBudget', () => {
 		const charge = budget.chargeRows(4, 2);
 		const balanceBeforeRefill = CREDIT_CAP - 100 * ROW_WRITE_CREDITS;
 		expect(charge.credits).toBe(4 + 2 * ROW_WRITE_CREDITS);
+		expect(charge.requests).toBe(0);
+		expect(charge.websocketMessages).toBe(0);
 		expect(charge.balance).toBe(CREDIT_CAP - charge.credits);
 		expect(balanceBeforeRefill - charge.balance).not.toBe(charge.credits);
 		expect(charge.exhausted).toBe(false);
@@ -105,6 +109,32 @@ describe('RoomCreditBudget', () => {
 		log.mockRestore();
 	});
 
+	it('charges 200 for a room request and 50 for a WebSocket message', () => {
+		const budget = new RoomCreditBudget('room-1', () => 1_000);
+		const request = budget.chargeRequest();
+		const message = budget.chargeWebSocketMessage();
+		expect(request.credits).toBe(REQUEST_CREDITS);
+		expect(request.rowsRead).toBe(0);
+		expect(request.rowsWritten).toBe(0);
+		expect(request.requests).toBe(1);
+		expect(request.websocketMessages).toBe(0);
+		expect(message.credits).toBe(WEBSOCKET_MESSAGE_CREDITS);
+		expect(message.requests).toBe(0);
+		expect(message.websocketMessages).toBe(1);
+		expect(budget.balanceCredits()).toBe(CREDIT_CAP - REQUEST_CREDITS - WEBSOCKET_MESSAGE_CREDITS);
+		expect(budget.isExhausted()).toBe(false);
+	});
+
+	it('lets the request that spends the last credits commit, then reports empty', () => {
+		const budget = new RoomCreditBudget('room-1', () => 1_000);
+		budget.restore({ balance: 40, asOf: 1_000 }, 1_000);
+		const charge = budget.chargeWebSocketMessage();
+		expect(charge.credits).toBe(WEBSOCKET_MESSAGE_CREDITS);
+		expect(charge.exhausted).toBe(true);
+		expect(budget.balanceCredits()).toBe(40 - WEBSOCKET_MESSAGE_CREDITS);
+		expect(budget.isExhausted()).toBe(true);
+	});
+
 	it('restores a negative balance into a new instance', () => {
 		let now = 0;
 		const budget = new RoomCreditBudget('room-1', () => now);
@@ -165,7 +195,11 @@ describe('meterDurableObjectStorage', () => {
 		const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const budget = new RoomCreditBudget('do-id', () => 1);
 		const storage = {
-			sql: { exec: () => { throw new Error('unused'); } },
+			sql: {
+				exec: () => {
+					throw new Error('unused');
+				}
+			},
 			async get() {
 				return undefined;
 			},
@@ -183,7 +217,11 @@ describe('meterDurableObjectStorage', () => {
 	it('charges one hidden-table row for get and put, skips setAlarm, and keeps the room id', async () => {
 		const budget = new RoomCreditBudget('do-id', () => 1);
 		const storage = {
-			sql: { exec: () => { throw new Error('unused'); } },
+			sql: {
+				exec: () => {
+					throw new Error('unused');
+				}
+			},
 			async get(key: string) {
 				return key === 'wrpc-data' ? { roomId: 'ROOM1' } : undefined;
 			},

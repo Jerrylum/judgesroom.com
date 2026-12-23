@@ -5,6 +5,8 @@ export type { RoomPolicyCommand, RoomPolicyResult, RoomPolicyState } from './dir
 /**
  * Room credit budget.
  * 1 row read = 1 credit. 1 row write = 1,000 credits.
+ * 1 room API request, media request, or WebSocket upgrade = 200 credits.
+ * 1 incoming WebSocket message = 50 credits.
  * A room holds 1,800,000 credits and refills 300,000 every 10 seconds, up to that cap.
  * The next request is refused only when the balance is already empty. The request that spends
  * the last of it still commits. Up to 300,000 credits of unsaved spend can be forgotten on hibernation.
@@ -14,6 +16,8 @@ export const TOO_MANY_REQUESTS = 'TOO_MANY_REQUESTS';
 
 export const ROW_READ_CREDITS = 1;
 export const ROW_WRITE_CREDITS = 1_000;
+export const REQUEST_CREDITS = 200;
+export const WEBSOCKET_MESSAGE_CREDITS = 50;
 export const CREDIT_CAP = 1_800_000;
 export const CREDIT_REFILL = 300_000;
 export const CREDIT_BUCKET_MS = 10_000;
@@ -39,6 +43,10 @@ export type CreditCharge = {
 	credits: number;
 	rowsRead: number;
 	rowsWritten: number;
+	/** Room API requests, media requests, and WebSocket upgrades. */
+	requests: number;
+	/** Incoming WebSocket messages. */
+	websocketMessages: number;
 	balance: number;
 	cap: number;
 	refill: number;
@@ -140,9 +148,33 @@ export class RoomCreditBudget {
 	chargeRows(rowsRead: number, rowsWritten: number, now = this.now()): CreditCharge {
 		const read = normalizeCount(rowsRead);
 		const written = normalizeCount(rowsWritten);
-		const credits = read * ROW_READ_CREDITS + written * ROW_WRITE_CREDITS;
+		return this.applyCharge(read * ROW_READ_CREDITS + written * ROW_WRITE_CREDITS, read, written, 0, 0, now);
+	}
+
+	/** Charge one room API request, media request, or WebSocket upgrade. */
+	chargeRequest(now = this.now()): CreditCharge {
+		return this.applyCharge(REQUEST_CREDITS, 0, 0, 1, 0, now);
+	}
+
+	/** Charge one incoming WebSocket message that woke this object. */
+	chargeWebSocketMessage(now = this.now()): CreditCharge {
+		return this.applyCharge(WEBSOCKET_MESSAGE_CREDITS, 0, 0, 0, 1, now);
+	}
+
+	/**
+	 * Subtract credits from the balance.
+	 * Does not throw. A charge that passes zero still commits; the next user request is refused.
+	 */
+	private applyCharge(
+		credits: number,
+		rowsRead: number,
+		rowsWritten: number,
+		requests: number,
+		websocketMessages: number,
+		now: number
+	): CreditCharge {
 		if (credits === 0) {
-			return this.chargeResult(0, 0, 0, false);
+			return this.chargeResult(0, 0, 0, 0, 0, false);
 		}
 
 		this.refill(now);
@@ -156,9 +188,6 @@ export class RoomCreditBudget {
 			this.dirty = true;
 		}
 
-		// TEST ONLY
-		// console.log('balance', this.balance, this.unsavedSpend, read, written);
-
 		const warnBalance = this.cap - CREDIT_WARN;
 		if (!this.warned && before > warnBalance && this.balance <= warnBalance) {
 			this.warned = true;
@@ -171,14 +200,23 @@ export class RoomCreditBudget {
 				})
 			);
 		}
-		return this.chargeResult(credits, read, written, before > 0 && this.balance <= 0);
+		return this.chargeResult(credits, rowsRead, rowsWritten, requests, websocketMessages, before > 0 && this.balance <= 0);
 	}
 
-	private chargeResult(credits: number, rowsRead: number, rowsWritten: number, exhausted: boolean): CreditCharge {
+	private chargeResult(
+		credits: number,
+		rowsRead: number,
+		rowsWritten: number,
+		requests: number,
+		websocketMessages: number,
+		exhausted: boolean
+	): CreditCharge {
 		return {
 			credits,
 			rowsRead,
 			rowsWritten,
+			requests,
+			websocketMessages,
 			balance: this.balance,
 			cap: this.cap,
 			refill: this.refillAmount,

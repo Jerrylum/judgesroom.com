@@ -10,24 +10,36 @@
 	const now = Date.now();
 	const day = 24 * 60 * 60 * 1000;
 
-	const sampled = $derived(activityChart(minutes, now).low.flat().map((minute) => ({ ...minute, date: new Date(minute.minute) })));
+	const sampled = $derived(
+		activityChart(minutes, now)
+			.low.flat()
+			.map((minute) => ({ ...minute, date: new Date(minute.minute) }))
+	);
 
 	const creditMax = $derived(axisMax(sampled.map((row) => row.credits)));
-	const rowMax = $derived(axisMax(sampled.flatMap((row) => [row.rowsRead, row.rowsWritten])));
+	const countMax = $derived(axisMax(sampled.flatMap((row) => [row.rowsRead, row.rowsWritten, row.requests, row.websocketMessages])));
 
 	const rows = $derived(
 		sampled.map((row) => ({
 			...row,
-			rowsReadPlot: (row.rowsRead / rowMax) * creditMax,
-			rowsWrittenPlot: (row.rowsWritten / rowMax) * creditMax
+			rowsReadPlot: plotCount(row.rowsRead, countMax, creditMax),
+			rowsWrittenPlot: plotCount(row.rowsWritten, countMax, creditMax),
+			requestsPlot: plotCount(row.requests, countMax, creditMax),
+			websocketMessagesPlot: plotCount(row.websocketMessages, countMax, creditMax)
 		}))
 	);
 
 	const series = [
 		{ key: 'credits', label: 'Credit used', value: 'credits', color: '#0f172a' },
 		{ key: 'rowsRead', label: 'Rows read', value: 'rowsReadPlot', color: '#2563eb' },
-		{ key: 'rowsWritten', label: 'Rows written', value: 'rowsWrittenPlot', color: '#16a34a' }
+		{ key: 'rowsWritten', label: 'Rows written', value: 'rowsWrittenPlot', color: '#16a34a' },
+		{ key: 'requests', label: 'Requests', value: 'requestsPlot', color: '#c2410c' },
+		{ key: 'websocketMessages', label: 'WebSocket messages', value: 'websocketMessagesPlot', color: '#7c3aed' }
 	];
+
+	function plotCount(value: number, sourceMax: number, targetMax: number): number {
+		return (value / sourceMax) * targetMax;
+	}
 
 	function axisMax(values: number[]): number {
 		const max = Math.max(0, ...values);
@@ -64,7 +76,7 @@
 
 {#snippet chartAxis()}
 	<Axis placement="left" label="Credit used" format={formatCount} />
-	<Axis placement="right" domain={[0, rowMax]} label="Row count" format={formatCount} />
+	<Axis placement="right" domain={[0, countMax]} label="Count" format={formatCount} />
 	<Axis placement="bottom" format={formatUtcTick} />
 {/snippet}
 
@@ -77,6 +89,8 @@
 				<Tooltip.Item label="Credit used" value={formatCount(row.credits)} />
 				<Tooltip.Item label="Rows read" value={formatCount(row.rowsRead)} />
 				<Tooltip.Item label="Rows written" value={formatCount(row.rowsWritten)} />
+				<Tooltip.Item label="Requests" value={formatCount(row.requests)} />
+				<Tooltip.Item label="WebSocket messages" value={formatCount(row.websocketMessages)} />
 			</Tooltip.List>
 		</Tooltip.Root>
 	{/if}

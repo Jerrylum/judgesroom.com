@@ -173,7 +173,7 @@ For a follow-up in the same room, read the room again and change only what the u
 
 ## Limits
 
-Each room holds 1,800,000 credits, refilled by 300,000 every 10 seconds, shared with the open room. One row read costs 1 credit. One row written costs 1,000 credits. Indexes make one logical row several billed writes, so a roster replace is about 1,000 credits per billed write row. A small GET is a handful of credits. There is no fixed credit price per endpoint.
+Each room holds 1,800,000 credits, refilled by 300,000 every 10 seconds, shared with the open room. One row read costs 1 credit. One row written costs 1,000 credits. One room API request costs 200 credits. Indexes make one logical row several billed writes, so a roster replace is about 1,000 credits per billed write row plus the request charge. A small GET starts at 200 credits, then adds the rows it reads.
 
 `429` means the balance was already empty when the request started. The request that spends the last of the balance still succeeds. A large create leaves whatever balance remains, so later small requests still run. Credits return at 300,000 every 10 seconds. On `400`, fix the body or the plan. Do not delete groups or judges to make a retry succeed unless the user asked for that.
 

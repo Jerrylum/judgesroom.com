@@ -57,7 +57,7 @@ Open the URL Vite prints. That port is the Control Room. The public site is the 
 
 ## Optional usage history
 
-The development binding `ROOM_ACTIVITY` has `"remote": true` and writes to `judgesroom-activity-development` in the Cloudflare account that Wrangler is logged into. Log in from `worker/` with `bunx wrangler login` before you care about those samples. The dataset is created on the first write. Samples stay for about three months. Each point carries a durable object id and credit or photo counters. It does not carry the public room id, the event name, a judge name, or a token. Beta and production do not set `remote`, so a local development session does not write into those datasets.
+The development binding `ROOM_ACTIVITY` has `"remote": true` and writes to `judgesroom-activity-development` in the Cloudflare account that Wrangler is logged into. Log in from `worker/` with `bunx wrangler login` before you care about those samples. The dataset is created on the first write. Samples stay for about three months. Each point carries a durable object id and credit, row, request, or photo counters. It does not carry the public room id, the event name, a judge name, or a token. Beta and production do not set `remote`, so a local development session does not write into those datasets.
 
 A room still runs when the write cannot reach Cloudflare. The Worker records the failure and continues.
 

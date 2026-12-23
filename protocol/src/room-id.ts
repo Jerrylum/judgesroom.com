@@ -16,6 +16,9 @@ export const LeftJudgesRoomCloseReason = "Left the Judges' Room";
 /** Accept-then-close reason when a socket names a room that was never created. */
 export const RoomNotFoundCloseReason = "Judges' Room not found";
 
+/** Accept-then-close reason when the room credit balance is already empty. */
+export const RoomBudgetExceededCloseReason = 'Too Many Requests';
+
 /**
  * Recorded when the server closes this socket because the room was destroyed.
  * The destroy call rejects with wrpc's generic close error; this value identifies that close.

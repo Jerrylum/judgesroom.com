@@ -89,10 +89,18 @@
 
 	<section class="mt-8">
 		{#if activity}
-			<dl class="grid gap-3 sm:grid-cols-3">
+			<dl class="grid gap-3 sm:grid-cols-3 lg:grid-cols-5">
 				<div class="rounded-md bg-white px-3 py-3 ring-1 ring-slate-200">
 					<p class="text-xs text-slate-500">Credit used</p>
 					<p class="mt-1 text-lg font-semibold">{formatCount(activity.credits)}</p>
+				</div>
+				<div class="rounded-md bg-white px-3 py-3 ring-1 ring-slate-200">
+					<p class="text-xs text-slate-500">Requests</p>
+					<p class="mt-1 text-lg font-semibold">{formatCount(activity.requests)}</p>
+				</div>
+				<div class="rounded-md bg-white px-3 py-3 ring-1 ring-slate-200">
+					<p class="text-xs text-slate-500">WebSocket messages</p>
+					<p class="mt-1 text-lg font-semibold">{formatCount(activity.websocketMessages)}</p>
 				</div>
 				<div class="rounded-md bg-white px-3 py-3 ring-1 ring-slate-200">
 					<p class="text-xs text-slate-500">Rows read</p>
@@ -112,19 +120,32 @@
 				<dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2">
 					<div>
 						<dt class="font-medium text-slate-950">Credit used</dt>
-						<dd class="text-slate-600">Storage charged during that minute. The left axis is credit used.</dd>
+						<dd class="text-slate-600">
+							Credits charged during that minute, including rows, requests, and WebSocket messages. The left axis is credit used.
+						</dd>
+					</div>
+					<div>
+						<dt class="font-medium text-slate-950">Requests</dt>
+						<dd class="text-slate-600">
+							Room API requests, media requests, and WebSocket upgrades during that minute. The right axis is the count.
+						</dd>
+					</div>
+					<div>
+						<dt class="font-medium text-slate-950">WebSocket messages</dt>
+						<dd class="text-slate-600">Incoming WebSocket messages during that minute. The right axis is the count.</dd>
 					</div>
 					<div>
 						<dt class="font-medium text-slate-950">Rows read</dt>
-						<dd class="text-slate-600">Rows read during that minute. The right axis is the row count.</dd>
+						<dd class="text-slate-600">Rows read during that minute. The right axis is the count.</dd>
 					</div>
 					<div>
 						<dt class="font-medium text-slate-950">Rows written</dt>
-						<dd class="text-slate-600">Rows written during that minute. The right axis is the row count.</dd>
+						<dd class="text-slate-600">Rows written during that minute. The right axis is the count.</dd>
 					</div>
 				</dl>
 				<p class="mt-3 text-sm text-slate-600">
-					Activity from the last 24 hours. Quiet minutes are blank. Recent history remains available for a time after a room is deleted. Hover a minute for details. Click a legend entry to focus that series. Times are UTC.
+					Activity from the last 24 hours. Quiet minutes are blank. Recent history remains available for a time after a room is deleted.
+					Hover a minute for details. Click a legend entry to focus that series. Times are UTC.
 				</p>
 			</div>
 		{:else}

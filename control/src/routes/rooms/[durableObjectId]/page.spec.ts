@@ -52,7 +52,9 @@ describe('room page', () => {
 						credits: 1200,
 						refusals: 3,
 						rowsRead: 40,
-						rowsWritten: 2
+						rowsWritten: 2,
+						requests: 8,
+						websocketMessages: 15
 					}
 				}
 			}
@@ -61,7 +63,10 @@ describe('room page', () => {
 		expect(body).toContain('Credit used');
 		expect(body).toContain('Rows read');
 		expect(body).toContain('Rows written');
+		expect(body).toContain('Requests');
+		expect(body).toContain('WebSocket messages');
 		expect(body).toContain('40');
+		expect(body).toContain('15');
 		expect(body).toContain('Activity from the last 24 hours.');
 		expect(body).not.toContain('Low balance');
 		expect(body).not.toContain('Last balance');
@@ -76,7 +81,7 @@ describe('room page', () => {
 				form: null,
 				data: {
 					room: null,
-					activity: { minutes: [], credits: 50, refusals: 0, rowsRead: 1, rowsWritten: 0 }
+					activity: { minutes: [], credits: 50, refusals: 0, rowsRead: 1, rowsWritten: 0, requests: 1, websocketMessages: 0 }
 				}
 			}
 		});
