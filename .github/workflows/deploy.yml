@@ -1,5 +1,6 @@
 # Deploy the Cloudflare Worker when a v* tag is pushed.
 # v2.2.0 → production (judgesroom.com). v2.2.0-beta.1 → beta (beta.judgesroom.com).
+# The web build uses PUBLIC_TURNSTILE_SITE_KEY for production and PUBLIC_TURNSTILE_SITE_KEY_BETA for beta.
 # Use "act" to run and test the workflow locally.
 # See https://nektosact.com/installation/homebrew.html.
 # Under act, github.actor is nektos/act, so deploy is skipped and replaced with wrangler --dry-run.
@@ -26,11 +27,6 @@ jobs:
         # Removing better-sqlite3 as it takes too long to install and is not needed for the workflow.
       - run: bun remove better-sqlite3
       - run: bun install
-      - run: bun run build
-        working-directory: web
-        env:
-          CI: false
-          PUBLIC_TURNSTILE_SITE_KEY: ${{ secrets.PUBLIC_TURNSTILE_SITE_KEY }}
       - name: Pick Cloudflare environment
         id: cf
         run: |
@@ -39,6 +35,14 @@ jobs:
           else
             echo "env=production" >> "$GITHUB_OUTPUT"
           fi
+      # Production and beta use different Turnstile widgets.
+      # PUBLIC_TURNSTILE_SITE_KEY is judgesroom.com.
+      # PUBLIC_TURNSTILE_SITE_KEY_BETA is beta.judgesroom.com.
+      - run: bun run build
+        working-directory: web
+        env:
+          CI: false
+          PUBLIC_TURNSTILE_SITE_KEY: ${{ steps.cf.outputs.env == 'beta' && secrets.PUBLIC_TURNSTILE_SITE_KEY_BETA || secrets.PUBLIC_TURNSTILE_SITE_KEY }}
       - name: Apply room directory migrations (act)
         if: github.actor == 'nektos/act'
         run: bunx wrangler d1 migrations apply judgesroom-directory-${{ steps.cf.outputs.env }} --env ${{ steps.cf.outputs.env }} --local
