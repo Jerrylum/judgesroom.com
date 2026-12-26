@@ -45,6 +45,8 @@
 			"preview_urls": false,
 			"vars": {
 				"CONTROL_ACCESS": "required",
+				"ACCESS_TEAM_DOMAIN": "jerryio",
+				"ACCESS_AUD": "7d529a446506bdf6fcf791cf4b02048435b550e403fbcd41b0dd7a7b37148980",
 				"ANALYTICS_DATASET": "judgesroom-activity-production"
 			},
 			"services": [
